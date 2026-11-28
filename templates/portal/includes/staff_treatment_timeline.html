@@ -1,7 +1,8 @@
 {% comment %}A subscription's treatment timeline for the practice (James, 26 Nov 2026): the weeks the patient sees on My
   Treatment, in the practice's words. The content of the #subscription-timeline dialog on Patient orders > Subscriptions
   and the record's Treatment tab (loaded by static/js/subscription_timeline.js), or of the page that opens it without
-  scripts (portal/subscription_timeline.html).{% endcomment %}
+  scripts (portal/subscription_timeline.html). Prescription changes, as the patient sees them, in a dialog of its own
+  inside it (28 Nov 2026): from the button by the key, or a decision on the timeline with that card outlined.{% endcomment %}
 <div class="app-dialog__body">
   <h2 id="subscription-timeline-heading">Treatment timeline</h2>
   <p class="app-dialog__sub">{{ timeline_plan.patient }} · {{ timeline_plan.plan_name }}. Week by week: the doctor’s decisions, the pens sent, the dose and the payments.</p>
@@ -16,8 +17,10 @@
         <li class="patient-timeline__chip patient-timeline__chip--dose">Dosage</li>
         <li class="patient-timeline__chip patient-timeline__chip--payment">Payment</li>
       </ul>
+      {% if prescription_changes %}<a class="console-button console-button--secondary" href="{{ changes_url }}#prescription-changes" data-modal-open="prescription-changes" aria-haspopup="dialog"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>Prescription changes</a>{% endif %}
     </div>
     {% include 'portal/includes/treatment_timeline_weeks.html' with staff=True %}
   {% endif %}
   <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{{ timeline_return }}" data-dialog-close>Close</a></div>
 </div>
+{% if prescription_changes %}{% include 'portal/includes/patient_prescription_changes.html' with staff=True %}{% endif %}

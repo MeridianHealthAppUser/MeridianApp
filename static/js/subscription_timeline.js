@@ -29,10 +29,13 @@
     dialog.showModal();
     dialog.querySelector('[data-dialog-scroll]')?.scrollIntoView({ block: 'center' });
   });
+  // The timeline, or Prescription changes opened over it (a dialog inside it, 28 Nov 2026): Close or a click on the
+  // backdrop closes the one it was in, so closing the changes leaves the timeline open.
   listen(dialog, 'click', (event) => {
-    if (event.target === dialog || event.target.closest('[data-dialog-close]')) {
+    const target = event.target.closest?.('dialog');
+    if (target && (event.target === target || event.target.closest('[data-dialog-close]'))) {
       event.preventDefault();
-      dialog.close();
+      target.close();
     }
   });
   listen(dialog, 'close', () => {

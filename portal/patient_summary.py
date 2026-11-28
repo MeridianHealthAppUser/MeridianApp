@@ -644,7 +644,7 @@ def _days_of_pens(prescriptions):
     return days
 
 
-def prescription_changes(company, patient, authorization, today=None):
+def prescription_changes(company, patient, authorization, today=None, staff=False):
     """The doctor's decisions on the treatment the patient is on, oldest first as on the timeline, for Prescription
     changes (James, 25 Nov 2026: the patient menu has no Updates page). Each is a short card: the week it was made in,
     what it was (started, renewed, changed) with the doctor and day, one line for what changed, and a few facts, as
@@ -654,7 +654,7 @@ def prescription_changes(company, patient, authorization, today=None):
     doctor's reason stays on the clinical record. Each is {'date', 'week' (of the timeline, 0 before the first pens),
     'title', 'by', 'change', 'facts': [(label, value, week)], 'key'}, where a fact's week is the timeline week of its day
     (None when it has no day: shown as a grey pill beside it); a decision's key is the one its chip on the timeline
-    opens it with."""
+    opens it with. The practice sees the same cards from a subscription's timeline (staff: in its words, 28 Nov 2026)."""
     if authorization is None or not authorization.dose_id:
         return []
     from care.parcels import first_shipping_day
@@ -714,7 +714,7 @@ def prescription_changes(company, patient, authorization, today=None):
                 Q(status=Shipment.Status.CANCELLED) & ~Q(hold_reason__startswith='Missed: ')).order_by(
                 'scheduled_for').values_list('scheduled_for', flat=True).first()
             facts.append(('First shipment', *(on(sent) if sent and not not_started else
-                                              ('After your first payment' if not_started else 'Being planned', None))))
+                                              (('After the first payment' if staff else 'After your first payment') if not_started else 'Being planned', None))))
         if schedule and kind != 'renewed':
             facts.append(('Payment schedule', schedule, None))
         if kind == 'started' and due:

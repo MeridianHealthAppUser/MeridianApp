@@ -1,5 +1,5 @@
 {% extends 'portal/staff_page_base.html' %}{% load static workspace_ui %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/backoffice.css' %}?v=20261126a"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261115b" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/backoffice.css' %}?v=20261126a"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script>{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Leads and dropouts' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Leads and dropouts</h1><p>Patients who need help or have cancelled. Treatment and payments are not restarted here.</p></div></header>{% page_tabs %}{% endblock %}
 {% block page_content %}<div class="backoffice dropouts">
@@ -35,7 +35,7 @@
           <td data-label="Reasons">{% for label in item.cancellation_reason_labels %}{{ label }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}{% if item.cancellation_note %}<small>“{{ item.cancellation_note|truncatechars:120 }}”</small>{% endif %}</td>
           <td data-label="Contact" class="dropouts-contact">{{ item.patient.phone|default:'No phone number' }}{% if item.patient.user.email %}<small>{{ item.patient.user.email }}</small>{% endif %}</td>
           <td data-label="Follow-up">{{ item.follow_up_status|default:'Not recorded'|capfirst }}{% if item.next_contact_on %}<small>Next contact {{ item.next_contact_on|date:'j M Y' }}</small>{% endif %}</td>
-          <td data-label="Actions"><a href="{% url 'portal:dropout-detail' item.pk %}">Open follow-up<span class="sr-only"> for {{ item.patient }}</span></a></td>
+          <td data-label="Actions"><div class="backoffice-actions dropouts-actions"><a class="console-button console-button--secondary" href="{% url 'portal:dropout-detail' item.pk %}">Open follow-up<span class="sr-only"> for {{ item.patient }}</span></a></div></td>
         </tr>{% empty %}<tr><td colspan="7">No subscriptions match these filters.</td></tr>{% endfor %}</tbody>
       </table></div>{% endif %}</div>
       <div data-search-region="pages">{% include 'portal/includes/patient_pagination.html' with pagination_label='Cancelled and paused subscriptions' %}</div>

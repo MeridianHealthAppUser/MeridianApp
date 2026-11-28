@@ -1,7 +1,7 @@
 {% extends 'portal/operations_base.html' %}
 {% load static workspace_ui %}
 {% block title %}Billing | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}{# Each subscription's payment history in a dialog (the Payments column). #}<link rel="stylesheet" href="{% static 'css/treatment.css' %}?v=20261126d"><link rel="stylesheet" href="{% static 'css/subscription_payments.css' %}?v=20261126b"><script src="{% static 'js/subscription_payments.js' %}?v=20261126a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}{# Each subscription's payment history in a dialog (the Payments column). #}<link rel="stylesheet" href="{% static 'css/treatment.css' %}?v=20261128b"><link rel="stylesheet" href="{% static 'css/subscription_payments.css' %}?v=20261126b"><script src="{% static 'js/subscription_payments.js' %}?v=20261126a" defer></script>{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Shipping' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Shipping</h1><p>{{ company.name }} · Each subscription’s payments: paid up, due, being retried, or failed and waiting in the failure queue.</p></div>{% if run_context and provider %}<form method="post" action="{% url 'portal:ops-billing-run' %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ run_context }}"><button class="console-button console-button--secondary" type="submit">Run today’s payments</button></form>{% endif %}</header>{% page_tabs %}{% endblock %}
 {% block operations_content %}

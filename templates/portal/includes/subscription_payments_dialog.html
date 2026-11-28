@@ -30,7 +30,7 @@
     <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{{ payment_return }}" data-dialog-close>Close</a></div>
   </div>
 </dialog>
-{% if payment_plan.status != 'cancelled' %}{# A sibling, not nested: dialogs.js binds every [data-dialog-close] inside a dialog, so a nested Cancel would also close the payments dialog. The table's checkboxes join this form through form="bulk-discount-…". #}
+{% if payment_plan.status != 'cancelled' %}{# A sibling, not nested (until 28 Nov 2026 dialogs.js bound every [data-dialog-close] inside a dialog, so a nested Cancel also closed the payments dialog). The table's checkboxes join this form through form="bulk-discount-…". #}
 <dialog class="app-dialog subscription-bulk-dialog" id="bulk-discount-dialog-{{ payment_plan.pk }}" aria-labelledby="bulk-discount-title-{{ payment_plan.pk }}"{% if bulk_open %} open{% endif %}>
   <div class="app-dialog__body">
     <h2 id="bulk-discount-title-{{ payment_plan.pk }}">Bulk discount</h2>
