@@ -644,13 +644,14 @@ class PerPersonReadStateTests(TestCase):
         self.assertEqual(self.unread_for(self.sam), (0, 0))
         josh_position = MessageThreadParticipant.objects.get(thread=self.thread, user=self.josh).last_read_at
         receipt = self.thread.messages.get(sender=self.nadia_user).staff_read_at
-        AuditEvent.objects.filter(action='message.marked_unread').delete()
+        marked = AuditEvent.objects.filter(action='message.marked_unread').count()
         self.client.post(url, {'state': 'unread'})
         # Josh's message, the latest from someone else, is unread again for Sam; nothing changes for Josh.
         self.assertEqual(self.unread_for(self.sam), (1, 1))
         self.assertEqual(MessageThreadParticipant.objects.get(thread=self.thread, user=self.josh).last_read_at, josh_position)
         self.assertEqual(self.unread_for(self.josh), (0, 0))
         self.assertEqual(self.thread.messages.get(sender=self.nadia_user).staff_read_at, receipt)
+        self.assertEqual(AuditEvent.objects.filter(action='message.marked_unread').count(), marked + 1)
         self.assertTrue(AuditEvent.objects.filter(action='message.marked_unread', actor=self.sam).exists())
         self.client.post(url, {'state': 'read'})
         self.assertEqual(self.unread_for(self.sam), (0, 0))

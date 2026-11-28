@@ -12,8 +12,8 @@ from uuid import UUID, uuid4
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.db.models import Max, Sum
+from django.db import connection, transaction
+from django.db.models import Max, Q, Sum
 from django.utils import timezone
 
 from practices.models import Company, CompanyMembership, DemoDataSet, Patient
@@ -182,7 +182,7 @@ def _owned_graph(dataset):
         for relation in model._meta.related_objects:
             related = relation.related_model
             if related is AuditEvent:
-                # Keep every audit row; its nullable patient reference is cleared by Django.
+                # Not part of the graph: the entries about these records are removed separately (_delete_log_entries).
                 if AuditEvent.objects.filter(**{f'{relation.field.name}__in': new_ids}).exclude(
                         company_id=dataset.company_id).exists():
                     _unsafe('audit records from another practice')
@@ -233,8 +233,41 @@ def _owned_graph(dataset):
     return records, dependencies
 
 
+def _log_entries_about(records, dataset):
+    """The change-log entries about the demo records being removed: their patient is a demo patient, or the record
+    they are about is one of them. Never the demo_data.* entries that record the tool's own use."""
+    patients = [pk for model, pk in records if model is Patient]
+    targets = defaultdict(list)
+    for model, pk in records:
+        targets[model._meta.label_lower].append(str(pk))
+    about = Q(patient_id__in=patients)
+    for label, ids in targets.items():
+        about |= Q(target_type=label, target_id__in=ids)
+    return list(AuditEvent.objects.filter(company_id=dataset.company_id).filter(about).exclude(
+        action__in=ACTIONS).values_list('pk', flat=True))
+
+
+def _delete_log_entries(ids):
+    """Clearing demo data removes its change-log entries (James, 28 Nov 2026), the one exception to the change log
+    being append-only. On Postgres the trigger lets these deletes through only while meridian.demo_log_purge is on,
+    for this transaction alone (care migration 0072); it is switched off again straight after."""
+    if not ids:
+        return
+    table = connection.ops.quote_name(AuditEvent._meta.db_table)
+    postgres = connection.vendor == 'postgresql'
+    with connection.cursor() as cursor:
+        if postgres:
+            cursor.execute("SELECT set_config('meridian.demo_log_purge', 'on', true)")
+        for start in range(0, len(ids), 500):
+            chunk = ids[start:start + 500]
+            cursor.execute(f'DELETE FROM {table} WHERE id IN ({", ".join(["%s"] * len(chunk))})', chunk)
+        if postgres:
+            cursor.execute("SELECT set_config('meridian.demo_log_purge', 'off', true)")
+
+
 def _clear(dataset, actor):
     records, dependencies = _owned_graph(dataset)
+    log_entries = _log_entries_about(records, dataset)
     # Delete leaves first so PROTECT relationships remain enforced. A cycle is
     # refused rather than relying on cascades or temporarily disabling constraints.
     incoming = {key: 0 for key in records}
@@ -253,6 +286,9 @@ def _clear(dataset, actor):
     if len(ordered) != len(records):
         _unsafe('a circular record dependency')
     removed = defaultdict(int)
+    _delete_log_entries(log_entries)
+    if log_entries:
+        removed[AuditEvent._meta.label_lower] = len(log_entries)
     for model, pk in ordered:
         model._base_manager.filter(pk=pk).delete()
         removed[model._meta.label_lower] += 1

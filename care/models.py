@@ -14,7 +14,7 @@ from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
 
-from practices.models import CompanyMembership, CompanyScopedModel, Patient
+from practices.models import CompanyMembership, CompanyScopedModel, CompanyScopedQuerySet, Patient
 
 
 # South Africa's provinces, as delivery and collection addresses give them.
@@ -1770,18 +1770,57 @@ class EmailDelivery(CompanyScopedModel):
             raise ValidationError({'journey': 'The email journey must belong to the same company.'})
 
 
+class ChangeLogIsAppendOnly(RuntimeError):
+    """Raised for any attempt to change or remove a change-log entry (AuditEvent)."""
+
+
+APPEND_ONLY = 'The change log is append-only: its entries cannot be changed or deleted.'
+
+
+class AuditEventQuerySet(CompanyScopedQuerySet):
+    """The change log takes new entries only (the signed proposal's Section 3.3; James, 28 Nov 2026). Bulk changes and
+    deletes are refused here, and on Postgres a database trigger refuses them too (care migration 0072)."""
+
+    def update(self, **kwargs):
+        raise ChangeLogIsAppendOnly(APPEND_ONLY)
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise ChangeLogIsAppendOnly(APPEND_ONLY)
+
+    def delete(self):
+        raise ChangeLogIsAppendOnly(APPEND_ONLY)
+
+    delete.queryset_only = True
+
+
 class AuditEvent(CompanyScopedModel):
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='audit_events')
-    patient = models.ForeignKey(Patient, null=True, blank=True, on_delete=models.SET_NULL, related_name='audit_events')
+    # Who and which patient keep the ids they were written with, even if that user or patient is later removed (demo
+    # data is): no database constraint, and nothing is cleared on delete, because clearing would change the entry.
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.DO_NOTHING,
+                              db_constraint=False, related_name='audit_events')
+    patient = models.ForeignKey(Patient, null=True, blank=True, on_delete=models.DO_NOTHING, db_constraint=False,
+                                related_name='audit_events')
     action = models.CharField(max_length=255)
     target_type = models.CharField(max_length=100, blank=True)
     target_id = models.CharField(max_length=64, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
 
+    objects = AuditEventQuerySet.as_manager()
+
     class Meta:
         indexes = [models.Index(fields=('company', '-created_at')), models.Index(fields=('company', 'patient', '-created_at'))]
         ordering = ('-created_at',)
+        # Django's own lookups and deletes use this manager too, so they can't get round the rules above.
+        base_manager_name = 'objects'
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ChangeLogIsAppendOnly(APPEND_ONLY)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ChangeLogIsAppendOnly(APPEND_ONLY)
 
 
 class CompanyInvite(CompanyScopedModel):

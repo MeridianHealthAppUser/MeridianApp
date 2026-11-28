@@ -246,7 +246,7 @@ def _state(authorization, replaced, revoke, today):
         return {'key': 'replaced', 'label': 'Replaced', 'tone': 'none', 'note': None}
     if authorization.status == TreatmentAuthorization.Status.CANCELLED:
         if revoke is not None:
-            by = f' by {revoke.actor.titled_name}' if revoke.actor_id else ''
+            by = f' by {revoke.actor.titled_name}' if revoke.actor else ''
             return {'key': 'revoked', 'label': 'Revoked', 'tone': 'cancelled', 'warning': True,
                     'note': f'Revoked on {timezone.localdate(revoke.created_at):%-d %b %Y}{by}, so it is no longer valid for dispensing.'}
         return {'key': 'cancelled', 'label': 'Cancelled', 'tone': 'cancelled', 'warning': True,

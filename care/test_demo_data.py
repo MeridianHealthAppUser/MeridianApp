@@ -124,7 +124,7 @@ class DemoDataTests(PurchaseOrderFixture):
         self.assertEqual(self.protected_snapshot(), before)
         self.clear_demo(dataset)
 
-    def test_clear_removes_only_owned_records_and_retains_every_audit_and_existing_demo_named_row(self):
+    def test_clear_removes_only_owned_records_and_their_change_log_entries_and_keeps_existing_demo_named_rows(self):
         legacy = Patient.objects.create(company=self.company, first_name='Legacy', last_name='Demo')
         existing_order = self.create_order()
         preserved = {model: list(model.objects.order_by('pk').values()) for model in
@@ -135,6 +135,8 @@ class DemoDataTests(PurchaseOrderFixture):
         record_audit(company=self.company, actor=self.super_admin, patient=patient,
                      action='demo.test_note', target=patient, metadata={'name': str(patient)})
         retained_audit = AuditEvent.objects.get(action='demo.test_note')
+        kept = record_audit(company=self.company, actor=self.super_admin, patient=legacy, action='demo.test_note',
+                            target=legacy)
         key = uuid4()
         cleared = self.clear_demo(dataset, key)
         self.assertEqual(cleared.status, 'cleared')
@@ -145,9 +147,14 @@ class DemoDataTests(PurchaseOrderFixture):
         for model, expected in preserved.items():
             self.assertEqual(list(model.objects.order_by('pk').values()), expected, model._meta.label)
         self.assertEqual(self.protected_snapshot(), before)
-        retained_audit.refresh_from_db()
-        self.assertIsNone(retained_audit.patient_id)
-        self.assertEqual(retained_audit.metadata['name'], str(patient))
+        # Clearing removes the change-log entries about the demo records (James, 28 Nov 2026), and only those: the
+        # entry about the existing patient named like demo data, and the demo tool's own entries, stay.
+        self.assertFalse(AuditEvent.objects.filter(pk=retained_audit.pk).exists())
+        self.assertFalse(Patient.objects.filter(pk=patient.pk).exists())
+        self.assertTrue(AuditEvent.objects.filter(pk=kept.pk).exists())
+        self.assertEqual(set(AuditEvent.objects.filter(action__startswith='demo_data.').values_list('action', flat=True)),
+                         {'demo_data.created', 'demo_data.cleared'})
+        self.assertGreaterEqual(cleared.summary['removed']['care.auditevent'], 1)
         self.assertTrue(Patient.objects.filter(pk=legacy.pk).exists())
         self.assertTrue(PurchaseOrder.objects.filter(pk=existing_order.pk).exists())
 
