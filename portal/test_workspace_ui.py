@@ -43,22 +43,22 @@ class WorkspacePresentationTests(TestCase):
         for name in ('desktop-dashboard', 'mobile-dashboard'):
             with self.subTest(page=name):
                 response = self.page(name)
-                self.assertContains(response, f'<a class="console-button console-button--secondary" href="{record}">Open record<span class="sr-only"> for {self.patient}</span></a>')
-                self.assertContains(response, f'<a class="console-button console-button--secondary" href="{record}?thread={thread.pk}#conversation-{thread.pk}">View conversation')
-        # Who's in each conversation shows as tags, the patient first, as in Patient messages.
+                self.assertContains(response, f'<a class="console-button console-button--secondary" href="{record}">Open Record<span class="sr-only"> for {self.patient}</span></a>')
+                self.assertContains(response, f'<a class="console-button console-button--secondary" href="{record}?thread={thread.pk}#conversation-{thread.pk}">View Conversation')
+        # Who's in each conversation shows as tags, the patient first, as in Patient Messages.
         for name in ('desktop-dashboard', 'mobile-dashboard'):
             with self.subTest(tags=name):
                 response = self.page(name)
                 self.assertEqual([tag['kind'] for tag in response.context['recent_messages'][0].people_tags], ['patient'])
                 self.assertContains(response, '<span class="person-tags"><span class="sr-only">With </span><span class="person-tag person-tag--patient" title="Example Patient · Patient">')
                 self.assertContains(response, 'css/person_tags.css')
-        # A closed conversation has the "Closed" tag from Patient messages, just before View conversation.
+        # A closed conversation has the "Closed" tag from Patient Messages, just before View Conversation.
         MessageThread.objects.filter(pk=thread.pk).update(is_closed=True)
         for name in ('desktop-dashboard', 'mobile-dashboard'):
             with self.subTest(closed=name):
                 self.assertContains(self.page(name), f'<div class="message-list__actions"><span class="record-inbox-pill">Closed</span><a class="console-button console-button--secondary" href="{record}?thread={thread.pk}')
         # On the desktop Overview the button sits against the right edge of the row.
-        self.assertContains(self.page('desktop-dashboard'), f'<td data-label="Open patient" class="patient-table__action-cell"><a class="console-button console-button--secondary" href="{record}">Open record')
+        self.assertContains(self.page('desktop-dashboard'), f'<td data-label="Open patient" class="patient-table__action-cell"><a class="console-button console-button--secondary" href="{record}">Open Record')
 
     def test_overview_has_spaced_metric_labels_and_compact_style_hook(self):
         self.login(self.super_admin)
@@ -74,7 +74,7 @@ class WorkspacePresentationTests(TestCase):
         for name in ('desktop-dashboard', 'mobile-dashboard'):
             response = self.page(name)
             self.assertNotContains(response, 'metric-card')
-            self.assertContains(response, 'Upcoming appointments')
+            self.assertContains(response, 'Upcoming Appointments')
         with self.settings(MULTI_PRACTICE_ENABLED=False, SINGLE_PRACTICE_SLUG=self.company.slug):
             self.assertNotContains(self.page('desktop-dashboard'), 'Practice privacy.')
         self.assertContains(self.page('desktop-dashboard'), 'Practice privacy.')
@@ -119,10 +119,10 @@ class WorkspacePresentationTests(TestCase):
         for key, group in (('care', 'Care'), ('purchasing', 'Procurement')):
             self.assertContains(response, f'data-navigation-group="{key}"')
             self.assertContains(response, f'</svg>{group}</span>')
-        # Inventory, Shipping, Leads and dropouts, Insights and Settings are one page each: the row opens it in one
+        # Inventory, Shipping, Leads and Dropouts, Insights and Settings are one page each: the row opens it in one
         # click, and its tabs are listed for the menu to open beside it on hover.
         for group, key, page in (('Inventory', 'inventory', 'inventory'), ('Shipping', 'operations', 'ops-shipping'),
-                                 ('Leads and dropouts', 'administration', 'staff-leads'),
+                                 ('Leads and Dropouts', 'administration', 'staff-leads'),
                                  ('Insights', 'insights', 'metrics'), ('Settings', 'settings', 'treatment-review-rules')):
             self.assertNotContains(response, f'data-navigation-group="{key}"')
             self.assertContains(response, f'href="{reverse(f"portal:{page}")}" data-navigation-link="{key}">')

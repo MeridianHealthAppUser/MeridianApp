@@ -107,15 +107,15 @@ class RecordOverviewTests(TestCase):
             self.assertContains(response, fact, html=False)
         self.assertNotContains(response, 'Date of birth')
         self.assertNotContains(response, 'Change Prescribing doctor')
-        self.assertContains(response, 'Initiate prescription')
-        self.assertContains(response, 'Renew prescription')
-        self.assertContains(response, 'Change prescription')
-        self.assertContains(response, 'Create note')
+        self.assertContains(response, 'Initiate Prescription')
+        self.assertContains(response, 'Renew Prescription')
+        self.assertContains(response, 'Change Prescription')
+        self.assertContains(response, 'Create Note')
         self.assertNotContains(response, 'Listed from the main treatments')
         # Only a Super Admin exports the record.
-        self.assertNotContains(response, 'Export record')
+        self.assertNotContains(response, 'Export Record')
         self.login(self.owner)
-        self.assertContains(self.page(), 'Export record')
+        self.assertContains(self.page(), 'Export Record')
         self.assertNotContains(response, 'Quantity')
         chart = response.context['weight_chart']
         self.assertEqual([dot['id'] for dot in chart['consults']], [self.consult.pk])
@@ -174,7 +174,7 @@ class RecordOverviewTests(TestCase):
         self.login(self.doctor)
         self.assertNotContains(self.page(), '<h3 class="record-card__subhead">Safety flags</h3>', html=True)
         PatientClinicalSummary.objects.create(company=self.company, patient=self.patient, pancreatitis='yes')
-        self.assertContains(self.page(), '<h3 class="record-card__subhead">Safety flags</h3>', html=True)
+        self.assertContains(self.page(), '<h3 class="record-card__subhead">Safety Flags</h3>', html=True)
 
     def test_a_safety_flag_needs_the_tick(self):
         PatientClinicalSummary.objects.create(company=self.company, patient=self.patient, pancreatitis='yes')
@@ -256,7 +256,7 @@ class RecordOverviewTests(TestCase):
         self.assertEqual([dot['id'] for dot in chart['consults']], [self.consult.pk])
         self.assertEqual(len(chart['bars']), 1)
         self.assertContains(response, 'class="record-weight__panes"')
-        self.assertContains(response, 'Check-in history')
+        self.assertContains(response, 'Check-In History')
         self.assertContains(response, 'Since first check-in &middot; 3 check-ins')
         self.assertContains(response, 'class="record-chart__dose record-chart__dose--1"')
         # The key names the medicine shipped.
@@ -338,7 +338,7 @@ class RecordOverviewTests(TestCase):
         self.assertEqual(response.context['workspace_row_count'], 2)
         self.assertContains(response, f'<article class="patient-workspace-note" id="consult-{self.consult.pk}">')
         self.assertContains(response, 'Nausea settled. Increased dose to 1.0 mg weekly.')
-        self.assertContains(response, f'href="{reverse("portal:clinical-consultation-detail", args=[self.consult.pk])}">Open consultation</a>')
+        self.assertContains(response, f'href="{reverse("portal:clinical-consultation-detail", args=[self.consult.pk])}">Open Consultation</a>')
         self.assertNotContains(response, 'DRAFT_NOT_FOR_THE_LOG')
         # A practice administrator can't open the record at all.
         self.login(self.admin)

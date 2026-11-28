@@ -33,7 +33,7 @@ class DosePriceChangeTests(BillingPageFixture):
         self.assertEqual(self.dose.price, Decimal('3295'))
         page = self.dose_page()
         self.assertContains(page, f'R3495.00 from {day:%-d %b %Y}')
-        self.assertContains(page, 'Cancel change')
+        self.assertContains(page, 'Cancel Change')
         self.assertContains(self.client.get(reverse('portal:ops-catalogue')), f'R3495.00 from {day:%-d %b %Y}')
         # Planned payments before the day stay R3295; from it, R3495. Nobody is asked to approve anything yet.
         rows = [(row['due_on'], row['base']) for row in payment_schedule(self.plan)['rows'] if row['projected']]

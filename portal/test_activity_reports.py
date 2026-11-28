@@ -51,12 +51,12 @@ class ActivityReportPortalTests(ReportingPortalFixture, ActivityReportFixture):
     def test_the_super_admin_sees_the_settings_send_now_and_the_log(self):
         report = self.report()
         response = self.page()
-        self.assertContains(response, 'Monthly reports')
+        self.assertContains(response, 'Monthly Reports')
         self.assertContains(response, f'is emailed to {RECIPIENT}')
         self.assertContains(response, 'The next one, for 25 October – 24 November 2026, goes out on 25 November.')
         self.assertContains(response, 'R300.00 a new consult · R170.00 a follow-up consult · R10.00 a message answered · R10.00 a blood result reviewed')
         self.assertContains(response, 'id="activity-report-settings"')
-        self.assertContains(response, 'Send the report again?')
+        self.assertContains(response, 'Send the Report Again?')
         self.assertContains(response, '<input type="hidden" name="resend" value="1">', html=True)
         self.assertContains(response, reverse('portal:activity-report-detail', args=[report.pk]))
         self.assertContains(response, reverse('portal:activity-report-export', args=[report.pk]))
@@ -67,7 +67,7 @@ class ActivityReportPortalTests(ReportingPortalFixture, ActivityReportFixture):
     def test_before_any_report_send_now_offers_the_latest_period(self):
         response = self.page()
         self.assertContains(response, 'No reports yet.')
-        self.assertContains(response, 'Send the report now?')
+        self.assertContains(response, 'Send the Report Now?')
         self.assertNotContains(response, 'name="resend"')
         # It's the 25th and nothing has gone yet.
         self.assertContains(response, 'The report for 25 September – 24 October 2026 hasn’t gone out yet.')
@@ -137,7 +137,7 @@ class ActivityReportPortalTests(ReportingPortalFixture, ActivityReportFixture):
     def test_the_report_page_and_its_csv(self):
         report = self.report()
         response = self.get('activity-report-detail', report)
-        for text in ('Monthly activity report', '25 September – 24 October 2026', 'Dr Anna Botha', 'Dr Ben Zulu',
+        for text in ('Monthly Activity Report', '25 September – 24 October 2026', 'Dr Anna Botha', 'Dr Ben Zulu',
                      '2 × R300.00', 'R600.00', '1 marked completed', 'R610.00', 'All doctors'):
             self.assertContains(response, text)
         self.assertNotContains(response, 'SAST')

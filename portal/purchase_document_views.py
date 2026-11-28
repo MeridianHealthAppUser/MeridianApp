@@ -151,7 +151,7 @@ def _order(company, pk, *, lock=False):
 
 
 class _PurchaseOrderDocumentView(OperationsView):
-    nav_section, page_title = 'purchasing', 'Purchase order'
+    nav_section, page_title = 'purchasing', 'Purchase Order'
     shipping = False
     http_method_names = ('get', 'head', 'options')
 

@@ -1,12 +1,13 @@
 import uuid
 from datetime import timedelta
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 
-from practices.models import CompanyMembership
+from practices.models import Company, CompanyMembership
 
 from .compounding import (cancel_compounding_record, create_compounding_record, mark_compounding_submitted,
                           review_compounding_record, update_compounding_draft)
@@ -226,3 +227,17 @@ class ReviewRefreshTests(OperationsFixture):
         call_command('refresh_review_tasks', company=self.company.slug, actor_email=self.super_admin.email, stdout=output)
         self.assertIn('created=1', output.getvalue())
         self.assertEqual(AuthorizationReviewReminder.objects.count(), 1)
+
+    def test_daily_run_needs_no_super_admin_and_does_not_repeat_reminders(self):
+        # James, 28 Nov 2026: runs by itself at 05:00 so doctors see their review tasks when they sign in.
+        self.due()
+        with self.assertRaises(CommandError):
+            call_command('refresh_review_tasks', company=self.company.slug, stdout=StringIO())
+        with patch('care.management.commands.refresh_review_tasks.enabled_companies',
+                   return_value=Company.objects.filter(pk=self.company.pk)):
+            call_command('refresh_review_tasks', stdout=StringIO())
+            call_command('refresh_review_tasks', stdout=StringIO())
+        reminder = AuthorizationReviewReminder.objects.get()
+        self.assertEqual((reminder.task.assigned_to, reminder.task.created_by), (self.auth.prescribed_by, None))
+        self.assertEqual(reminder.task.title, 'Treatment review due: acknowledge reminder')
+        self.assertTrue(AuditEvent.objects.filter(action='review_reminder.created', actor__isnull=True).exists())

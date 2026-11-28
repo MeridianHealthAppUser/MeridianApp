@@ -141,7 +141,7 @@ def _form_context(request, company, patient, kind, record=None):
 class ConsultationListView(StaffClinicalView):
     http_method_names = ('get', 'head', 'options')
     nav_section = 'consultations'
-    page_title = 'Consultation notes'
+    page_title = 'Consultation Notes'
     clinician_redirect_message = 'Consultation notes are on each patient’s record, under Consultations.'
 
     def get(self, request):
@@ -218,7 +218,7 @@ class ConsultationFilterForm(forms.Form):
 
 class ConsultationEditorView(StaffClinicalView):
     nav_section = 'consultations'
-    page_title = 'Consultation note'
+    page_title = 'Consultation Note'
     record_write = 'notes'  # A clinician covering an appointment writes the consultation note too.
 
     def record(self, patient_pk=None, pk=None):
@@ -258,7 +258,7 @@ class ConsultationEditorView(StaffClinicalView):
             context = validate_clinical_context(request, self.company, patient, 'consultation', encounter)
             action = request.POST.get('action', '')
             if action not in ('save', 'sign'):
-                raise ValidationError('Choose Save draft or Sign note.')
+                raise ValidationError('Choose Save Draft or Sign Final Note.')
             if action == 'sign' and not form.cleaned_data.get('confirm_signature'):
                 form.add_error('confirm_signature', 'Confirm that this is the final note before signing.')
                 valid = False
@@ -281,8 +281,8 @@ class ConsultationEditorView(StaffClinicalView):
 class LabListView(StaffClinicalView):
     http_method_names = ('get', 'head', 'options')
     nav_section = 'labs'
-    page_title = 'Blood tests'
-    clinician_redirect_message = 'Blood tests are on each patient’s record, under Blood tests.'
+    page_title = 'Blood Tests'
+    clinician_redirect_message = 'Blood tests are on each patient’s record, under Blood Tests.'
 
     def get(self, request):
         """The table with the standard tools at its top right (James, 20 Nov 2026): a search, as you type, for patient,
@@ -369,7 +369,7 @@ def _result_metadata(lab_request):
 
 class LabDetailView(StaffClinicalView):
     nav_section = 'labs'
-    page_title = 'Blood-test request'
+    page_title = 'Blood-Test Request'
 
     def display(self, request, lab_request, upload_form=None, review_form=None, status=200):
         from .patient_workspace import patient_workspace_context
@@ -412,7 +412,7 @@ class LabDetailView(StaffClinicalView):
         try:
             validate_clinical_context(request, self.company, lab_request.patient, 'lab', lab_request)
             if action not in ('upload', 'review'):
-                raise ValidationError('Choose Upload report or Complete clinical review.')
+                raise ValidationError('Choose Upload Report or Mark as Reviewed.')
             if valid:
                 if action == 'upload':
                     submit_lab_result(lab_request=lab_request, actor=request.user, request=request, **form.cleaned_data['report'])

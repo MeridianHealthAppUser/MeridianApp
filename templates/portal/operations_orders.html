@@ -1,6 +1,6 @@
 {% extends 'portal/operations_base.html' %}
 {% load static workspace_ui %}
-{% block title %}Non-prescriptions | Patient orders | Meridian{% endblock %}
+{% block title %}Non-prescriptions | Patient Orders | Meridian{% endblock %}
 {% block extra_css %}{{ block.super }}<script src="{% static 'js/row_details.js' %}?v=20261126a" defer></script>{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs messages_title %}{% endblock %}
 {% block page_heading %}{% include 'portal/includes/records_header.html' with records_tab='orders' orders_tab='requests' %}{% endblock %}

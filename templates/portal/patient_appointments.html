@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}My Appointments | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/info_tips.css' %}?v=20261104a"><script src="{% static 'js/info_tips.js' %}?v=20261008a" defer></script><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><link rel="stylesheet" href="{% static 'css/time_slots.css' %}?v=20261119a"><script src="{% static 'js/appointment_booking.js' %}?v=20261119a" defer></script><script src="{% static 'js/appointment_video.js' %}?v=20261108a" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/info_tips.css' %}?v=20261104a"><script src="{% static 'js/info_tips.js' %}?v=20261008a" defer></script><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><link rel="stylesheet" href="{% static 'css/time_slots.css' %}?v=20261128a"><script src="{% static 'js/appointment_booking.js' %}?v=20261128a" defer></script><script src="{% static 'js/appointment_video.js' %}?v=20261128b" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
 {% block patient_content_class %}patient-appointments{% endblock %}
 
 {% block patient_breadcrumbs %}{% breadcrumbs 'My Appointments' %}{% endblock %}
@@ -56,7 +56,7 @@
                 {# confirmation email. A cancelled appointment has no actions at all. #}
                 <div class="patient-table__actions">
                   {% if appointment.status == 'booked' %}{% include 'portal/includes/meeting_room_button.html' with row=True note='video-join-' %}{% endif %}
-                  {% if appointment.change_request_url %}<a class="console-button console-button--secondary patient-row-action" href="{{ appointment.change_dialog_url }}" data-modal-open="change-appointment-{{ appointment.pk }}" aria-haspopup="dialog">Request a change</a>{% endif %}
+                  {% if appointment.change_request_url %}<a class="console-button console-button--secondary patient-row-action" href="{{ appointment.change_dialog_url }}" data-modal-open="change-appointment-{{ appointment.pk }}" aria-haspopup="dialog">Request a Change</a>{% endif %}
                   {% if appointment.cancel_form %}<a class="console-button console-button--secondary patient-row-action" href="{{ appointment.cancel_dialog_url }}" data-modal-open="cancel-appointment-{{ appointment.pk }}" aria-haspopup="dialog">Cancel<span class="sr-only"> this appointment</span></a>{% endif %}
                 </div>
               </td>{% endif %}
@@ -76,12 +76,12 @@
     {# means a new fee. #}
     <dialog class="app-dialog" id="change-appointment-{{ appointment.pk }}" aria-labelledby="change-appointment-{{ appointment.pk }}-title"{% if appointment.change_dialog_open %} open{% endif %}>
       <div class="app-dialog__body">
-        <h2 id="change-appointment-{{ appointment.pk }}-title">Request a change</h2>
+        <h2 id="change-appointment-{{ appointment.pk }}-title">Request a Change</h2>
         <p class="app-dialog__sub">{{ appointment.get_appointment_type_display }}{% if appointment.clinician %} with {{ appointment.clinician.titled_name }}{% endif %} on {{ appointment.starts_at|date:'D j M Y, H:i' }}.</p>
         {% if appointment.late_notice %}<p class="app-dialog__alert">Your appointment is in less than 24 hours, so changing it now means a new consultation fee.</p>{% endif %}
         <p class="app-dialog__text">To change the time, message the practice and they'll move your appointment.</p>
         {% include 'portal/includes/appointment_cancellation_policy.html' %}
-        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Close</button><a class="console-button console-button--primary" href="{{ appointment.change_request_url }}">{% include 'portal/includes/message_icon.html' %}Message the practice</a></div>
+        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Close</button><a class="console-button console-button--primary" href="{{ appointment.change_request_url }}">{% include 'portal/includes/message_icon.html' %}Message the Practice</a></div>
       </div>
     </dialog>
     {# Cancel appointment (Dr Czech, Nov 2026): within 24 hours it says plainly that cancelling now is billed in full; #}
@@ -89,12 +89,12 @@
     {# appointment closes it. Back here once cancelled; a mistake is a message here. #}
     <dialog class="app-dialog" id="cancel-appointment-{{ appointment.pk }}" aria-labelledby="cancel-appointment-{{ appointment.pk }}-title"{% if appointment.cancel_dialog_open %} open{% endif %}>
       <div class="app-dialog__body">
-        <h2 id="cancel-appointment-{{ appointment.pk }}-title">Cancel appointment</h2>
+        <h2 id="cancel-appointment-{{ appointment.pk }}-title">Cancel Appointment</h2>
         <p class="app-dialog__sub">{{ appointment.get_appointment_type_display }}{% if appointment.clinician %} with {{ appointment.clinician.titled_name }}{% endif %} on {{ appointment.starts_at|date:'D j M Y, H:i' }}.</p>
         {% if appointment.late_notice %}<p class="app-dialog__alert">Your appointment is in less than 24 hours, so if you cancel now it will be billed in full and not refunded.</p>{% endif %}
         <form class="console-form" method="post" action="{% url 'portal:patient-appointment-cancel' appointment.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ appointment.cancel_context }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">{% include 'portal/includes/form_field.html' with field=appointment.cancel_form.reason %}
           {% include 'portal/includes/appointment_cancellation_policy.html' %}
-          <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Keep appointment</button><button class="console-button console-button--primary" type="submit">Confirm cancellation</button></div>
+          <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Keep Appointment</button><button class="console-button console-button--primary" type="submit">Confirm Cancellation</button></div>
         </form>
       </div>
     </dialog>
@@ -104,8 +104,13 @@
 {# Opened by Book Appointment above, or by ?book=1 from links on other pages; it stays open to show a mistake. #}
 <dialog class="app-dialog" id="book-appointment" aria-labelledby="book-appointment-title"{% if booking_open %} open{% endif %}>
   <div class="app-dialog__body">
-    <h2 id="book-appointment-title">Book an appointment</h2>
-    <p class="app-dialog__sub">After your initial 30-minute consultation, 15-minute follow-ups can be booked here.</p>
+    <h2 id="book-appointment-title">Book an Appointment</h2>
+    <p class="app-dialog__sub">15-minute follow-ups are included with your subscription: one each calendar month.</p>
+    {# No active subscription: why, instead of the form (care.patient_care.patient_follow_up_notice). #}
+    {% if booking_notice %}
+    <p class="app-dialog__alert" role="status">{{ booking_notice }}</p>
+    <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Close</button><a class="console-button console-button--primary" href="{% url 'portal:patient-treatment' %}">Go to My Treatment</a></div>
+    {% else %}
     <form class="console-form" method="post" action="{% url 'portal:patient-book-appointment' %}">{% csrf_token %}
       <input type="hidden" name="patient_context" value="{{ patient_context }}">
       <div class="booking-fields" data-booking-form data-times-url="{% url 'portal:patient-booking-times' %}">
@@ -119,8 +124,9 @@
           {% include 'portal/includes/form_field.html' with field=booking_form.time %}
         </div>
       </div>
-      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Confirm appointment</button></div>
+      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Confirm Appointment</button></div>
     </form>
+    {% endif %}
   </div>
 </dialog>
 {% endblock %}

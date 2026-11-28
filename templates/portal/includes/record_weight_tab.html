@@ -19,7 +19,7 @@
 
       <section class="staff-page-card record-card" aria-labelledby="record-weight-history-heading">
         <header class="record-card__header">
-          <h2 class="record-card__eyebrow" id="record-weight-history-heading">Check-in history</h2>
+          <h2 class="record-card__eyebrow" id="record-weight-history-heading">Check-In History</h2>
           <span class="record-card__hint">Newest first</span>
         </header>
         <table class="record-weight-table record-weight-table--tab" aria-labelledby="record-weight-history-heading">
@@ -29,16 +29,16 @@
               <tr>
                 <td><time datetime="{{ weight.recorded_on|date:'Y-m-d' }}">{{ weight.recorded_on|date:"j M Y" }}</time></td>
                 <td><strong>{{ weight.weight_kg }} kg</strong></td>
-                <td>{% if weight.note|length > 120 %}<details class="record-weight-note"><summary>View note</summary><p>{{ weight.note|linebreaksbr }}</p></details>{% else %}{{ weight.note|default:"-"|linebreaksbr }}{% endif %}{% if weight.recorded_by %}<small>Recorded by {{ weight.recorded_by.full_name }}</small>{% endif %}</td>
+                <td>{% if weight.note|length > 120 %}<details class="record-weight-note"><summary>View Note</summary><p>{{ weight.note|linebreaksbr }}</p></details>{% else %}{{ weight.note|default:"-"|linebreaksbr }}{% endif %}{% if weight.recorded_by %}<small>Recorded by {{ weight.recorded_by.full_name }}</small>{% endif %}</td>
               </tr>
             {% endfor %}
           </tbody>
         </table>
         {% if record_weight_page.has_other_pages %}
           <nav class="record-weight-pagination" aria-label="Weight history pages">
-            {% if record_weight_previous_url %}<a class="console-button console-button--quiet" href="{{ record_weight_previous_url }}">Newer check-ins</a>{% endif %}
+            {% if record_weight_previous_url %}<a class="console-button console-button--quiet" href="{{ record_weight_previous_url }}">Newer Check-Ins</a>{% endif %}
             <span>Page {{ record_weight_page.number }} of {{ record_weight_page.paginator.num_pages }}</span>
-            {% if record_weight_next_url %}<a class="console-button console-button--quiet" href="{{ record_weight_next_url }}">Older check-ins</a>{% endif %}
+            {% if record_weight_next_url %}<a class="console-button console-button--quiet" href="{{ record_weight_next_url }}">Older Check-Ins</a>{% endif %}
           </nav>
         {% endif %}
         <p class="record-card__foot">Recorded measurements only; the chart line connects check-ins, not daily measurements.</p>

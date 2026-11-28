@@ -12,7 +12,7 @@
       <h1>{{ page_title }}</h1>
       <p>{% if active_membership.role == 'doctor' %}Tasks assigned to you or created by you in {{ company.name }}.{% else %}Care tasks for {{ company.name }}.{% endif %}</p>
     </div>
-    <div class="staff-page-header__actions"><a class="console-button console-button--primary" href="{% url 'portal:task-create' %}">Create task</a></div>
+    <div class="staff-page-header__actions"><a class="console-button console-button--primary" href="{% url 'portal:task-create' %}">Create Task</a></div>
   </header>
 {% endblock %}
 
@@ -55,7 +55,7 @@
                   <strong>{{ task.title }}</strong>
                   {% if task.description %}
                     <details class="staff-task-detail">
-                      <summary>View note</summary>
+                      <summary>View Note</summary>
                       <p>{{ task.description|linebreaksbr }}</p>
                     </details>
                   {% endif %}
@@ -83,8 +83,8 @@
                 <td data-label="Workflow status"><span class="console-status console-status--{{ task.status }}">{{ task.get_status_display }}</span>{% if task.completed_at %}<span class="staff-task-table__completed">Completed {{ task.completed_at|date:"j M, H:i" }}</span>{% endif %}</td>
                 <td class="staff-task-table__actions-cell" data-label="Actions">
                   <div class="staff-task-table__actions">
-                    {% if task.workflow_url %}<a class="console-button console-button--secondary" href="{{ task.workflow_url }}">{{ task.workflow_label }}</a>{% if task.also_editable %}<a class="console-button console-button--secondary" href="{% url 'portal:task-edit' task.pk %}">Edit task</a>{% endif %}{% elif task.is_clinical_workflow %}<span class="staff-task-table__due">Completed by the responsible doctor in the clinical workflow.</span>{% else %}<a class="console-button console-button--secondary" href="{% url 'portal:task-edit' task.pk %}">Edit task</a>{% endif %}
-                    {% if task.patient and active_membership.role != 'practice_admin' %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' task.patient_id %}">Open record<span class="sr-only"> for {{ task.patient }}</span></a>{% endif %}
+                    {% if task.workflow_url %}<a class="console-button console-button--secondary" href="{{ task.workflow_url }}">{{ task.workflow_label }}</a>{% if task.also_editable %}<a class="console-button console-button--secondary" href="{% url 'portal:task-edit' task.pk %}">Edit Task</a>{% endif %}{% elif task.is_clinical_workflow %}<span class="staff-task-table__due">Completed by the responsible doctor in the clinical workflow.</span>{% else %}<a class="console-button console-button--secondary" href="{% url 'portal:task-edit' task.pk %}">Edit Task</a>{% endif %}
+                    {% if task.patient and active_membership.role != 'practice_admin' %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' task.patient_id %}">Open Record<span class="sr-only"> for {{ task.patient }}</span></a>{% endif %}
                     {% if task.is_actionable %}
                       <form method="post" action="{% url 'portal:task-complete' task.pk %}">
                         {% csrf_token %}

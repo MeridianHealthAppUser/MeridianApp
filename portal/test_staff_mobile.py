@@ -115,8 +115,8 @@ class StaffPhoneLayoutTests(TestCase):
                 self.login(user)
                 page = self.client.get(reverse('portal:staff-tasks')).content.decode()
                 bar = page.split('class="mobile-bottom-nav staff-mobile-nav"', 1)[1].split('</nav>', 1)[0]
-                self.assertRegex(bar, r'title="Leads and dropouts">.*?<span>Leads</span>')
-                self.assertIn('Leads and dropouts', page.split('class="mobile-bottom-nav staff-mobile-nav"', 1)[0])
+                self.assertRegex(bar, r'title="Leads and Dropouts">.*?<span>Leads</span>')
+                self.assertIn('Leads and Dropouts', page.split('class="mobile-bottom-nav staff-mobile-nav"', 1)[0])
 
     def test_patient_messages_show_the_list_or_one_conversation_with_a_way_back(self):
         self.login(self.doctor)

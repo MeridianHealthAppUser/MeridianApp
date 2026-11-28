@@ -20,9 +20,9 @@
   const search = picker.querySelector('[data-product-search]');
   const updateSelection = () => {
     const selected = choices.filter(input => input.checked);
-    summary.textContent = selected.length === 0 ? 'Choose products'
-      : selected.length === choices.length ? `All products (${selected.length})`
-      : selected.length === 1 ? selected[0].nextElementSibling.textContent : `${selected.length} products selected`;
+    summary.textContent = selected.length === 0 ? 'Choose Products'
+      : selected.length === choices.length ? `All Products (${selected.length})`
+      : selected.length === 1 ? selected[0].nextElementSibling.textContent : `${selected.length} Products Selected`;
     count.textContent = `${selected.length} selected`;
   };
   updateSelection();

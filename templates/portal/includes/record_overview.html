@@ -12,7 +12,7 @@
           <span class="record-log__count" data-log-count="clinical"{% if log_filter != 'clinical' %} hidden{% endif %}>{% if clinical_log %}{{ clinical_log|length }} entr{{ clinical_log|length|pluralize:'y,ies' }}{% endif %}</span>
           <span class="record-log__count" data-log-count="dispensed"{% if log_filter != 'dispensed' %} hidden{% endif %}>{% if dispensed_log %}{{ dispensed_log|length }} shipment{{ dispensed_log|length|pluralize }}{% endif %}</span>
           {# A note straight into the clinical log; without scripts the link opens the dialog with the page. #}
-          {% if log_note_form %}<a class="console-button console-button--primary record-log__new" href="{{ workspace_url }}&amp;note=new#record-note" data-dialog-open="record-note" aria-haspopup="dialog">Create note</a>{% endif %}
+          {% if log_note_form %}<a class="console-button console-button--primary record-log__new" href="{{ workspace_url }}&amp;note=new#record-note" data-dialog-open="record-note" aria-haspopup="dialog">Create Note</a>{% endif %}
         </span>
       </header>
       <ol class="record-log__list" data-log-list="clinical"{% if log_filter != 'clinical' %} hidden{% endif %}>
@@ -31,7 +31,7 @@
                   <form method="post" action="{% url 'portal:patient-blood-test-resend' patient.pk entry.form.pk %}">
                     {% csrf_token %}
                     <input type="hidden" name="workflow_context" value="{{ bloods_context_token }}">
-                    <button class="record-log__resend" type="submit">{% if entry.form.email_status == 'failed' %}Resend{% else %}Resend to patient{% endif %}</button>
+                    <button class="record-log__resend" type="submit">{% if entry.form.email_status == 'failed' %}Resend{% else %}Resend to Patient{% endif %}</button>
                   </form>
                 {% endif %}
               </div>
@@ -56,7 +56,7 @@
 
     <section class="staff-page-card record-card" id="record-summary" aria-labelledby="record-summary-heading">
       <header class="record-card__header">
-        <h2 class="record-card__eyebrow" id="record-summary-heading">Summary data</h2>
+        <h2 class="record-card__eyebrow" id="record-summary-heading">Summary Data</h2>
         <span class="record-card__header-side">
           {% if summary_has_flag %}<span class="record-pill record-pill--rose">Safety flag</span>{% endif %}
           {% if can_edit_summary %}<span class="record-card__hint">Click an underlined value to edit</span>{% endif %}
@@ -73,7 +73,7 @@
       </dl>
       {# The screening questionnaire turns away anyone with a safety flag, so they show only when one is raised. #}
       {% if summary_has_flag %}
-        <h3 class="record-card__subhead">Safety flags</h3>
+        <h3 class="record-card__subhead">Safety Flags</h3>
         <dl class="record-rows record-rows--summary">
           {% for flag in summary_flags %}
             <div><dt>{{ flag.label }}</dt><dd>{% include 'portal/includes/record_summary_value.html' with field=flag.field label=flag.label kind='select' current=flag.value display=flag.display choices=flag.choices level=flag.level %}</dd></div>
@@ -106,7 +106,7 @@
     </section>
 
     <section class="staff-page-card record-card" id="record-prescription" aria-labelledby="record-prescription-heading">
-      <h2 class="record-card__eyebrow" id="record-prescription-heading">Current prescription</h2>
+      <h2 class="record-card__eyebrow" id="record-prescription-heading">Current Prescription</h2>
       {% if prescription %}
         <dl class="record-rows">
           <div><dt>Medicine</dt><dd>{{ prescription.product.name }}</dd></div>
@@ -135,22 +135,22 @@
       {% if confirmation_needed %}
         <div class="record-card__note record-card__confirm" role="status">
           <p style="margin:0 0 .6rem"><strong>Needs a doctor to confirm.</strong> {% if confirmation_needed.paid_on %}The patient first paid on {{ confirmation_needed.paid_on|date:'j M Y' }}, more than a payment period after this prescription was written. Their first parcel and further payments wait until it’s confirmed.{% else %}The patient wants to start their subscription, but this prescription was written on {{ confirmation_needed.written_on|date:'j M Y' }}.{% endif %} If it’s still right, confirm it: it then starts today. Or request blood tests below and change it once they’re back.</p>
-          {% if can_prescribe %}<form method="post" action="{% url 'portal:patient-prescription-confirm' patient.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ prescription_context_token }}"><input type="hidden" name="current" value="{{ prescription.pk }}"><button class="console-button console-button--primary" type="submit">Confirm prescription</button></form>{% endif %}
+          {% if can_prescribe %}<form method="post" action="{% url 'portal:patient-prescription-confirm' patient.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ prescription_context_token }}"><input type="hidden" name="current" value="{{ prescription.pk }}"><button class="console-button console-button--primary" type="submit">Confirm Prescription</button></form>{% endif %}
         </div>
       {% endif %}
       {% if can_prescribe or can_renew %}
         {# Renew is a doctor's and the Super Admin's (James, 26 Nov 2026); Initiate and Change are doctors' only. #}
         <div class="record-card__actions">
-          {% if can_prescribe %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=initiate#record-initiate" data-dialog-open="record-initiate">Initiate prescription</a>{% endif %}
-          {% if can_renew %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=renew#record-renew" data-dialog-open="record-renew">Renew prescription</a>{% endif %}
-          {% if can_prescribe %}<a class="console-button console-button--secondary" href="{{ workspace_url }}&amp;prescription=change#record-change" data-dialog-open="record-change">{% if prescription %}Change prescription{% else %}Create prescription{% endif %}</a>{% endif %}
+          {% if can_prescribe %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=initiate#record-initiate" data-dialog-open="record-initiate">Initiate Prescription</a>{% endif %}
+          {% if can_renew %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=renew#record-renew" data-dialog-open="record-renew">Renew Prescription</a>{% endif %}
+          {% if can_prescribe %}<a class="console-button console-button--secondary" href="{{ workspace_url }}&amp;prescription=change#record-change" data-dialog-open="record-change">{% if prescription %}Change Prescription{% else %}Create Prescription{% endif %}</a>{% endif %}
         </div>
       {% endif %}
     </section>
 
     {% if can_request_bloods %}
       <section class="staff-page-card record-card" id="record-bloods" aria-labelledby="record-bloods-heading">
-        <h2 class="record-card__eyebrow" id="record-bloods-heading">Request blood tests</h2>
+        <h2 class="record-card__eyebrow" id="record-bloods-heading">Request Blood Tests</h2>
         {% if pathcare_blocked %}<p class="record-error" role="alert">{{ pathcare_blocked_message }}</p>{% endif %}
         {% include 'portal/includes/record_bloods_form.html' %}
       </section>
@@ -166,7 +166,7 @@
     <form method="post" action="{% url 'portal:patient-note-create' patient.pk %}">
       {% csrf_token %}
       <input type="hidden" name="return_to" value="overview">
-      <h2 id="record-note-title">Create note</h2>
+      <h2 id="record-note-title">Create Note</h2>
       <p class="record-dialog__sub">{{ patient }} &middot; added to the clinical log</p>
       {% if log_note_form.errors %}<div class="record-error" role="alert">{% for errors in log_note_form.errors.values %}{{ errors|join:' ' }} {% endfor %}</div>{% endif %}
       <div class="console-form__field">
@@ -190,7 +190,7 @@
       {% csrf_token %}
       <input type="hidden" name="workflow_context" value="{{ prescription_context_token }}">
       <input type="hidden" name="current" value="{{ prescription.pk|default:'' }}">
-      <h2 id="record-initiate-title">Initiate prescription</h2>
+      <h2 id="record-initiate-title">Initiate Prescription</h2>
       <p class="record-dialog__sub">{{ patient }}{% if prescription %} &middot; replaces {{ prescription_label }} from today{% endif %}</p>
       {% if initiate_form.errors %}<div class="record-error" role="alert">{% for errors in initiate_form.errors.values %}{{ errors|join:' ' }} {% endfor %}</div>{% endif %}
       {% if starting_plans %}
@@ -225,7 +225,7 @@
         {% include 'portal/includes/record_safety_flags.html' with prefix='initiate' %}
         <div class="record-dialog__actions">
           <a class="console-button console-button--secondary" href="{{ workspace_url }}#record-prescription" data-dialog-close>Back</a>
-          <button class="console-button console-button--primary" type="submit">Save prescription</button>
+          <button class="console-button console-button--primary" type="submit">Save Prescription</button>
         </div>
       {% else %}
         <p class="record-card__empty">There are no starting plans yet. A Super Admin adds them in the Pharmacy catalogue.</p>
@@ -238,7 +238,7 @@
       {% csrf_token %}
       <input type="hidden" name="workflow_context" value="{{ prescription_context_token }}">
       <input type="hidden" name="current" value="{{ prescription.pk|default:'' }}">
-      <h2 id="record-change-title">{% if prescription %}Change prescription{% else %}Create prescription{% endif %}</h2>
+      <h2 id="record-change-title">{% if prescription %}Change Prescription{% else %}Create Prescription{% endif %}</h2>
       <p class="record-dialog__sub">{{ patient }}{% if prescription %} &middot; currently {{ prescription_label }}{% endif %}</p>
       {% if change_form.non_field_errors %}<div class="record-error" role="alert">{{ change_form.non_field_errors|join:' ' }}</div>{% endif %}
       {% if prescription_choices %}
@@ -273,7 +273,7 @@
         {% include 'portal/includes/record_safety_flags.html' with prefix='change' %}
         <div class="record-dialog__actions">
           <a class="console-button console-button--secondary" href="{{ workspace_url }}#record-prescription" data-dialog-close>Cancel</a>
-          <button class="console-button console-button--primary" type="submit">Save prescription</button>
+          <button class="console-button console-button--primary" type="submit">Save Prescription</button>
         </div>
       {% else %}
         <p class="record-card__empty">There are no main treatments in the catalogue to prescribe. Ask a practice administrator to add one.</p>
@@ -289,7 +289,7 @@
         {% csrf_token %}
         <input type="hidden" name="workflow_context" value="{{ prescription_context_token }}">
         <input type="hidden" name="current" value="{{ prescription.pk }}">
-        <h2 id="record-renew-title">Renew prescription</h2>
+        <h2 id="record-renew-title">Renew Prescription</h2>
         <p class="record-dialog__sub">{{ patient }} &middot; {{ prescription_label }}</p>
         {% if renew_form.non_field_errors %}<div class="record-error" role="alert">{{ renew_form.non_field_errors|join:' ' }}</div>{% endif %}
         <fieldset class="record-dialog__months">
@@ -305,7 +305,7 @@
         {% include 'portal/includes/record_safety_flags.html' with prefix='renew' %}
         <div class="record-dialog__actions">
           <a class="console-button console-button--secondary" href="{{ workspace_url }}#record-prescription" data-dialog-close>Cancel</a>
-          <button class="console-button console-button--primary" type="submit">Renew prescription</button>
+          <button class="console-button console-button--primary" type="submit">Renew Prescription</button>
         </div>
       </form>
     </dialog>

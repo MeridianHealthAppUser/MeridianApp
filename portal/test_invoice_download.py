@@ -123,7 +123,7 @@ class InvoiceDownloadTests(BillingPageFixture):
         self.login(self.patient_user)
         download = reverse('portal:patient-invoice-download', args=[invoice.pk])
         view = reverse('portal:patient-invoice', args=[invoice.pk])
-        for status, heading in ((Invoice.Status.DRAFT, 'Draft invoice'), (Invoice.Status.VOID, 'Void invoice')):
+        for status, heading in ((Invoice.Status.DRAFT, 'Draft Invoice'), (Invoice.Status.VOID, 'Void Invoice')):
             invoice.status = status
             invoice.save()
             self.assertEqual(self.client.get(download).status_code, 404)

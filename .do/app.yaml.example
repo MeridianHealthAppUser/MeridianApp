@@ -242,6 +242,34 @@ jobs:
       - key: DJANGO_SITE_URL
         value: '${APP_URL}'
         scope: RUN_TIME
+  - name: review-reminders
+    # Gives prescribing doctors a "Treatment review due" task in My tasks for prescriptions near their review date or
+    # end, and holds parcels whose prescription won't be valid on the shipping day (care/review_automation.py). Every
+    # day at 05:00, before anyone signs in; a reminder is made once only.
+    kind: SCHEDULED
+    schedule:
+      cron: '0 5 * * *'
+      time_zone: Africa/Johannesburg
+    github:
+      repo: MeridianHealthAppUser/MeridianApp
+      branch: main
+      deploy_on_push: false
+    dockerfile_path: Dockerfile
+    source_dir: /
+    run_command: python manage.py refresh_review_tasks
+    envs:
+      - key: MULTI_PRACTICE_ENABLED
+        value: 'false'
+        scope: RUN_TIME
+      - key: SINGLE_PRACTICE_SLUG
+        value: meridian-health
+        scope: RUN_TIME
+      - key: DJANGO_DEBUG
+        value: 'false'
+        scope: RUN_TIME
+      - key: DJANGO_SITE_URL
+        value: '${APP_URL}'
+        scope: RUN_TIME
   - name: activity-reports
     # Emails the monthly doctor activity report (care/activity_reports.py) on the 25th, for the 25th of last month to
     # the 24th. Safe to run every day: each month's report goes once, and a missed day is caught up until month end.

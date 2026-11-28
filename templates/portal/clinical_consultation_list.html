@@ -12,7 +12,7 @@
     <div><h1>Consultations</h1><p>Draft and signed consultation records at {{ company.name }}.</p></div>
     {% if can_create %}
       <div class="clinical-heading-actions">
-        {% if selected_patient %}<a class="console-button console-button--primary" href="{% url 'portal:clinical-consultation-create' selected_patient.pk %}">New consultation</a>{% else %}<a class="console-button console-button--primary clinical-records-button" href="{% url 'portal:patient-list' %}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>View Patient Records</a>{% endif %}
+        {% if selected_patient %}<a class="console-button console-button--primary" href="{% url 'portal:clinical-consultation-create' selected_patient.pk %}">New Consultation</a>{% else %}<a class="console-button console-button--primary clinical-records-button" href="{% url 'portal:patient-list' %}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>View Patient Records</a>{% endif %}
       </div>
     {% endif %}
   </header>
@@ -21,7 +21,7 @@
 {% block page_content %}
   <div class="clinical-workflow">
     <section class="staff-page-card" aria-labelledby="consultation-list-heading">
-      <header class="staff-page-card__header staff-list-header"><div><h2 id="consultation-list-heading">Consultation records</h2></div>{% include 'portal/includes/list_tools.html' with search_label='Search consultations' %}</header>
+      <header class="staff-page-card__header staff-list-header"><div><h2 id="consultation-list-heading">Consultation Records</h2></div>{% include 'portal/includes/list_tools.html' with search_label='Search consultations' %}</header>
       <div data-search-region="list">{% if filter_form.errors %}<div class="staff-filter-error" role="alert">{% for field in filter_form %}{% for error in field.errors %}{{ error }} {% endfor %}{% endfor %}Correct the filters to view consultations.</div>{% else %}
         <div class="clinical-table-wrap"><table class="clinical-table" aria-labelledby="consultation-list-heading">
           <thead><tr><th scope="col">Patient</th><th scope="col">Consultation</th><th scope="col">Clinician</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
@@ -30,7 +30,7 @@
             <td data-label="Consultation"><div class="clinical-table__date"><time datetime="{{ encounter.occurred_at|date:'c' }}">{{ encounter.occurred_at|date:"j M Y" }}</time><span>{{ encounter.occurred_at|date:"H:i" }}</span></div></td>
             <td data-label="Clinician">{{ encounter.clinician.full_name }}</td>
             <td data-label="Status"><span class="console-status{% if encounter.status == 'signed' %} console-status--active{% endif %}">{{ encounter.get_status_display }}</span></td>
-            <td data-label="Action"><a class="console-button console-button--secondary" href="{{ encounter.detail_url }}">Open note<span class="sr-only"> for {{ encounter.patient }}</span></a></td>
+            <td data-label="Action"><a class="console-button console-button--secondary" href="{{ encounter.detail_url }}">Open Note<span class="sr-only"> for {{ encounter.patient }}</span></a></td>
           </tr>{% empty %}<tr><td class="clinical-table__empty" colspan="5">No consultation records match {% if search %}this search{% else %}this view{% endif %}.</td></tr>{% endfor %}</tbody>
         </table></div>
       {% endif %}</div>

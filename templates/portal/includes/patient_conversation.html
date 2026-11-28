@@ -9,27 +9,27 @@
 <div class="record-messages__pane-head" data-live-region="header">
   <h3>{{ thread.subject|default:"Patient message" }}</h3>
   <span class="record-messages__tools">
-    {% if open_record_url %}<a class="console-button console-button--secondary record-messages__tool" href="{{ open_record_url }}">Open record<span class="sr-only"> for {{ patient }}</span></a>{% endif %}
+    {% if open_record_url %}<a class="console-button console-button--secondary record-messages__tool" href="{{ open_record_url }}">Open Record<span class="sr-only"> for {{ patient }}</span></a>{% endif %}
     {% if thread.has_others_message and thread.is_member %}
       <form class="record-messages__read" method="post" action="{% url 'portal:staff-thread-read-state' thread.pk %}">
         {% csrf_token %}{% for name, value in read_state_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-        <button class="console-button console-button--secondary record-messages__tool" type="submit" name="state" value="unread">{% include 'portal/includes/read_state_icon.html' with name='unread' %}Mark as unread</button>
+        <button class="console-button console-button--secondary record-messages__tool" type="submit" name="state" value="unread">{% include 'portal/includes/read_state_icon.html' with name='unread' %}Mark as Unread</button>
       </form>
     {% endif %}
     {% url 'portal:conversation-manage' thread.pk as manage_url %}
-    {% if thread.is_member %}<a class="console-button console-button--secondary record-messages__tool" href="{{ manage_url }}{% if conversation_return_to == 'record' %}?from=record{% endif %}"{% if thread.manage_form %} data-modal-open="conversation-manage" aria-haspopup="dialog"{% endif %}>Message action</a>{% endif %}
+    {% if thread.is_member %}<a class="console-button console-button--secondary record-messages__tool" href="{{ manage_url }}{% if conversation_return_to == 'record' %}?from=record{% endif %}"{% if thread.manage_form %} data-modal-open="conversation-manage" aria-haspopup="dialog"{% endif %}>Message Action</a>{% endif %}
   </span>
 </div>
 {% if thread.manage_form and thread.is_member %}
   {# Message action: add a clinician, close or reopen, in a modal. It posts to the action's own page, which goes back to this conversation. #}
   <dialog class="app-dialog" id="conversation-manage" aria-labelledby="conversation-manage-title">
     <div class="app-dialog__body">
-      <h2 id="conversation-manage-title">Message action</h2>
+      <h2 id="conversation-manage-title">Message Action</h2>
       <p class="app-dialog__sub">In this conversation: {{ patient }}{% for row in thread.participant_rows %}, {{ row.user.full_name }}{% endfor %}. Only these people can read it. Closing keeps every message.</p>
       <form class="console-form" method="post" action="{{ manage_url }}{% if conversation_return_to == 'record' %}?from=record{% endif %}" data-conversation-manage>
         {% csrf_token %}<input type="hidden" name="workflow_context" value="{{ thread.manage_context }}">
         {% for field in thread.manage_form %}{% if field.name == 'doctor' %}<div data-shows-for-action="handover">{% include 'portal/includes/form_field.html' %}</div>{% else %}{% include 'portal/includes/form_field.html' %}{% endif %}{% endfor %}
-        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Apply conversation action</button></div>
+        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Apply Conversation Action</button></div>
       </form>
     </div>
   </dialog>
@@ -62,7 +62,7 @@
     {% if message_form.errors %}<p class="record-error" role="alert">{% for errors in message_form.errors.values %}{{ errors|join:' ' }} {% endfor %}</p>{% endif %}
     <label class="sr-only" for="record-reply-body">Reply to {{ patient.first_name }}</label>
     <textarea id="record-reply-body" name="body" rows="1" maxlength="5000" required placeholder="Reply to {{ patient.first_name }}…">{{ message_form.body.value|default:'' }}</textarea>
-    <button class="console-button console-button--primary" type="submit">Send reply</button>
+    <button class="console-button console-button--primary" type="submit">Send Reply</button>
   </form>
 {% else %}
   <p class="record-messages__note">This conversation is closed.{% if new_url %} <a href="{{ new_url }}">Start a new one</a>.{% endif %}</p>

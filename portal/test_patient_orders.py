@@ -39,7 +39,7 @@ class PatientOrdersTests(BillingPageFixture):
         fragment = self.client.get(url, {'fragment': '1', 'return_to': '/billing/'})
         self.assertTemplateUsed(fragment, 'portal/includes/staff_treatment_timeline.html')
         self.assertTemplateNotUsed(fragment, 'portal/staff_page_base.html')
-        self.assertContains(fragment, 'Treatment timeline')
+        self.assertContains(fragment, 'Treatment Timeline')
         self.assertContains(fragment, f'{self.patient} · {self.plan.plan_name}')
         self.assertContains(fragment, 'class="patient-timeline__weeks"')
         self.assertContains(fragment, 'This week')

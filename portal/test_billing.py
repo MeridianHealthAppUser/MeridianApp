@@ -51,7 +51,7 @@ class PatientBillingPageTests(BillingPageFixture):
         # Card only, to start: no DebiCheck choice, and the card goes in a hidden field.
         self.assertTrue(page.context['debit_form']['method'].is_hidden)
         self.assertNotContains(page, 'DebiCheck')
-        self.assertContains(page, 'Add my card')
+        self.assertContains(page, 'Add My Card')
         refused = self.client.post(reverse('portal:patient-debit-order'), {
             'workflow_context': page.context['debit_context'], 'method': 'debicheck'})
         self.assertFalse(DebitMandate.objects.exists())
@@ -63,7 +63,7 @@ class PatientBillingPageTests(BillingPageFixture):
                              fetch_redirect_response=False)
         approval = self.client.get(response['Location'])
         self.assertContains(approval, 'R3 295.00')
-        self.assertContains(approval, 'Save my card')
+        self.assertContains(approval, 'Save My Card')
         self.client.post(response['Location'], {'workflow_context': approval.context['workflow_context'], 'choice': 'approve'})
         mandate.refresh_from_db()
         self.assertEqual((mandate.method, mandate.status), ('card', 'active'))
@@ -72,7 +72,7 @@ class PatientBillingPageTests(BillingPageFixture):
         # Paid up: no banner, the Card row says it (James, 26 Nov 2026).
         self.assertContains(page, '<dt>Card</dt><dd>Visa ···4242</dd>', html=True)
         self.assertNotContains(page, 'Paid by Visa')
-        self.assertContains(page, 'Use a different card')
+        self.assertContains(page, 'Use a Different Card')
         invoice = SubscriptionCycle.objects.get().invoice
         self.assertContains(self.client.get(reverse('portal:patient-invoice', args=[invoice.pk])), invoice.invoice_number)
 
@@ -80,7 +80,7 @@ class PatientBillingPageTests(BillingPageFixture):
         self.approved(fail=True)
         self.login(self.patient_user)
         page = self.client.get(reverse('portal:patient-billing'))
-        self.assertContains(page, 'Payment needed')
+        self.assertContains(page, 'Payment Needed')
         cycle = page.context['due'][0]
         response = self.client.post(reverse('portal:patient-cycle-pay', args=[cycle.pk]), {'workflow_context': cycle.pay_context})
         payment = Payment.objects.get(checkout=True)
@@ -118,7 +118,7 @@ class PatientBillingPageTests(BillingPageFixture):
         order = PharmacyOrder.objects.create(company=self.company, patient=self.patient, status='submitted', subtotal='120.00')
         self.login(self.patient_user)
         detail = self.client.get(reverse('portal:patient-order-detail', args=[order.pk]))
-        self.assertContains(detail, 'Pay R120 by card')
+        self.assertContains(detail, 'Pay R120 by Card')
         response = self.client.post(reverse('portal:patient-order-pay', args=[order.pk]),
                                     {'workflow_context': detail.context['pay_context']})
         payment = Payment.objects.get(pharmacy_order=order)
@@ -431,7 +431,7 @@ class DebiCheckFilePageTests(BillingPageFixture):
         self.login(self.super_admin)
         page = self.client.get(reverse('portal:ops-billing'))
         self.assertEqual(page.context['debicheck']['waiting'], 1)
-        self.assertContains(page, 'Download collection file')
+        self.assertContains(page, 'Download Collection File')
         download = self.client.post(reverse('portal:ops-billing-debicheck'), {'workflow_context': page.context['debicheck']['context'],
                                                                               'action': 'download'})
         self.assertEqual(download['Content-Type'], 'text/csv; charset=utf-8')
@@ -490,7 +490,7 @@ class OldPrescriptionPageTests(BillingPageFixture):
         self.login(self.patient_user)
         page = self.client.get(reverse('portal:patient-treatment'))
         self.assertContains(page, 'needs to confirm it’s still right before you start')
-        self.assertNotContains(page, 'Start my subscription</button>')
+        self.assertNotContains(page, 'Start My Subscription</button>')
         refused = self.client.post(reverse('portal:patient-subscription-enroll'), {
             **ADDRESS, 'authorization': self.auth.pk, 'method': 'card', 'confirm': 'on',
             'treatment_context': page.context['enrollment_context']})
@@ -503,13 +503,13 @@ class OldPrescriptionPageTests(BillingPageFixture):
         self.login(self.doctor)
         record = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))
         self.assertContains(record, 'Prescription needs confirming')
-        self.assertContains(record, 'Confirm prescription</button>')
+        self.assertContains(record, 'Confirm Prescription</button>')
         self.client.post(reverse('portal:patient-prescription-confirm', args=[self.patient.pk]), {
             'workflow_context': record.context['prescription_context_token'], 'current': self.auth.pk})
         self.auth.refresh_from_db()
         self.assertEqual((self.auth.starts_on, self.auth.needs_confirmation), (self.today, False))
         self.login(self.patient_user)
-        self.assertContains(self.client.get(reverse('portal:patient-treatment')), 'Start my subscription</button>')
+        self.assertContains(self.client.get(reverse('portal:patient-treatment')), 'Start My Subscription</button>')
 
 
 class TimelinePaymentTests(BillingPageFixture):

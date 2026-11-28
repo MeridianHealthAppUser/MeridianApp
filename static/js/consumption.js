@@ -29,7 +29,7 @@
     } catch (error) {
       if (error.name === 'AbortError' || pending !== controller) return;
       message.textContent = 'Could not load these dispatches. ';
-      const retry = document.createElement('a'); retry.href = url; retry.textContent = 'Open details';
+      const retry = document.createElement('a'); retry.href = url; retry.textContent = 'Open Details';
       message.append(retry);
     } finally { if (pending === controller) dialog.removeAttribute('aria-busy'); }
   }

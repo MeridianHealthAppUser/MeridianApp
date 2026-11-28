@@ -22,7 +22,7 @@ from .patient_action_context import patient_action_context, workspace_redirect
 
 class CompoundingBase(StaffClinicalView):
     nav_section = 'compounding'
-    page_title = 'Manual compounding tracking'
+    page_title = 'Manual Compounding Tracking'
 
     def records(self):
         records = CompoundingRecord.objects.for_company(self.company).filter(
@@ -68,7 +68,7 @@ class CompoundingCreateView(CompoundingBase):
         )
         context.update(patient_action_context(self, authorization.patient, 'treatment',
             content_template='portal/includes/compounding_create_content.html',
-            stylesheets=('css/operations.css', 'css/compounding.css'), title='Start a compounding tracking record'))
+            stylesheets=('css/operations.css', 'css/compounding.css'), title='Start a Compounding Tracking Record'))
         return render(request, 'portal/patient_workspace_action.html' if context.get('patient_workspace') else 'portal/compounding_create.html', context, status=status)
 
     def get(self, request, authorization_pk):
@@ -103,7 +103,7 @@ class CompoundingDetailView(CompoundingBase):
         )
         context.update(patient_action_context(self, record.patient, 'treatment',
             content_template='portal/includes/compounding_detail_content.html',
-            stylesheets=('css/operations.css', 'css/compounding.css'), title=f'Compounding tracking record {record.pk}'))
+            stylesheets=('css/operations.css', 'css/compounding.css'), title=f'Compounding Tracking Record {record.pk}'))
         if context.get('patient_workspace') and context['can_edit']:
             from django.urls import reverse
             context['workspace_print_url'] = reverse('portal:compounding-print', args=[record.pk])

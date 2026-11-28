@@ -1126,17 +1126,17 @@ def patient_summary(subscription):
     state, text = billing_state(subscription)
     mandate = current_mandate(subscription)
     if state == 'no_mandate':
-        return {'state': state, 'text': 'No card saved yet', 'action': 'Add my card'}
+        return {'state': state, 'text': 'No card saved yet', 'action': 'Add My Card'}
     if state == 'pending':
-        return {'state': state, 'text': 'Your card isn’t saved yet', 'action': 'Add my card'}
+        return {'state': state, 'text': 'Your card isn’t saved yet', 'action': 'Add My Card'}
     if state == 'update':
-        return {'state': state, 'text': 'Your treatment or its price changed: confirm your card for the new amount', 'action': 'Confirm my card'}
+        return {'state': state, 'text': 'Your treatment or its price changed: confirm your card for the new amount', 'action': 'Confirm My Card'}
     if state == 'retrying':
         retrying = subscription.cycles.filter(status=SubscriptionCycle.Status.PENDING, attempts__gt=0).order_by('-cycle_number').first()
         when = f' We’ll try again on {retrying.next_attempt_on:%-d %B}.' if retrying and retrying.next_attempt_on else ''
-        return {'state': state, 'text': f'Your last payment didn’t go through.{when}', 'action': 'Use a different card'}
+        return {'state': state, 'text': f'Your last payment didn’t go through.{when}', 'action': 'Use a Different Card'}
     if state == 'failed':
-        return {'state': state, 'text': 'A payment is outstanding, so your next parcel is waiting', 'action': 'Use a different card'}
+        return {'state': state, 'text': 'A payment is outstanding, so your next parcel is waiting', 'action': 'Use a Different Card'}
     day = next_payment_on(subscription)
     next_text = f', next payment {day:%-d %B}' if day else ''
     method = (mandate.account_label or 'card') if mandate.method == DebitMandate.Method.CARD else 'DebiCheck debit order'

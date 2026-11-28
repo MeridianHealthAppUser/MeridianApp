@@ -176,7 +176,7 @@ class PracticeSettingsView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
 
         context = dict(
             company=self.company, active_membership=self.membership, nav_section='practice_settings',
-            page_title='Practice settings', event_log_sections=EVENT_LOG_SECTIONS, courier_enabled=courier_enabled(),
+            page_title='Practice Settings', event_log_sections=EVENT_LOG_SECTIONS, courier_enabled=courier_enabled(),
             payment_provider=current_provider(), form=forms.get('form') or PracticeSettingsForm(instance=row),
             cutoff_help=PracticeSettings._meta.get_field('order_cutoff_weekday').help_text)
         for section, form_class in SECTION_FORMS.items():

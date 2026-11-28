@@ -440,7 +440,7 @@ class PatientStandalonePagesTests(TestCase):
                                       'aria-label="Change my delivery address"')
         for field in ('title', 'phone', 'city', 'first_name', 'last_name'):
             self.assertNotContains(response, f'name="{field}"')
-        self.assertContains(response, 'data-modal-open="request-details-change" aria-haspopup="dialog">Request a change</a>')
+        self.assertContains(response, 'data-modal-open="request-details-change" aria-haspopup="dialog">Request a Change</a>')
         self.assertContains(response, 'Your doctor')
         for removed in ('<dt>City</dt>', '<dt>Practice</dt>', '<dt>Your clinician</dt>', 'mailto:'):
             self.assertNotContains(response, removed)
@@ -456,17 +456,17 @@ class PatientStandalonePagesTests(TestCase):
         self.login()
         response = self.page('patient-profile')
         self.assertContains(response, 'aria-label="Account security"')
-        self.assertContains(response, f'<a class="console-button console-button--secondary" href="{reverse("accounts:password-change")}">Change password</a>', html=True)
+        self.assertContains(response, f'<a class="console-button console-button--secondary" href="{reverse("accounts:password-change")}">Change Password</a>', html=True)
         self.assertContains(response, f'action="{reverse("accounts:logout")}"')
-        self.assertContains(response, '<button class="console-button patient-button--red" type="submit">Sign out</button>', html=True)
+        self.assertContains(response, '<button class="console-button patient-button--red" type="submit">Sign Out</button>', html=True)
         # Compact account controls follow personal details, then consents and care emails.
         html = response.content.decode()
-        headings = ('Personal details', 'Recorded consent', 'Emails about your care')
+        headings = ('Personal Details', 'Recorded Consent', 'Emails About Your Care')
         self.assertEqual([html.index(f'>{heading}</h2>') for heading in headings],
                          sorted(html.index(f'>{heading}</h2>') for heading in headings))
-        for removed in ('Your practice access', 'Your recent account activity', 'Questions about your information',
-                        'Title and contact details', 'Recorded consents', 'Optional marketing communications',
-                        'Account created', 'Last sign-in', 'Password last changed', 'Last reset with Forgot password',
+        for removed in ('Your Practice Access', 'Your recent account activity', 'Questions about your information',
+                        'Title and contact details', 'Recorded Consents', 'Optional marketing communications',
+                        'Account created', 'Last sign-in', 'Password last changed', 'Last reset with Forgot Password',
                         'My data requests'):
             self.assertNotContains(response, removed)
 

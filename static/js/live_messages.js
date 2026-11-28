@@ -142,7 +142,7 @@
       box = document.createElement('p'); box.className = 'live-message-status'; box.dataset.liveHistoryNotice = '';
       const link = document.createElement('a');
       const url = new URL(window.location.href); url.searchParams.delete('message_page');
-      link.href = url.href; link.textContent = 'View latest messages'; box.append(link); list.before(box);
+      link.href = url.href; link.textContent = 'View Latest Messages'; box.append(link); list.before(box);
     }
   }
 

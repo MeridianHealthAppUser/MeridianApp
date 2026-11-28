@@ -4,7 +4,7 @@
   <form class="console-form screening-panel__form" method="post" action="{% url 'portal:screening-question-save' question.key %}" data-screening-panel="{{ question.key }}" data-autosave>
     {% csrf_token %}<input type="hidden" name="draft_id" value="{{ draft.pk }}">
     <header class="screening-panel__head">
-      <span class="screening-panel__eyebrow">{% if question.is_core %}Core question{% else %}Custom question{% endif %}</span>
+      <span class="screening-panel__eyebrow">{% if question.is_core %}Core Question{% else %}Custom Question{% endif %}</span>
       <h3>{{ question.label }}</h3>
     </header>
     {% if question.is_core %}<p class="screening-note"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.25v4M8 4.9v.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>{{ core_note }}. You can reword the question and its help text; the answers stay the same.</span></p>{% endif %}
@@ -35,7 +35,7 @@
         </div>
       </div>
       {% endfor %}
-      <button class="screening-add-answer" type="button" data-option-add>+ Add answer</button>
+      <button class="screening-add-answer" type="button" data-option-add>+ Add Answer</button>
       <template data-option-template>
         <div class="screening-option" data-option-row>
           <input type="hidden" data-option-value value="">
@@ -58,6 +58,6 @@
     </div>
     {% endif %}
     <p class="screening-panel__errors" data-panel-errors role="alert"></p>
-    <button class="console-button console-button--primary screening-panel__save" type="submit">Save question</button>
+    <button class="console-button console-button--primary screening-panel__save" type="submit">Save Question</button>
   </form>
 </section>

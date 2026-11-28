@@ -1,6 +1,6 @@
 <dialog class="app-dialog purchasing-order-dialog" id="purchasing-order-preview" aria-labelledby="purchasing-order-preview-title" aria-describedby="purchasing-order-preview-description"{% if purchase_create_open %} open data-server-bound="true"{% endif %}>
   <div class="app-dialog__body">
-    <header class="purchasing-order-dialog-header"><div><div class="purchasing-order-dialog-title"><h2 id="purchasing-order-preview-title">Review order</h2></div><p class="app-dialog__sub" id="purchasing-order-preview-description">Check the products and adjust the quantities to order.</p></div><button type="button" class="purchasing-dialog-close" data-dialog-close aria-label="Close order"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+    <header class="purchasing-order-dialog-header"><div><div class="purchasing-order-dialog-title"><h2 id="purchasing-order-preview-title">Review Order</h2></div><p class="app-dialog__sub" id="purchasing-order-preview-description">Check the products and adjust the quantities to order.</p></div><button type="button" class="purchasing-dialog-close" data-dialog-close aria-label="Close order"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
     <form method="post" action="{% url 'portal:purchase-order-create' %}" data-purchase-create-form>
       {% csrf_token %}<input type="hidden" name="workflow_context" value="{{ purchase_create_context }}"><input type="hidden" name="view" value="to-order"><input type="hidden" name="q" value="{{ search }}">
       {{ purchase_formset.management_form }}{{ purchase_create_form.non_field_errors }}{{ purchase_formset.non_form_errors }}
@@ -12,7 +12,7 @@
       <p class="purchasing-price-note" data-order-price-note hidden>Prices are excl. VAT and are saved on the order when you create it.</p>
       <p class="purchasing-quantity-hint" id="purchasing-order-quantity-help">Enter quantities in whole units, with a minimum of 1.</p>
       <div class="purchasing-eta-field ops-form-field"><label for="id_eta">ETA <span>(optional)</span></label>{{ purchase_create_form.eta }}{{ purchase_create_form.eta.errors }}</div>
-      <footer class="purchasing-order-dialog-footer"><div class="app-dialog__actions"><button type="button" class="console-button console-button--secondary" data-dialog-close>Back</button><button type="submit" class="console-button console-button--primary" data-create-purchase-order>Create purchase order</button></div></footer>
+      <footer class="purchasing-order-dialog-footer"><div class="app-dialog__actions"><button type="button" class="console-button console-button--secondary" data-dialog-close>Back</button><button type="submit" class="console-button console-button--primary" data-create-purchase-order>Create Purchase Order</button></div></footer>
     </form>
   </div>
 </dialog>

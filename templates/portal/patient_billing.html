@@ -1,15 +1,15 @@
 {% extends 'portal/patient_page_base.html' %}
 {% load static workspace_ui %}
-{% block title %}Billing and payments | Meridian{% endblock %}
+{% block title %}Billing and Payments | Meridian{% endblock %}
 {% block patient_extra_css %}<link rel="stylesheet" href="{% static 'css/patient_billing.css' %}?v=20261126b">{% endblock %}
 {% block patient_breadcrumbs %}{% breadcrumbs 'My Treatment' 'portal:patient-treatment' 'Billing and payments' %}{% endblock %}
 {% block patient_heading %}
   <header class="patient-page-heading">
     <div>
-      <h1>Billing and payments</h1>
+      <h1>Billing and Payments</h1>
       <p>Your subscription payments, the card they’re charged to, and your invoices. Your parcels go out once each payment is in.</p>
     </div>
-    {% if has_previous_orders %}<div class="patient-page-heading__actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-orders' %}">My orders</a></div>{% endif %}
+    {% if has_previous_orders %}<div class="patient-page-heading__actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-orders' %}">My Orders</a></div>{% endif %}
   </header>
 {% endblock %}
 
@@ -18,11 +18,11 @@
     {# Payments that didn't go through, with Pay now by card; a new card also collects them once it's saved. #}
     <section class="console-card patient-page-section billing-due" aria-labelledby="billing-due-heading">
       <div class="console-card__body">
-        <h2 class="patient-eyebrow" id="billing-due-heading">Payment needed</h2>
+        <h2 class="patient-eyebrow" id="billing-due-heading">Payment Needed</h2>
         {% for cycle in due %}
           <div class="billing-due__row">
             <div><strong>R{{ cycle.amount|floatformat:"-2" }}</strong> due {{ cycle.due_on|date:"j F" }}<small>{% if cycle.status == 'failed' %}We tried {{ cycle.attempts }} time{{ cycle.attempts|pluralize }}. Your next parcel waits until it’s paid.{% elif cycle.next_attempt_on %}It didn’t go through. We’ll try again on {{ cycle.next_attempt_on|date:"j F" }}.{% else %}{{ cycle.failure_reason }}{% endif %}</small></div>
-            {% if provider %}<form method="post" action="{% url 'portal:patient-cycle-pay' cycle.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ cycle.pay_context }}"><button class="console-button console-button--primary" type="submit">Pay now by card</button></form>{% endif %}
+            {% if provider %}<form method="post" action="{% url 'portal:patient-cycle-pay' cycle.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ cycle.pay_context }}"><button class="console-button console-button--primary" type="submit">Pay Now by Card</button></form>{% endif %}
           </div>
         {% endfor %}
       </div>
@@ -32,9 +32,9 @@
   <div class="patient-two-up">
     <section class="console-card" id="debit-order" aria-labelledby="billing-mandate-heading">
       <div class="console-card__body">
-        <h2 class="patient-eyebrow" id="billing-mandate-heading">How you pay</h2>
+        <h2 class="patient-eyebrow" id="billing-mandate-heading">How You Pay</h2>
         {% if not plan %}
-          <p class="patient-plan__empty-title">No subscription yet</p>
+          <p class="patient-plan__empty-title">No Subscription Yet</p>
           <p class="patient-small">Once your doctor has prescribed your treatment, start your subscription on My Treatment. You set up how you pay there.</p>
           <div class="patient-card-actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-treatment' %}#treatment-plan">Go to My Treatment</a></div>
         {% else %}
@@ -57,7 +57,7 @@
                 <legend>{% if mandate and mandate.status == 'active' %}Change how you pay{% else %}Set up how you pay{% endif %}</legend>
                 {% for choice in debit_form.method %}<label class="patient-check" for="{{ choice.id_for_label }}">{{ choice.tag }}<span>{{ choice.choice_label }}</span></label>{% endfor %}
               </fieldset>{% endif %}
-              <div class="patient-card-actions"><button class="console-button console-button--primary" type="submit">{% if summary.action %}{{ summary.action }}{% elif debit_form.method.is_hidden %}Use a different card{% else %}Change my payment details{% endif %}</button></div>
+              <div class="patient-card-actions"><button class="console-button console-button--primary" type="submit">{% if summary.action %}{{ summary.action }}{% elif debit_form.method.is_hidden %}Use a Different Card{% else %}Change My Payment Details{% endif %}</button></div>
             </form>
           {% else %}
             <p class="patient-small">Online payment isn’t connected yet. {{ patient_company.name }} will tell you how to pay.</p>
@@ -68,7 +68,7 @@
 
     <section class="console-card" aria-labelledby="billing-address-heading">
       <div class="console-card__body">
-        <h2 class="patient-eyebrow" id="billing-address-heading">Where your parcels go</h2>
+        <h2 class="patient-eyebrow" id="billing-address-heading">Where Your Parcels Go</h2>
         {% if address %}
           <dl class="patient-kv billing-address">
             <div><dt>Name</dt><dd>{{ address.recipient|default:patient }}</dd></div>
@@ -79,13 +79,13 @@
         {% else %}
           <p class="patient-small">No delivery address yet. Your parcels can’t go out without one.</p>
         {% endif %}
-        <div class="patient-card-actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-delivery-address' %}">{% if address %}Change my delivery address{% else %}Add my delivery address{% endif %}</a></div>
+        <div class="patient-card-actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-delivery-address' %}">{% if address %}Change My Delivery Address{% else %}Add My Delivery Address{% endif %}</a></div>
       </div>
     </section>
   </div>
 
   <section class="console-card patient-page-section" id="billing-history" aria-labelledby="billing-history-heading">
-    <header class="console-card__header"><div class="console-card__heading"><h2 id="billing-history-heading">Subscription payments</h2><p>Every payment period, newest first, with its invoice.</p></div></header>
+    <header class="console-card__header"><div class="console-card__heading"><h2 id="billing-history-heading">Subscription Payments</h2><p>Every payment period, newest first, with its invoice.</p></div></header>
     <div class="patient-table-wrap">
       <table class="patient-table" aria-labelledby="billing-history-heading">
         <thead><tr><th scope="col">Period</th><th scope="col">Amount</th><th scope="col">Status</th><th class="patient-table__fit" scope="col">Invoice</th></tr></thead>
@@ -108,7 +108,7 @@
 
   {% if once_off %}
     <section class="console-card patient-page-section" aria-labelledby="billing-other-heading">
-      <header class="console-card__header"><div class="console-card__heading"><h2 id="billing-other-heading">Other payments</h2><p>Consultations, requests and payments the practice recorded for you.</p></div></header>
+      <header class="console-card__header"><div class="console-card__heading"><h2 id="billing-other-heading">Other Payments</h2><p>Consultations, requests and payments the practice recorded for you.</p></div></header>
       <div class="patient-table-wrap">
         <table class="patient-table" aria-labelledby="billing-other-heading">
           <thead><tr><th scope="col">Date</th><th scope="col">For</th><th class="patient-table__fit" scope="col">Invoice</th></tr></thead>

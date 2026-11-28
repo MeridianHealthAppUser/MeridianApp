@@ -201,7 +201,7 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
                      'Your dose is <strong>2.5 mg once a week</strong>',
                      'You receive <strong>1 × 5 mg pen every 2 weeks</strong>',
                      'From week 3 your dose changes to 5 mg weekly', f'After your first payment: {first_pens:%a %-d %b} if you pay today',
-                     '24 weeks from your first payment', 'R2995<span>every 2 weeks</span>', 'Your treatment timeline',
+                     '24 weeks from your first payment', 'R2995<span>every 2 weeks</span>', 'Your Treatment Timeline',
                      f'Your treatment starts with your first payment: paid today, your first pens go out on {first_pens:%A %-d %B}.',
                      f'Paid today, your first pens go out on {first_pens:%A %-d %B}.', 'Up next'):
             self.assertContains(page, text, html=False)
@@ -216,7 +216,7 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
         self.assertContains(page, ' data-dialog-scroll>', html=False)
         opened = self.client.get(reverse('portal:patient-treatment'), {'timeline': 1})
         self.assertContains(opened, 'aria-labelledby="treatment-timeline-heading" open>', html=False)
-        # With one current prescription, Start your subscription starts on it.
+        # With one current prescription, Start Your Subscription starts on it.
         self.assertContains(page, f'<option value="{first.pk}" selected>Tirzepatide 2.5 mg weekly · authorised until {ends:%d %b %Y}</option>', html=False)
 
         timeline = treatment_timeline(self.company, self.patient, first)

@@ -47,7 +47,7 @@ class PurchasingView(OperationsView):
         if view not in ('to-order', 'on-order', 'history'): view = 'to-order'
         group = 'products' if view == 'history' and data.get('group') == 'products' else 'orders'
         context = self.context(purchasing_view=view, purchasing_group=group,
-            purchasing_title={'to-order': 'To order', 'on-order': 'On order', 'history': 'Purchase history'}[view])
+            purchasing_title={'to-order': 'To Order', 'on-order': 'On Order', 'history': 'Purchase History'}[view])
         names = ('q', 'category', 'status') if view == 'to-order' else ('q', 'category', 'eta')
         query = {name: data.getlist(name) for name in names if data.get(name)}
         if view != 'to-order': query['view'] = view

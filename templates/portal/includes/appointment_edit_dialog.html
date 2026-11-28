@@ -7,7 +7,7 @@
 {% with pk=appointment.pk|stringformat:'s' %}{% with list_id='edit-appointment-'|add:pk %}{% with id=dialog_id|default:list_id %}
 <dialog class="app-dialog" id="{{ id }}" aria-labelledby="{{ id }}-title"{% if open %} open{% endif %}>
   <div class="app-dialog__body">
-    <h2 id="{{ id }}-title">Edit appointment</h2>
+    <h2 id="{{ id }}-title">Edit Appointment</h2>
     <p class="app-dialog__sub">{% if show_patient %}{{ appointment.patient }} · {% endif %}{{ appointment.get_appointment_type_display }} with {{ appointment.clinician.titled_name }}, {{ appointment.duration_minutes }} minutes. Now {{ appointment.starts_at|date:'D j M Y, H:i' }}.</p>
     <form class="console-form" method="post" action="{% url 'portal:appointment-change-time' appointment.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ time_context }}">{% if return_to %}<input type="hidden" name="next" value="{{ return_to }}">{% endif %}
       {% if time_form.non_field_errors %}<div role="alert">{{ time_form.non_field_errors }}</div>{% endif %}
@@ -21,7 +21,7 @@
         </div>
       </div>
       <p class="app-dialog__sub">{{ appointment.patient.first_name }} and {{ appointment.clinician.titled_name }} are emailed the changes.</p>
-      <div class="app-dialog__actions">{% if close_url %}<a class="console-button console-button--secondary" href="{{ close_url }}" data-dialog-close>Cancel</a>{% else %}<button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button>{% endif %}<button class="console-button console-button--primary" type="submit">Save changes</button></div>
+      <div class="app-dialog__actions">{% if close_url %}<a class="console-button console-button--secondary" href="{{ close_url }}" data-dialog-close>Cancel</a>{% else %}<button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button>{% endif %}<button class="console-button console-button--primary" type="submit">Save Changes</button></div>
     </form>
   </div>
 </dialog>

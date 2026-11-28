@@ -4,11 +4,11 @@
 {# greyed out until the room opens (Dr Czech, Nov 2026: no appointment page, so no Details). On a page that loads #}
 {# static/js/appointment_video.js the banner opens and closes with the room, without a reload. #}
 {% if consult %}
-  {% with waiting=eyebrow|default:"Your next consult" %}
+  {% with waiting=eyebrow|default:"Your Next Consult" %}
   <section class="patient-bar patient-bar--join{% if not consult.video_room_url %} is-waiting{% endif %}" aria-labelledby="next-consult-title" data-appointment-video data-video-banner data-status-url="{% url 'portal:patient-appointment-video-status' %}" data-video-scope="{{ request.realtime_scope }}" data-server-time="{% if video_server_time %}{{ video_server_time|date:'c' }}{% else %}{% now 'c' %}{% endif %}" data-video-appointment-id="{{ consult.pk }}" data-video-opens-at="{{ consult.video_join_opens_at|date:'c' }}" data-video-closes-at="{{ consult.video_join_closes_at|date:'c' }}">
     <div class="patient-bar__copy">
-      <p class="patient-eyebrow" data-video-eyebrow data-open-text="Meeting room is now open" data-waiting-text="{{ waiting }}">{% if consult.video_room_url %}Meeting room is now open{% else %}{{ waiting }}{% endif %}</p>
-      <p class="patient-bar__title" id="next-consult-title">{{ consult.get_appointment_type_display }} with {% if consult.clinician %}{{ consult.clinician.titled_name }}{% else %}your care team{% endif %} · {{ consult.duration_minutes }} min</p>
+      <p class="patient-eyebrow" data-video-eyebrow data-open-text="Meeting Room Is Now Open" data-waiting-text="{{ waiting }}">{% if consult.video_room_url %}Meeting Room Is Now Open{% else %}{{ waiting }}{% endif %}</p>
+      <p class="patient-bar__title" id="next-consult-title">{{ consult.get_appointment_type_display }} with {% if consult.clinician %}{{ consult.clinician.titled_name }}{% else %}Your Care Team{% endif %} · {{ consult.duration_minutes }} min</p>
       <p class="patient-bar__body">{{ consult.starts_at|date:"l j F \a\t H:i" }}<span id="next-consult-video-{{ consult.pk }}" data-appointment-video-message{% if consult.video_room_url or not consult.video_join_message %} hidden{% endif %}> · {{ consult.video_join_message }}</span></p>
     </div>
     <div class="patient-bar__actions">{% include 'portal/includes/meeting_room_button.html' with appointment=consult note='next-consult-video-' %}</div>

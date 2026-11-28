@@ -72,12 +72,12 @@ class OperationsTemplateTests(OperationsFixture):
         order = self.submitted_order()
         self.login(self.super_admin)
         for route, heading, args in (
-            ('ops-catalogue', 'Inventory catalogue', ()), ('ops-product-create', 'Add a product', ()),
+            ('ops-catalogue', 'Inventory Catalogue', ()), ('ops-product-create', 'Add a Product', ()),
             ('ops-product-detail', 'Explicit prescribed product', (self.product.pk,)),
             ('ops-shipping', 'id="create-shipment"', ()),
-            ('ops-shipment-detail', 'Shipment record', (shipment.pk,)),
-            ('ops-history', 'Dispatch history', ()), ('ops-orders', f'<a href="{reverse("portal:ops-orders")}" class="is-active" aria-current="page">Non-prescriptions</a>', ()),
-            ('ops-order-detail', 'Review this request', (order.pk,)),
+            ('ops-shipment-detail', 'Shipment Record', (shipment.pk,)),
+            ('ops-history', 'Dispatch History', ()), ('ops-orders', f'<a href="{reverse("portal:ops-orders")}" class="is-active" aria-current="page">Non-prescriptions</a>', ()),
+            ('ops-order-detail', 'Review This Request', (order.pk,)),
         ):
             with self.subTest(route=route):
                 self.assert_page(route, heading, args)
@@ -93,9 +93,9 @@ class OperationsTemplateTests(OperationsFixture):
         self.login(self.patient_user)
         response = self.client.get(reverse('portal:patient-pharmacy'), follow=True)
         self.assertContains(response, '<h1>My Treatment</h1>', html=True)
-        self.assertContains(response, 'Once-off items')
+        self.assertContains(response, 'Once-Off Items')
         self.assertContains(response, self.open_product.name)
-        self.assertContains(self.client.get(reverse('portal:patient-basket')), 'Your basket is empty')
+        self.assertContains(self.client.get(reverse('portal:patient-basket')), 'Your Basket Is Empty')
 
     def test_patient_order_pages_have_no_staff_controls(self):
         order = self.submitted_order()
@@ -112,7 +112,7 @@ class OperationsTemplateTests(OperationsFixture):
         dispatched = dispatch_shipment(shipment=self.locked(), actor=self.admin, tracking_number='TRACK-SNAPSHOT', confirm=True)
         MedicationProduct.objects.filter(pk=self.product.pk).update(name='Changed live name')
         self.login(self.admin)
-        response = self.assert_page('ops-shipment-detail', 'Items at dispatch', (dispatched.pk,))
+        response = self.assert_page('ops-shipment-detail', 'Items at Dispatch', (dispatched.pk,))
         self.assertContains(response, 'Explicit prescribed product')
         self.assertNotContains(response, 'Changed live name')
 

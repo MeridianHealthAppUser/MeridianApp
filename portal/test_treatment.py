@@ -76,7 +76,7 @@ class TreatmentPageTests(TestCase):
         self.login(self.patient_user)
         treatment = self.client.get(reverse('portal:patient-treatment'))
         self.assertContains(treatment, '<h1>My Treatment</h1>', html=True)
-        self.assertContains(treatment, 'No treatment authorised yet')
+        self.assertContains(treatment, 'No Treatment Authorised Yet')
         # The plan now lives on My Treatment; the old address keeps working.
         self.assertRedirects(self.client.get(reverse('portal:patient-subscription')),
                              reverse('portal:patient-treatment') + '#treatment-plan', fetch_redirect_response=False)
@@ -91,12 +91,12 @@ class TreatmentPageTests(TestCase):
         # The Super Admin manages it (James, 26 Nov 2026): renew, pause or revoke, doctor or not.
         detail = self.client.get(reverse('portal:treatment-authorisation-detail', args=[auth.pk]))
         self.assertNotContains(detail, 'Read-only')
-        self.assertContains(detail, 'Pause treatment')
-        self.assertContains(detail, 'Revoke authorisation')
+        self.assertContains(detail, 'Pause Treatment')
+        self.assertContains(detail, 'Revoke Authorisation')
         self.assertTrue(detail.context['can_change'])
         # A main treatment is renewed from the Overview, with no link to it here (James, 26 Nov 2026).
         if detail.context['renewable_here']:
-            self.assertContains(detail, 'Review and record a renewal')
+            self.assertContains(detail, 'Review and Record a Renewal')
         self.assertNotContains(detail, 'Renew from the Overview')
         if detail.context['renewable_here']:
             self.assertEqual(self.client.get(reverse('portal:treatment-authorisation-renew', args=[auth.pk])).status_code, 200)
@@ -324,7 +324,7 @@ class TreatmentPageTests(TestCase):
         plan.save(update_fields=['status'])
         page = self.client.get(url)
         self.assertContains(page, opened)
-        self.assertContains(page, 'Resume my subscription')
+        self.assertContains(page, 'Resume My Subscription')
 
     def test_statuses_say_replaced_expired_or_revoked_and_only_open_ones_can_be_managed(self):
         # James, 26 Nov 2026: the stored status misled ("Cancelled" for one a dose change replaced, "Active" for one
@@ -348,7 +348,7 @@ class TreatmentPageTests(TestCase):
             with self.subTest(label=label):
                 page = self.client.get(reverse('portal:treatment-authorisation-detail', args=[record.pk]))
                 self.assertContains(page, f'>{label}</span>')
-                (self.assertContains if managed else self.assertNotContains)(page, 'Manage this authorisation')
+                (self.assertContains if managed else self.assertNotContains)(page, 'Manage This Authorisation')
                 self.assertNotContains(page, 'Renew from the Overview')
         page = self.client.get(reverse('portal:treatment-authorisation-detail', args=[old.pk]))
         self.assertContains(page, 'Open the new authorisation')

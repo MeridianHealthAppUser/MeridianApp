@@ -1,10 +1,10 @@
 <section class="patient-prescriptions" id="previous-prescriptions" aria-labelledby="previous-prescriptions-heading">
   <div class="patient-section-head">
     <div class="patient-section-head__copy">
-      <h2 id="previous-prescriptions-heading">Previously prescribed</h2>
+      <h2 id="previous-prescriptions-heading">Previously Prescribed</h2>
       <p>Other medication your doctor has prescribed, with its prescribed dates. Book a consult to discuss your treatment or ask about a renewal.</p>
     </div>
-    <a class="console-button console-button--secondary" href="{% url 'portal:patient-appointments' %}?book=1">Book a consult</a>
+    <a class="console-button console-button--secondary" href="{% url 'portal:patient-appointments' %}?book=1">Book a Consult</a>
   </div>
   <div class="patient-prescriptions__grid">
     {% for prescription in previous_prescriptions %}

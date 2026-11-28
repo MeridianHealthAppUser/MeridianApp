@@ -32,7 +32,7 @@ class PatientDetailsTests(BillingPageFixture):
         record = reverse('portal:patient-detail', args=[self.patient.pk])
         self.login(self.super_admin)
         self.assertContains(self.client.get(record), f'href="{self.url}"')
-        self.assertContains(self.client.get(self.url), 'Save profile')
+        self.assertContains(self.client.get(self.url), 'Save Profile')
         # The patient's own doctor reads the record but goes back to it from Edit profile, with nothing saved.
         self.login(self.doctor)
         self.assertNotContains(self.client.get(record), f'href="{self.url}"')

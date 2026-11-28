@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ title|default:page_title }} | {{ company.name }} | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/schedule_availability.css' %}?v=20261105a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><link rel="stylesheet" href="{% static 'css/time_slots.css' %}?v=20261119a"><script src="{% static 'js/appointment_booking.js' %}?v=20261119a" defer></script><script src="{% static 'js/time_ranges.js' %}?v=20261011a" defer></script><script src="{% static 'js/working_hours.js' %}?v=20261012a" defer></script><script src="{% static 'js/submit_on_change.js' %}?v=20261017a" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/schedule_availability.css' %}?v=20261105a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><link rel="stylesheet" href="{% static 'css/time_slots.css' %}?v=20261128a"><script src="{% static 'js/appointment_booking.js' %}?v=20261128a" defer></script><script src="{% static 'js/time_ranges.js' %}?v=20261011a" defer></script><script src="{% static 'js/working_hours.js' %}?v=20261012a" defer></script><script src="{% static 'js/submit_on_change.js' %}?v=20261017a" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
 
 
 {% block breadcrumbs %}{% breadcrumbs page_title %}{% endblock %}
@@ -12,9 +12,9 @@
       <h1>{{ page_title }}</h1>
     </div>
     <div class="staff-schedule-header-actions">
-      <a class="console-button console-button--primary" href="{% url 'portal:appointment-book' %}" data-modal-open="create-appointment" aria-haspopup="dialog">Create appointment</a>
+      <a class="console-button console-button--primary" href="{% url 'portal:appointment-book' %}" data-modal-open="create-appointment" aria-haspopup="dialog">Create Appointment</a>
       {# Practice administrators don't need it. #}{% if next_appointment_date and next_appointment_url and active_membership.role != 'practice_admin' %}
-        <a class="console-button console-button--secondary" href="{{ next_appointment_url }}">Next appointment day: {{ next_appointment_date|date:"j M" }}</a>
+        <a class="console-button console-button--secondary" href="{{ next_appointment_url }}">Next Appointment Day: {{ next_appointment_date|date:"j M" }}</a>
       {% endif %}
     </div>
   </header>
@@ -64,7 +64,7 @@
           <div class="schedule-bookings__tools">
             <span class="schedule-bookings__count">{% if schedule_view == 'calendar' %}{{ month_booked }} booked this month{% elif schedule_view == 'week' %}{{ week_booked }} booked this week{% elif day_booked %}{{ day_booked }} booked{% else %}Nothing booked{% endif %}</span>
             {% if schedule_view == 'week' %}
-              {% if week_start and not week_has_today %}<a class="schedule-today" href="{{ today_url }}">This week</a>{% endif %}
+              {% if week_start and not week_has_today %}<a class="schedule-today" href="{{ today_url }}">This Week</a>{% endif %}
             {% elif selected_date and selected_date != today %}<a class="schedule-today" href="{{ today_url }}">Today</a>{% endif %}
             {# Whose calendar (all clinicians or one), before Day / Week / Month; a doctor sees only their own. #}
             {% if filter_menu %}{% include 'portal/includes/filter_menu.html' with filter_menu_class='filter-menu--compact' %}{% endif %}
@@ -172,7 +172,7 @@
                         {% else %}
                           {# A doctor cancels their own booking in the same dialog, below; Open record comes last. #}
                           {% if appointment.cancel_context %}<a class="console-button console-button--secondary schedule-action" href="{% url 'portal:appointment-detail' appointment.pk %}?update=status" data-modal-open="cancel-appointment-{{ appointment.pk }}" aria-haspopup="dialog">Cancel<span class="sr-only"> the appointment with {{ appointment.patient }}</span></a>{% endif %}
-                          <a class="console-button console-button--primary schedule-action" href="{% url 'portal:patient-detail' appointment.patient_id %}">Open record<span class="sr-only"> for {{ appointment.patient }}</span></a>
+                          <a class="console-button console-button--primary schedule-action" href="{% url 'portal:patient-detail' appointment.patient_id %}">Open Record<span class="sr-only"> for {{ appointment.patient }}</span></a>
                         {% endif %}
                       </div>
                     </td>
@@ -199,14 +199,14 @@
       {# The Super Admin's list for moving appointments; clinicians and practice administrators see each one's status only. #}{% if show_attention %}
         <section class="staff-page-card schedule-attention-card" aria-labelledby="affected-appointments-heading">
           <header class="staff-page-card__header">
-            <div><h2 id="affected-appointments-heading">Appointments needing attention</h2><p>Future appointments at {{ company.name }} outside working hours, outside special hours or on leave.</p></div>
+            <div><h2 id="affected-appointments-heading">Appointments Needing Attention</h2><p>Future appointments at {{ company.name }} outside working hours, outside special hours or on leave.</p></div>
             {% if affected_count %}<span class="schedule-attention-count">{{ affected_count }} affected</span>{% endif %}
           </header>
           <ul class="schedule-attention-list">
             {% for appointment in affected_appointments %}
               <li>
                 <div><strong>{{ appointment.patient }}</strong><time datetime="{{ appointment.starts_at|date:'c' }}">{{ appointment.starts_at|date:"j M Y, H:i" }} · {{ appointment.get_appointment_type_display }}</time><p>{{ appointment.attention_reason }}</p></div>
-                {% if appointment.attention_url %}<a class="console-button console-button--secondary" href="{{ appointment.attention_url }}">Review appointment<span class="sr-only"> for {{ appointment.patient }}</span></a>{% endif %}
+                {% if appointment.attention_url %}<a class="console-button console-button--secondary" href="{{ appointment.attention_url }}">Review Appointment<span class="sr-only"> for {{ appointment.patient }}</span></a>{% endif %}
               </li>
             {% empty %}
               <li class="schedule-attention-empty">No future appointments in this view need attention because of working hours, special hours or leave.</li>

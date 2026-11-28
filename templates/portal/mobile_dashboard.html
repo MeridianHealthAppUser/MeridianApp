@@ -36,18 +36,18 @@
 
       <nav class="mobile-quick-actions" aria-label="Quick actions">
         {% if is_patient_portal %}
-          <a class="console-button console-button--primary" href="#schedule">View appointments</a>
-          <a class="console-button console-button--secondary" href="#messages">Message care team</a>
+          <a class="console-button console-button--primary" href="#schedule">View Appointments</a>
+          <a class="console-button console-button--secondary" href="#messages">Message Care Team</a>
         {% else %}
-          <a class="console-button console-button--primary" href="{% url 'portal:patient-list' %}">Find patient</a>
-          <a class="console-button console-button--secondary" href="{% url 'portal:staff-tasks' %}">Open tasks</a>
+          <a class="console-button console-button--primary" href="{% url 'portal:patient-list' %}">Find Patient</a>
+          <a class="console-button console-button--secondary" href="{% url 'portal:staff-tasks' %}">Open Tasks</a>
         {% endif %}
       </nav>
 
       <section class="console-card mobile-card" id="schedule" aria-labelledby="mobile-appointments-heading">
         <header class="console-card__header">
           <div class="console-card__heading">
-            <h2 id="mobile-appointments-heading">Upcoming appointments</h2>
+            <h2 id="mobile-appointments-heading">Upcoming Appointments</h2>
             <p>{% if is_patient_portal %}Your scheduled care{% else %}Your practice schedule{% endif %}</p>
           </div>
           {% if is_patient_portal %}<a class="console-button console-button--quiet" href="#schedule">All</a>{% else %}<a class="console-button console-button--quiet" href="{% url 'portal:schedule-appointments' %}">All</a>{% endif %}
@@ -73,7 +73,7 @@
       <section class="console-card mobile-card" id="tasks" aria-labelledby="mobile-tasks-heading">
         <header class="console-card__header">
           <div class="console-card__heading">
-            <h2 id="mobile-tasks-heading">{% if is_patient_portal %}Care reminders{% else %}Open tasks{% endif %}</h2>
+            <h2 id="mobile-tasks-heading">{% if is_patient_portal %}Care Reminders{% else %}Open Tasks{% endif %}</h2>
             <p>{% if is_patient_portal %}Things to keep on track{% else %}Follow-ups needing attention{% endif %}</p>
           </div>
           {% if is_patient_portal %}<a class="console-button console-button--quiet" href="#tasks">All</a>{% else %}<a class="console-button console-button--quiet" href="{% url 'portal:staff-tasks' %}">All</a>{% endif %}
@@ -123,7 +123,7 @@
           {% if is_patient_portal %}
             <a class="console-button console-button--quiet" href="#messages">Open</a>
           {% else %}
-            <a class="console-button console-button--quiet" href="{% url 'portal:staff-inbox' %}">View patient messages</a>
+            <a class="console-button console-button--quiet" href="{% url 'portal:staff-inbox' %}">View Patient Messages</a>
           {% endif %}
         </header>
         <div class="console-card__body">
@@ -135,7 +135,7 @@
                   <strong>{% if message.thread %}{{ message.thread.subject|default:"Patient message" }}{% else %}{{ message.subject|default:"Patient message" }}{% endif %}</strong>
                   {% if message.thread %}<span>{{ message.body|default:"New message"|truncatechars:56 }}</span>{% else %}<span class="person-tags"><span class="sr-only">With </span>{% for tag in message.people_tags %}{% include 'portal/includes/person_tag.html' %}{% endfor %}</span>{% endif %}
                   {% if not is_patient_portal %}
-                    <div class="message-list__actions">{% if message.is_closed %}<span class="record-inbox-pill">Closed</span>{% endif %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' message.patient_id %}?thread={{ message.pk }}#conversation-{{ message.pk }}">View conversation<span class="sr-only"> with {{ message.patient }}</span></a></div>
+                    <div class="message-list__actions">{% if message.is_closed %}<span class="record-inbox-pill">Closed</span>{% endif %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' message.patient_id %}?thread={{ message.pk }}#conversation-{{ message.pk }}">View Conversation<span class="sr-only"> with {{ message.patient }}</span></a></div>
                   {% endif %}
                 </div>
                 {% if message.thread %}
@@ -166,7 +166,7 @@
                 <li class="console-list__item console-list__item--action">
                   <span class="console-patient-avatar" aria-hidden="true">{{ listed_patient.first_name|slice:":1"|upper }}{{ listed_patient.last_name|slice:":1"|upper }}</span>
                   <div class="console-list__copy"><strong>{{ listed_patient }}</strong><span>{% if listed_patient.assigned_doctor %}{{ listed_patient.assigned_doctor.full_name }}{% else %}No prescribing doctor{% endif %}</span></div>
-                  <a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' listed_patient.pk %}">Open record<span class="sr-only"> for {{ listed_patient }}</span></a>
+                  <a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' listed_patient.pk %}">Open Record<span class="sr-only"> for {{ listed_patient }}</span></a>
                 </li>
               {% empty %}
                 <li class="console-empty"><p>No patient records are available yet.</p></li>

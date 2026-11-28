@@ -39,10 +39,10 @@
             <section class="console-card" aria-labelledby="appointments-heading">
               <header class="console-card__header">
                 <div class="console-card__heading">
-                  <h2 id="appointments-heading">Upcoming appointments</h2>
+                  <h2 id="appointments-heading">Upcoming Appointments</h2>
                   <p>{% if active_membership.role == 'doctor' %}Your booked appointments{% else %}Booked appointments{% endif %}</p>
                 </div>
-                <a class="console-button console-button--quiet" href="{% url 'portal:staff-schedule' %}">View calendar</a>
+                <a class="console-button console-button--quiet" href="{% url 'portal:staff-schedule' %}">View Calendar</a>
               </header>
               <div class="console-card__body">
                 <ul class="console-list">
@@ -65,10 +65,10 @@
             <section class="console-card" id="tasks" aria-labelledby="tasks-heading">
               <header class="console-card__header">
                 <div class="console-card__heading">
-                  <h2 id="tasks-heading">Open tasks</h2>
+                  <h2 id="tasks-heading">Open Tasks</h2>
                   <p>Keep follow-ups moving</p>
                 </div>
-                <a class="console-button console-button--quiet" href="{% url 'portal:staff-tasks' %}">See all</a>
+                <a class="console-button console-button--quiet" href="{% url 'portal:staff-tasks' %}">See All</a>
               </header>
               <div class="console-card__body">
                 <ul class="console-list task-list">
@@ -106,7 +106,7 @@
                 <h2 id="patients-heading">Patients</h2>
                 <p>People currently receiving care</p>
               </div>
-              <a class="console-button console-button--primary" href="{% url 'portal:patient-list' %}">View patients</a>
+              <a class="console-button console-button--primary" href="{% url 'portal:patient-list' %}">View Patients</a>
             </header>
             <div class="patient-table-wrap">
               <table class="staff-phone-cards patient-table">
@@ -131,7 +131,7 @@
                       <td data-label="Record">{{ listed_patient.medical_record_number|default:"Record pending" }}</td>
                       <td data-label="Prescribing doctor">{% if listed_patient.assigned_doctor %}{{ listed_patient.assigned_doctor.titled_name }}{% else %}Unassigned{% endif %}</td>
                       <td data-label="Status">{% if listed_patient.is_active %}<span class="console-status console-status--active">Active</span>{% else %}<span class="console-status">Inactive</span>{% endif %}</td>
-                      <td data-label="Open patient" class="patient-table__action-cell"><a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' listed_patient.pk %}">Open record<span class="sr-only"> for {{ listed_patient }}</span></a></td>
+                      <td data-label="Open patient" class="patient-table__action-cell"><a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' listed_patient.pk %}">Open Record<span class="sr-only"> for {{ listed_patient }}</span></a></td>
                     </tr>
                   {% empty %}
                     <tr>
@@ -146,10 +146,10 @@
           <section class="console-section console-card" id="messages" aria-labelledby="messages-heading">
             <header class="console-card__header">
               <div class="console-card__heading">
-                <h2 id="messages-heading">Recent conversations</h2>
+                <h2 id="messages-heading">Recent Conversations</h2>
                 <p>Your latest patient conversations</p>
               </div>
-              <a class="console-button console-button--quiet" href="{% url 'portal:staff-inbox' %}">View patient messages</a>
+              <a class="console-button console-button--quiet" href="{% url 'portal:staff-inbox' %}">View Patient Messages</a>
             </header>
             <div class="console-card__body">
               <ul class="console-list message-list">
@@ -163,7 +163,7 @@
                     <div class="message-list__meta">
                       {% if message.last_message_at %}<time class="message-list__time" datetime="{{ message.last_message_at|date:'c' }}">{{ message.last_message_at|timesince }} ago</time>{% endif %}
                       {# A closed conversation has the same "Closed" tag as in Patient messages, beside its button. #}
-                      <div class="message-list__actions">{% if message.is_closed %}<span class="record-inbox-pill">Closed</span>{% endif %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' message.patient_id %}?thread={{ message.pk }}#conversation-{{ message.pk }}">View conversation<span class="sr-only"> with {{ message.patient }}</span></a></div>
+                      <div class="message-list__actions">{% if message.is_closed %}<span class="record-inbox-pill">Closed</span>{% endif %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' message.patient_id %}?thread={{ message.pk }}#conversation-{{ message.pk }}">View Conversation<span class="sr-only"> with {{ message.patient }}</span></a></div>
                     </div>
                   </li>
                 {% empty %}

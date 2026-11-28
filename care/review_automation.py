@@ -1,4 +1,6 @@
-"""Explicit local reminder refresh. A task acknowledgement is not clinical review."""
+"""Treatment review reminders: a "Treatment review due" task for the prescribing doctor when a prescription is near its
+review date or end. A Super Admin can run the check from Review rules, and it runs by itself every day at 05:00
+(run_daily_review_tasks, James 28 Nov 2026). A task acknowledgement is not clinical review."""
 
 from datetime import datetime, time, timedelta
 
@@ -8,7 +10,8 @@ from django.db.models import DateField, DurationField, Exists, ExpressionWrapper
 from django.db.models.functions import Cast, Coalesce, Least
 from django.utils import timezone
 
-from practices.models import CompanyMembership
+from practices.models import Company, CompanyMembership
+from practices.tenancy import require_enabled_company
 
 from .models import AuthorizationReviewReminder, ClinicalTask, Shipment, TreatmentAuthorization
 from .review_rules import _lock_practice
@@ -37,7 +40,22 @@ def due_authorizations(*, company, on_date=None, within_days=30):
 
 @transaction.atomic
 def refresh_review_tasks(*, company, actor, within_days=30, request=None):
-    company = _lock_practice(company, actor)
+    """A Super Admin's review check (Review rules)."""
+    return _refresh(_lock_practice(company, actor), actor, within_days, request)
+
+
+@transaction.atomic
+def run_daily_review_tasks(company, *, within_days=30):
+    """The 05:00 daily run: the same check, made by the system rather than a person (tasks and audit entries have no
+    actor), so doctors find their reminders in My tasks when they sign in. Reminders already made are not repeated."""
+    require_enabled_company(company)
+    locked = Company.objects.select_for_update().filter(pk=company.pk, is_active=True).first()
+    if locked is None:
+        raise ValidationError('This practice is not active.')
+    return _refresh(locked, None, within_days, None)
+
+
+def _refresh(company, actor, within_days, request):
     today = timezone.localdate()
     stats = dict(due=0, created=0, existing=0, skipped_inactive_doctor=0, shipments_held=0)
     for authorization in due_authorizations(company=company, within_days=within_days).iterator(chunk_size=100):

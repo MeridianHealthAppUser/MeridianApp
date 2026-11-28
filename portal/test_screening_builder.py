@@ -36,7 +36,7 @@ class ScreeningBuilderTests(BillingFixture):
         self.client.post(reverse('portal:screening-draft-start'))
         draft = draft_version(self.company)
         key = draft.questions.filter(tier='core').first().key
-        gets = [reverse('portal:screening-questions'), reverse('portal:screening-version', args=[1]),
+        gets = [reverse('portal:screening-setup'), reverse('portal:screening-version', args=[1]),
                 reverse('portal:screening-draft'), reverse('portal:screening-preview', args=[draft.number])]
         posts = [reverse('portal:screening-draft-start'), reverse('portal:screening-question-add'),
                  reverse('portal:screening-question-save', args=[key]), reverse('portal:screening-question-retire', args=[key]),
@@ -51,17 +51,26 @@ class ScreeningBuilderTests(BillingFixture):
                     self.assertEqual(self.client.post(url).status_code, 403)
         self.assertEqual(draft_version(self.company).pk, draft.pk)
         self.login(self.super_admin)
-        page = self.client.get(reverse('portal:screening-questions'))
+        page = self.client.get(reverse('portal:screening-setup'))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'Version 1')
         self.assertContains(page, 'Set up from the existing form')
 
-    def test_settings_tab_lists_screening_questions(self):
+    def test_settings_tab_lists_screening_setup(self):
         self.login(self.super_admin)
-        page = self.client.get(reverse('portal:screening-questions'))
-        self.assertContains(page, f'href="{reverse("portal:screening-questions")}"')
-        self.assertContains(page, 'Screening questions')
+        page = self.client.get(reverse('portal:screening-setup'))
+        self.assertContains(page, f'href="{reverse("portal:screening-setup")}"')
+        self.assertContains(page, 'Screening Setup')
         self.assertContains(page, 'aria-label="Settings sections"')
+
+    def test_old_screening_questions_addresses_move_to_screening_setup(self):
+        # James, 28 Nov 2026: the tab was renamed, so /settings/screening/… moved to /settings/screening-setup/….
+        self.assertEqual(reverse('portal:screening-setup'), '/settings/screening-setup/')
+        self.assertRedirects(self.client.get('/settings/screening/'), '/settings/screening-setup/', fetch_redirect_response=False)
+        self.assertRedirects(self.client.get('/settings/screening/versions/1/?x=1'), '/settings/screening-setup/versions/1/?x=1',
+                             fetch_redirect_response=False)
+        moved = self.client.post('/settings/screening/draft/order/', {'draft_id': '1'})
+        self.assertEqual((moved.status_code, moved['Location']), (307, '/settings/screening-setup/draft/order/'))
 
     def test_editor_flow_start_add_save_publish(self):
         response = self.start()
@@ -77,9 +86,9 @@ class ScreeningBuilderTests(BillingFixture):
         self.assertTrue(saved.json()['ok'])
         self.assertIn('Surgery?', saved.json()['row_html'])
         published = self.client.post(reverse('portal:screening-publish'), {'draft_id': self.number()})
-        self.assertRedirects(published, reverse('portal:screening-questions'), fetch_redirect_response=False)
+        self.assertRedirects(published, reverse('portal:screening-setup'), fetch_redirect_response=False)
         self.assertEqual(live_version(self.company).number, 2)
-        page = self.client.get(reverse('portal:screening-questions'))
+        page = self.client.get(reverse('portal:screening-setup'))
         self.assertContains(page, 'Version 2')
         row = page.content.decode().split('Version 2</td>', 1)[1].split('</tr>', 1)[0]
         self.assertIn('screening-pill--published">Live<', row)
@@ -146,7 +155,7 @@ class ScreeningBuilderTests(BillingFixture):
     def test_publish_error_redirects_back_with_a_message(self):
         self.login(self.super_admin)
         response = self.client.post(reverse('portal:screening-publish'), {'draft_id': 0}, follow=True)
-        self.assertRedirects(response, reverse('portal:screening-questions'))
+        self.assertRedirects(response, reverse('portal:screening-setup'))
         self.assertContains(response, 'This draft was published or discarded')
 
     def test_retire_discard_and_read_only_version(self):
@@ -156,7 +165,7 @@ class ScreeningBuilderTests(BillingFixture):
         self.assertRedirects(self.client.post(reverse('portal:screening-question-retire', args=[key]), {'draft_id': self.number()}),
                              reverse('portal:screening-draft'), fetch_redirect_response=False)
         self.assertFalse(draft_version(self.company).questions.filter(key=key).exists())
-        self.assertRedirects(self.client.post(reverse('portal:screening-discard'), {'draft_id': self.number()}), reverse('portal:screening-questions'),
+        self.assertRedirects(self.client.post(reverse('portal:screening-discard'), {'draft_id': self.number()}), reverse('portal:screening-setup'),
                              fetch_redirect_response=False)
         self.assertIsNone(draft_version(self.company))
         page = self.client.get(reverse('portal:screening-version', args=[1]))
@@ -190,8 +199,8 @@ class ScreeningBuilderTests(BillingFixture):
         self.assertContains(page, 'class="screening-preview"')
         self.assertContains(page, 'title="Patient preview"')
         self.assertContains(page, 'data-preview-open')
-        self.assertContains(page, 'js/screening_builder.js?v=20261127c')
-        self.assertContains(page, 'css/screening_builder.css?v=20261127c')
+        self.assertContains(page, 'js/screening_builder.js?v=20261128a')
+        self.assertContains(page, 'css/screening_builder.css?v=20261128a')
         self.assertContains(page, 'data-preview-slot')
         self.assertContains(page, 'id="screening-preview-dialog"')
         for text in ('The app needs these', 'Used for BMI', 'Wording comes from Policy versions',
@@ -273,7 +282,7 @@ class ScreeningBuilderTests(BillingFixture):
         self.client.post(reverse('portal:screening-question-add'), {'draft_id': self.number()})
         page = self.client.get(reverse('portal:screening-draft'))
         for hook in ('data-option-row', 'data-option-remove', 'data-option-add', 'data-option-template', 'data-option-value',
-                     'data-option-label', 'data-option-flag', 'data-option-reason', '+ Add answer', '>Remove<'):
+                     'data-option-label', 'data-option-flag', 'data-option-reason', '+ Add Answer', '>Remove<'):
             self.assertContains(page, hook)
 
     def test_discarded_drafts_pk_is_refused_even_though_the_number_is_reused(self):

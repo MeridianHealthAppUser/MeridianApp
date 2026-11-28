@@ -44,7 +44,7 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
     def assert_actions(self, html, appointment, expected):
         row = self.row(html, appointment)
         markers = (
-            ('Open meeting room', 'Open meeting room</a>'), ('Edit', f'data-modal-open="edit-appointment-{appointment.pk}"'),
+            ('Open Meeting Room', 'Open Meeting Room</a>'), ('Edit', f'data-modal-open="edit-appointment-{appointment.pk}"'),
             ('Cancel', f'data-modal-open="cancel-appointment-{appointment.pk}"'),
             ('Complete', f'data-modal-open="complete-appointment-{appointment.pk}"'),
             ('No-show', f'data-modal-open="no-show-appointment-{appointment.pk}"'), ('Details', '>Details<span'),
@@ -65,9 +65,9 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         html = calendar.content.decode()
         tabs = html[html.index('<nav class="records-tabs schedule-tabs" aria-label="Calendar"'):]
         tabs = tabs[:tabs.index('</nav>')]
-        # Appointments | Calendar | Working hours & availability, in sentence case (James, 20 Nov 2026).
+        # Appointments | Calendar | Working Hours & Availability, in sentence case (James, 20 Nov 2026).
         self.assertLess(tabs.index('>Appointments</a>'), tabs.index('>Calendar</a>'))
-        self.assertLess(tabs.index('>Calendar</a>'), tabs.index('>Working hours &amp; availability</a>'))
+        self.assertLess(tabs.index('>Calendar</a>'), tabs.index('>Working Hours &amp; Availability</a>'))
         self.assertIn(f'<a href="{self.url("schedule-appointments")}">Appointments</a>', tabs)
         self.assertIn('class="is-active" aria-current="page">Calendar</a>', tabs)
         self.assertEqual(calendar.context['nav_section'], 'calendar')
@@ -89,8 +89,8 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         self.assertContains(page, f'<a href="{self.url("schedule-appointments")}" class="is-active" aria-current="page">Appointments</a>')
         self.assertContains(page, f'href="{self.url("staff-schedule")}?')
         self.assertContains(page, 'section=availability')
-        # Create appointment, as on the Calendar.
-        self.assertContains(page, 'data-modal-open="create-appointment" aria-haspopup="dialog">Create appointment</a>')
+        # Create Appointment, as on the Calendar.
+        self.assertContains(page, 'data-modal-open="create-appointment" aria-haspopup="dialog">Create Appointment</a>')
         self.assertContains(page, '<dialog class="app-dialog" id="create-appointment"')
         self.assertContains(page, 'css/staff_appointments.css')
         # A clinician chosen on the Calendar is the one Appointments lists, and the other way round.
@@ -161,7 +161,7 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         response, rows = self.listed(list='past', type='follow_up', clinician=self.colleague.pk)
         self.assertEqual(rows, [past_theirs.pk])
         self.assertContains(response, '<input type="hidden" name="list" value="past">')
-        self.assertContains(response, f'<a class="filter-menu__clear" href="{self.url("schedule-appointments")}?list=past">Clear all</a>')
+        self.assertContains(response, f'<a class="filter-menu__clear" href="{self.url("schedule-appointments")}?list=past">Clear All</a>')
         self.assertEqual([option['value'] for option in response.context['filter_menu']['sections'][0]['options']],
                          ['booked', 'completed', 'cancelled', 'no_show'])
         self.assertEqual(self.listed(list='past', status='completed')[1], [past_theirs.pk])
@@ -217,7 +217,7 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         html = response.content.decode()
         self.assertEqual([section['label'] for section in response.context['filter_menu']['sections']],
                          ['Status', 'Date', 'Clinician', 'Appointment type'])
-        self.assert_actions(html, own, ['Open meeting room', 'Edit', 'Cancel', 'Details'])
+        self.assert_actions(html, own, ['Open Meeting Room', 'Edit', 'Cancel', 'Details'])
         self.assert_actions(html, others, ['Edit', 'Details'])
         # Greyed out until the room opens, with when it opens behind the (i).
         self.assertIn(f'role="link" data-appointment-video-join aria-disabled="true" aria-describedby="video-join-{own.pk}"><svg', html)
@@ -239,9 +239,9 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         self.assertEqual(self.listed(clinician=self.colleague.pk)[1], [under_way.pk, own.pk, cancelled.pk])
         self.assertNotIn(others.pk, self.listed(list='past')[1])
         html = response.content.decode()
-        self.assert_actions(html, own, ['Open meeting room', 'Edit', 'Cancel', 'Details'])
+        self.assert_actions(html, own, ['Open Meeting Room', 'Edit', 'Cancel', 'Details'])
         # Once it has started: into the room, which is open now, and Edit, but no Cancel.
-        self.assert_actions(html, under_way, ['Open meeting room', 'Edit', 'Details'])
+        self.assert_actions(html, under_way, ['Open Meeting Room', 'Edit', 'Details'])
         self.assertIn(f'<a class="console-button console-button--primary patient-row-action" role="link" data-appointment-video-join '
                       f'href="/video/appointments/{under_way.pk}/" aria-describedby="video-join-{under_way.pk}"><svg', self.row(html, under_way))
         self.assert_actions(html, cancelled, ['Details'])
@@ -384,7 +384,7 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         theirs = self.at(-timedelta(days=1, hours=2), clinician=self.colleague)
         self.login(self.doctor)
         self.assert_actions(self.client.get(self.url('schedule-appointments')).content.decode(), under_way,
-                            ['Open meeting room', 'Edit', 'Details'])
+                            ['Open Meeting Room', 'Edit', 'Details'])
         past_url = f"{self.url('schedule-appointments')}?list=past"
         response = self.client.get(past_url)
         html = response.content.decode()
@@ -403,13 +403,13 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         # Each is confirmed in a dialog, as on the appointment's page, posting there and back to this list.
         start = html.index(f'<dialog class="app-dialog" id="no-show-appointment-{ended.pk}"')
         dialog = html[start:html.index('</dialog>', start)]
-        self.assertIn('>Mark as no-show</h2>', dialog)
+        self.assertIn('>Mark as No-Show</h2>', dialog)
         self.assertIn(f'<p class="app-dialog__sub">{self.patient} · ', dialog)
         self.assertIn(f'action="{self.url("appointment-detail", ended.pk)}"', dialog)
         self.assertIn(f'<input type="hidden" name="next" value="{past_url}">', dialog)
         self.assertIn('<input type="hidden" name="status" value="no_show">', dialog)
-        self.assertIn('type="submit">Mark as no-show</button>', dialog)
-        self.assertIn('>Complete appointment</h2>', html)
+        self.assertIn('type="submit">Mark as No-Show</button>', dialog)
+        self.assertIn('>Complete Appointment</h2>', html)
         # Nobody else marks them: a practice administrator, a Super Admin who isn't a clinician, or another doctor.
         for actor in (self.admin, self.super_admin):
             self.login(actor)
@@ -509,7 +509,7 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         self.assertNotContains(day, 'console-button--cancel')
         page = self.client.get(self.url('appointment-detail', booked.pk))
         self.assertContains(page, '<a class="console-button console-button--secondary" href="?update=status" data-modal-open="appointment-status" '
-                                  'aria-haspopup="dialog">Cancel appointment</a>')
+                                  'aria-haspopup="dialog">Cancel Appointment</a>')
         self.login(self.doctor)
         day = self.client.get(self.url('staff-schedule'), {'date': timezone.localdate(own.starts_at).isoformat()})
         self.assertContains(day, f'data-modal-open="cancel-appointment-{own.pk}"')
@@ -521,14 +521,14 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         # The phone overview's All, the booking page, and an appointment's breadcrumb go to Calendar's first tab.
         self.assertContains(self.client.get(reverse('portal:mobile-dashboard')), f'href="{self.url("schedule-appointments")}">All</a>')
         booking = self.client.get(self.url('appointment-book'))
-        self.assertContains(booking, f'href="{self.url("schedule-appointments")}">View schedule</a>')
-        self.assertContains(booking, 'type="submit">Confirm appointment</button>')
+        self.assertContains(booking, f'href="{self.url("schedule-appointments")}">View Schedule</a>')
+        self.assertContains(booking, 'type="submit">Confirm Appointment</button>')
         detail = self.client.get(self.url('appointment-detail', appointment.pk))
         self.assertContains(detail, f'href="{self.url("schedule-appointments")}"')
-        # Back to the day, and the desktop overview's View calendar, are the Calendar tab on purpose.
+        # Back to the Day, and the desktop overview's View Calendar, are the Calendar tab on purpose.
         day = timezone.localtime(appointment.starts_at).date().isoformat()
-        self.assertContains(detail, f'href="{self.url("staff-schedule")}?view=table&amp;date={day}">Back to the day</a>')
-        self.assertContains(self.client.get(reverse('portal:desktop-dashboard')), f'href="{self.url("staff-schedule")}">View calendar</a>')
+        self.assertContains(detail, f'href="{self.url("staff-schedule")}?view=table&amp;date={day}">Back to the Day</a>')
+        self.assertContains(self.client.get(reverse('portal:desktop-dashboard')), f'href="{self.url("staff-schedule")}">View Calendar</a>')
 
     @override_settings(MULTI_PRACTICE_ENABLED=True)
     def test_switching_practice_keeps_the_calendar_tab_you_were_on(self):

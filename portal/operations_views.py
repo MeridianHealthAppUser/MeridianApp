@@ -121,7 +121,7 @@ class OperationsView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
 
 
 class CatalogueView(OperationsView):
-    nav_section, page_title = 'catalogue', 'Pharmacy catalogue'
+    nav_section, page_title = 'catalogue', 'Pharmacy Catalogue'
     http_method_names = ('get', 'head', 'options')
 
     def get(self, request):
@@ -166,7 +166,7 @@ class CatalogueView(OperationsView):
 
 
 class ProductEditorView(OperationsView):
-    nav_section, page_title = 'catalogue', 'Catalogue item'
+    nav_section, page_title = 'catalogue', 'Catalogue Item'
 
     def display(self, request, product, form, status=200):
         context = self.context(product=product, form=form, workflow_context=self.token('catalogue-product', product))
@@ -422,7 +422,7 @@ class ShippingListView(OperationsView):
     """A shipping week split into actionable stage queues, with shared product, doctor and payment filters."""
     shipping = True
 
-    nav_section, page_title = 'shipping', 'Weekly shipping'
+    nav_section, page_title = 'shipping', 'Weekly Shipping'
     http_method_names = ('get', 'head', 'options')
     per_page = 100
 
@@ -637,7 +637,7 @@ class ShipmentNoteView(OperationsView):
 
 class ShipmentWaybillView(OperationsView):
     shipping = True
-    nav_section, page_title = 'shipping', 'Add waybill'
+    nav_section, page_title = 'shipping', 'Add Waybill'
     http_method_names = ('get', 'post')
 
     def display(self, request, shipment, *, errors=(), status=200):
@@ -1108,7 +1108,7 @@ class DeliveryAddressView(OperationsView):
     Practice administrators can't open patient records, so this is a page of its own."""
     shipping = True
 
-    nav_section, page_title = 'shipping', 'Delivery address'
+    nav_section, page_title = 'shipping', 'Delivery Address'
 
     def patient(self, pk):
         from practices.models import Patient
@@ -1167,7 +1167,7 @@ class DispatchHistoryView(OperationsView):
     """A paginated dispatch list, with an optional inclusive month range."""
     shipping = True
 
-    nav_section, page_title = 'history', 'Dispatch history'
+    nav_section, page_title = 'history', 'Dispatch History'
     http_method_names = ('get', 'head', 'options')
 
     def get(self, request):
@@ -1192,7 +1192,7 @@ class DispatchHistoryView(OperationsView):
 
 class DispatchHistoryExportView(OperationsView):
     shipping = True
-    nav_section, page_title = 'history', 'Dispatch history'
+    nav_section, page_title = 'history', 'Dispatch History'
     http_method_names = ('get', 'head', 'options')
 
     def get(self, request):
@@ -1361,7 +1361,7 @@ def _order_items(order):
 
 
 class StaffOrderDetailView(OperationsView):
-    nav_section, page_title = 'orders', 'Non-prescription request'
+    nav_section, page_title = 'orders', 'Non-prescription Request'
 
     def display(self, request, order, form=None, status=200):
         from .export_support import export_url

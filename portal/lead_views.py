@@ -42,7 +42,7 @@ class LeadListView(LeadPageView):
     enquiry, converted ones too, with search and filters."""
 
     template_name = 'portal/staff_leads.html'
-    page_title = 'Leads and enquiries'
+    page_title = 'Leads and Enquiries'
     history = False
 
     def get_context_data(self, **kwargs):
@@ -83,7 +83,7 @@ class LeadListView(LeadPageView):
 
 class LeadDetailView(LeadPageView):
     template_name = 'portal/staff_lead_detail.html'
-    page_title = 'Lead details'
+    page_title = 'Lead Details'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

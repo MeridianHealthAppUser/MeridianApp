@@ -428,7 +428,7 @@ class ClinicalRecordView(ClinicalRecordAccessMixin, TemplateView):
         page = Paginator(self.timeline.index() if self.timeline else [], 20).get_page(self.request.GET.get('page'))
         query = self.query_string()
         context.update(company=self.company, active_membership=self.membership, nav_section='record',
-                       page_title='Clinical record', patient=self.patient, filter_form=self.filter_form,
+                       page_title='Clinical Record', patient=self.patient, filter_form=self.filter_form,
                        records=self.records, cross_practice=len(self.records) > 1,
                        page_obj=page, is_paginated=page.has_other_pages(), pagination_query=query,
                        timeline_entries=self.timeline.render_rows(page.object_list) if self.timeline else [],

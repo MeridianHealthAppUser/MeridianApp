@@ -185,7 +185,7 @@
       $('error-heading').textContent = title;
       $('error-detail').textContent = detail;
       $('retry-media').hidden = false;
-      $('retry-media').textContent = 'Try camera again';
+      $('retry-media').textContent = 'Try Camera Again';
       $('fallback-audio').hidden = false;
     }
 
@@ -197,7 +197,7 @@
       $('error-panel').hidden = false;
       $('error-heading').textContent = title;
       $('error-detail').textContent = detail;
-      $('retry-media').textContent = 'Reload appointment';
+      $('retry-media').textContent = 'Reload Appointment';
       $('retry-media').hidden = !retry;
       $('fallback-audio').hidden = true;
     }
@@ -584,10 +584,10 @@
       $('mic-label').textContent = this.micMuted ? 'Unmute' : 'Mute';
       $('toggle-camera').setAttribute('aria-pressed', String(this.cameraOff));
       $('toggle-camera').setAttribute('aria-label', this.cameraOff ? 'Turn camera on' : 'Turn camera off');
-      $('camera-label').textContent = this.cameraOff ? 'Camera on' : 'Camera off';
+      $('camera-label').textContent = this.cameraOff ? 'Camera On' : 'Camera Off';
       $('toggle-share').setAttribute('aria-pressed', String(this.sharing));
       $('toggle-share').setAttribute('aria-label', this.sharing ? 'Stop sharing screen' : 'Share your screen');
-      $('share-label').textContent = this.sharing ? 'Stop sharing' : 'Share screen';
+      $('share-label').textContent = this.sharing ? 'Stop Sharing' : 'Share Screen';
       this.showChrome();
     }
 

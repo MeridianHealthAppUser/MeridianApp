@@ -894,7 +894,7 @@ def patient_tasks(*, authorization, plan, consult, weight, labs, lab_context=Non
             f'Your authorisation for {authorization.product} ends on {expires}. Your follow-up consult with '
             f'{authorization.prescribed_by.full_name} is where it can be renewed. If it lapses, deliveries are held '
             'until your doctor renews it.',
-            [('Book a follow-up consult', book_url, True)], urgent=True,
+            [('Book a Follow-Up Consult', book_url, True)], urgent=True,
         ))
     elif authorization is None and plan is not None and consult is not None:
         # Already booked (James, 26 Nov 2026): nothing to do but go to it, so no Book a consult.
@@ -910,7 +910,7 @@ def patient_tasks(*, authorization, plan, consult, weight, labs, lab_context=Non
             'Your treatment authorisation has ended',
             'Deliveries on your plan are held until your doctor renews your authorisation. Book a consult so they '
             'can review your treatment.',
-            [('Book a consult', book_url, True)], urgent=True,
+            [('Book a Consult', book_url, True)], urgent=True,
         ))
     # Blood tests: Done once the patient has had them, then the doctor's review (care.blood_tests).
     from care.blood_tests import pauses_on
@@ -933,9 +933,9 @@ def patient_tasks(*, authorization, plan, consult, weight, labs, lab_context=Non
             due = (f' Please have them done by {date_format(lab.due_on, "j F")}. If they aren’t done and reviewed by '
                    f'{date_format(pauses_on(lab), "j F")}, your subscription and deliveries are paused until they are.'
                    if lab.due_on else '')
-            actions = [('View request', url, False)]
+            actions = [('View Request', url, False)]
             if lab_context is not None:
-                actions.insert(0, ('Mark as done', url, True, {'clinical_context': lab_context(lab), 'action': 'done', 'next': 'tasks'}))
+                actions.insert(0, ('Mark as Done', url, True, {'clinical_context': lab_context(lab), 'action': 'done', 'next': 'tasks'}))
             tasks.append(_task(
                 'Get your blood tests done',
                 f'{doctor} asked for {lab.panel_name} on {date_format(lab.requested_on, "j F")}.{due} Once you’ve had '
@@ -946,6 +946,6 @@ def patient_tasks(*, authorization, plan, consult, weight, labs, lab_context=Non
         tasks.append(_task(
             'Log this week’s weight',
             'It goes onto the chart your doctor reads at your follow-up consults.',
-            [('Log my weight', reverse('portal:patient-dashboard') + '#weight-log', True)],
+            [('Log My Weight', reverse('portal:patient-dashboard') + '#weight-log', True)],
         ))
     return tasks

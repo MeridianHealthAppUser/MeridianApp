@@ -4,7 +4,7 @@
 {# ?change= without scripts). The practice's, staff, opens over a subscription's timeline (staff_treatment_timeline). #}
 <dialog class="app-dialog patient-changes{% if staff %} patient-changes--staff{% endif %}" id="prescription-changes" aria-labelledby="prescription-changes-heading"{% if changes_open %} open{% endif %}>
   <div class="app-dialog__body">
-    <h2 id="prescription-changes-heading">Prescription changes</h2>
+    <h2 id="prescription-changes-heading">Prescription Changes</h2>
     <p class="app-dialog__sub">{% if staff %}Each change made to {{ timeline_plan.patient }}’s prescription, in the order they happened, as the patient sees them on My Treatment.{% else %}Each change your doctor made to your prescription, in the order they happened.{% endif %}</p>
     <ol class="patient-changes__list">
       {% for change in prescription_changes %}

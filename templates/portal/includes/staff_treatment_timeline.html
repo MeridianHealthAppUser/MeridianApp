@@ -4,7 +4,7 @@
   scripts (portal/subscription_timeline.html). Prescription changes, as the patient sees them, in a dialog of its own
   inside it (28 Nov 2026): from the button by the key, or a decision on the timeline with that card outlined.{% endcomment %}
 <div class="app-dialog__body">
-  <h2 id="subscription-timeline-heading">Treatment timeline</h2>
+  <h2 id="subscription-timeline-heading">Treatment Timeline</h2>
   <p class="app-dialog__sub">{{ timeline_plan.patient }} · {{ timeline_plan.plan_name }}. Week by week: the doctor’s decisions, the pens sent, the dose and the payments.</p>
   {% if not timeline %}<p class="app-dialog__sub">No weekly timeline: this subscription isn’t for a dose in the catalogue.</p>
   {% else %}
@@ -17,7 +17,7 @@
         <li class="patient-timeline__chip patient-timeline__chip--dose">Dosage</li>
         <li class="patient-timeline__chip patient-timeline__chip--payment">Payment</li>
       </ul>
-      {% if prescription_changes %}<a class="console-button console-button--secondary" href="{{ changes_url }}#prescription-changes" data-modal-open="prescription-changes" aria-haspopup="dialog"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>Prescription changes</a>{% endif %}
+      {% if prescription_changes %}<a class="console-button console-button--secondary" href="{{ changes_url }}#prescription-changes" data-modal-open="prescription-changes" aria-haspopup="dialog"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>Prescription Changes</a>{% endif %}
     </div>
     {% include 'portal/includes/treatment_timeline_weeks.html' with staff=True %}
   {% endif %}

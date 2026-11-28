@@ -1,5 +1,5 @@
 <details class="staff-page-card inventory-section" open aria-labelledby="inventory-stock-heading">
-  <summary class="staff-page-card__header"><div><h2 id="inventory-stock-heading">Inventory</h2><p>Demand for the shipping week starting {{ planning_week|date:"j M Y" }}.</p></div><span class="inventory-section-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+  <summary class="staff-page-card__header"><div><h2 id="inventory-stock-heading">Inventory</h2><p>Demand for the Shipping Week Starting {{ planning_week|date:"j M Y" }}.</p></div><span class="inventory-section-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></summary>
   <div class="inventory-section-tools">{% include 'portal/includes/list_tools.html' with search_label='Search inventory' %}</div>
   <div data-search-region="list">
   {% if filter_form.errors %}<div class="staff-filter-error" role="alert">{{ filter_form.q.errors }}Correct the search to view products.</div>{% else %}

@@ -215,7 +215,7 @@ class InsightsPageTests(InsightsFixture):
         self.assertContains(page, 'id="insight-charts"')
         self.assertContains(page, 'Historical data')
         cohorts_page = self.client.get(reverse('portal:insights-cohorts'), {'medicine': 'semaglutide', 'group': 'quarter'})
-        self.assertContains(cohorts_page, 'Cohort heatmap')
+        self.assertContains(cohorts_page, 'Cohort Heatmap')
         self.assertContains(cohorts_page, 'aria-current="page">Semaglutide')
         export = self.client.get(reverse('portal:metrics-export'), {'start': '2026-07-01'})
         self.assertEqual(export['Content-Type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -290,7 +290,7 @@ class InsightsPageTests(InsightsFixture):
         page = self.client.get(reverse('portal:metrics'))
         next_url = reverse('portal:metrics') + '?start=2026-01-01'
         # Dr Czech, 26 Nov 2026: the KPI's name, Sources' line, and Each doctor's three views.
-        self.assertContains(page, '<h2>Average subscription duration</h2>', html=False)
+        self.assertContains(page, '<h2>Average Subscription Duration</h2>', html=False)
         self.assertContains(page, 'As selected on the screening form, for patients who went on to book.')
         for view in ('both', 'ratio', 'mix'):
             self.assertContains(page, f'aria-controls="doctors-view-{view}"', html=False)
@@ -315,7 +315,7 @@ class InsightsPageTests(InsightsFixture):
                       page.context['chart_notes'])
         self.assertEqual(page.context['charts']['signups']['notes'], 'signups')
         self.assertEqual(page.context['note_counts'], {**{chart: 0 for chart in page.context['note_counts']}, 'signups': 1})
-        self.assertContains(page, 'aria-label="Notes on New subscriptions per month, 1"', html=False)
+        self.assertContains(page, 'aria-label="Notes on New Subscriptions per Month, 1"', html=False)
         # Cohorts has the fixed-month trends' notes only.
         cohorts = self.client.get(reverse('portal:insights-cohorts'))
         self.assertEqual([chart['key'] for chart in cohorts.context['note_charts']], ['retention'])

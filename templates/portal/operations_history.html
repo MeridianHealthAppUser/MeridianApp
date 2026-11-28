@@ -1,11 +1,11 @@
 {% extends 'portal/operations_base.html' %}
 {% load workspace_ui tz %}
-{% block title %}Dispatch history | Meridian{% endblock %}
+{% block title %}Dispatch History | Meridian{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Shipping' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Shipping</h1><p>Recorded dispatches at {{ company.name }}. Saved dispatch details stay unchanged.</p></div></header>{% page_tabs %}{% endblock %}
 {% block operations_content %}<section class="staff-page-card">
   <header class="staff-page-card__header staff-list-header">
-    <div><h2>Dispatched shipments</h2></div>
+    <div><h2>Dispatched Shipments</h2></div>
     {% include 'portal/includes/list_tools.html' with search_label='Search dispatches' %}
   </header>
   <div data-search-region="list">{% if filter_form.errors %}<div class="staff-filter-error" role="alert">{% for error in filter_form.non_field_errors %}{{ error }} {% endfor %}Correct the filters to view dispatches.</div>{% else %}

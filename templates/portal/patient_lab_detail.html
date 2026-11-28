@@ -1,11 +1,11 @@
 {% extends 'portal/patient_page_base.html' %}
 {% load static workspace_ui %}
-{% block title %}Your blood-test request | Meridian{% endblock %}
+{% block title %}Your Blood-Test Request | Meridian{% endblock %}
 {% block patient_extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/clinical_workflow.css' %}?v=20261120a">{% endblock %}
 
 {% block patient_breadcrumbs %}{% breadcrumbs 'My Treatment' 'portal:patient-treatment' 'Blood tests' 'portal:patient-labs' 'Request' %}{% endblock %}
 {% block patient_heading %}
-  <header class="patient-page-heading"><div><h1>Your blood-test request</h1><p>Your request at {{ patient_company.name }}.</p></div><a class="console-button console-button--secondary" href="{% url 'portal:patient-labs' %}">All blood-test requests</a></header>
+  <header class="patient-page-heading"><div><h1>Your Blood-Test Request</h1><p>Your request at {{ patient_company.name }}.</p></div><a class="console-button console-button--secondary" href="{% url 'portal:patient-labs' %}">All Blood-Test Requests</a></header>
 {% endblock %}
 
 {% block patient_content %}
@@ -21,7 +21,7 @@
           {% if lab_request.status == 'reviewed' %}<div class="clinical-notice clinical-notice--spaced"><p>Your doctor has reviewed this report. Please contact your care team if you have questions about the results or next steps.</p></div>{% else %}<div class="clinical-notice clinical-notice--spaced"><p>Your report is awaiting review by your doctor. Uploading a file does not provide an automatic interpretation of your results.</p></div>{% endif %}
         {% elif can_upload %}
           {% if pathcare_form_url %}
-            <div class="clinical-file-card clinical-file-card--form"><div><strong>Your PathCare form</strong><p>Take it, printed or on your phone, to any PathCare collection point. We also emailed it to you{% if pathcare_form.emailed_at %} on {{ pathcare_form.emailed_at|date:"j M Y" }}{% endif %}.</p></div><div class="clinical-file-card__actions"><a class="console-button console-button--secondary" data-no-loader href="{{ pathcare_form_url }}" target="_blank" rel="noopener">Open form</a><a class="console-button console-button--secondary" data-no-loader href="{{ pathcare_form_url }}?download=1">Download PDF</a></div></div>
+            <div class="clinical-file-card clinical-file-card--form"><div><strong>Your PathCare form</strong><p>Take it, printed or on your phone, to any PathCare collection point. We also emailed it to you{% if pathcare_form.emailed_at %} on {{ pathcare_form.emailed_at|date:"j M Y" }}{% endif %}.</p></div><div class="clinical-file-card__actions"><a class="console-button console-button--secondary" data-no-loader href="{{ pathcare_form_url }}" target="_blank" rel="noopener">Open Form</a><a class="console-button console-button--secondary" data-no-loader href="{{ pathcare_form_url }}?download=1">Download PDF</a></div></div>
           {% endif %}
           {# The lab doesn't usually give patients a report: Done is enough for the doctor to review (care.blood_tests). #}
           {% if lab_request.status == 'done' %}
@@ -31,7 +31,7 @@
             <p class="clinical-panel-description">Once you’ve had the tests, mark them Done so your doctor can review them.{% if lab_request.due_on %} Please have them done by {{ lab_request.due_on|date:"j F Y" }}.{% endif %}</p>
             <form class="console-form" method="post" action="{{ request.path }}">
               {% csrf_token %}<input type="hidden" name="clinical_context" value="{{ clinical_context }}">
-              <div class="clinical-form-actions"><button class="console-button console-button--primary" type="submit" name="action" value="done">Mark as done</button></div>
+              <div class="clinical-form-actions"><button class="console-button console-button--primary" type="submit" name="action" value="done">Mark as Done</button></div>
             </form>
             <p class="clinical-panel-description">If the lab gave you a report, you can upload it instead. Check that the report is yours and matches this request.</p>
           {% endif %}
@@ -39,7 +39,7 @@
             {% csrf_token %}<input type="hidden" name="clinical_context" value="{{ clinical_context }}">
             {{ upload_form.non_field_errors }}
             <div class="console-form__field"><label for="{{ upload_form.report.id_for_label }}">{{ upload_form.report.label }}</label>{{ upload_form.report }}{{ upload_form.report.errors }}<span class="helptext">One PDF report, no larger than 5 MB. You cannot replace it after uploading.</span></div>
-            <div class="clinical-form-actions"><button class="console-button console-button--secondary" type="submit" name="action" value="upload">Upload report</button></div>
+            <div class="clinical-form-actions"><button class="console-button console-button--secondary" type="submit" name="action" value="upload">Upload Report</button></div>
           </form>
         {% else %}
           {{ upload_form.non_field_errors }}
@@ -50,7 +50,7 @@
       </div>
     </section>
 
-    <aside class="console-card" aria-labelledby="patient-lab-details-heading"><header class="console-card__header"><div class="console-card__heading"><h2 id="patient-lab-details-heading">Request details</h2></div></header><div class="clinical-panel-body"><dl class="clinical-facts">
+    <aside class="console-card" aria-labelledby="patient-lab-details-heading"><header class="console-card__header"><div class="console-card__heading"><h2 id="patient-lab-details-heading">Request Details</h2></div></header><div class="clinical-panel-body"><dl class="clinical-facts">
       <div><dt>Practice</dt><dd>{{ patient_company.name }}</dd></div><div><dt>Doctor</dt><dd>{{ lab_request.requested_by.full_name }}</dd></div><div><dt>Requested</dt><dd>{{ lab_request.requested_on|date:"j M Y" }}</dd></div><div><dt>Required by</dt><dd>{{ lab_request.due_on|date:"j M Y"|default:"Not specified" }}</dd></div><div><dt>Status</dt><dd>{{ lab_request.get_status_display }}</dd></div>
     </dl></div></aside>
   </div>

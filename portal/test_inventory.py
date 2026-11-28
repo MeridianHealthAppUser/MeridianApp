@@ -29,7 +29,7 @@ class InventoryPageTests(OperationsPortalFixture):
             self.assertNotIn('>Shipping status</th>', html)
         page = self.page('ops-shipping', week=self.today, view='medication')
         self.assertEqual(page.context['medication_groups'][0]['quantity'], 2)
-        self.assertContains(page, 'Show customers')
+        self.assertContains(page, 'Show Customers')
         response = self.client.post(reverse('portal:ops-shipping-confirm'), {
             'workflow_context': page.context['confirm_context'], 'week': self.today, 'shipment_ids': [parcel.pk]})
         self.assertEqual(response.status_code, 302)

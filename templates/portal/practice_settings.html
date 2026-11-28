@@ -1,5 +1,5 @@
 {% extends 'portal/staff_page_base.html' %}{% load workspace_ui %}
-{% block title %}Practice settings | {{ company.name }} | Meridian{% endblock %}
+{% block title %}Practice Settings | {{ company.name }} | Meridian{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Settings' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Settings</h1><p>Settings for {{ company.name }}. Only Super Admins can change these.</p></div></header>{% page_tabs %}{% endblock %}
 {% block page_content %}
@@ -19,7 +19,7 @@
       <span class="helptext" id="order-cutoff-help">{{ cutoff_help }}</span>
       {{ shipping_form.order_cutoff_weekday.errors }}{{ shipping_form.order_cutoff_time.errors }}
     </fieldset>
-    <button class="console-button console-button--primary" type="submit">Save settings</button>
+    <button class="console-button console-button--primary" type="submit">Save Settings</button>
   </form>
 </section>
 <section class="staff-page-card practice-shipping-settings" id="billing-settings" aria-labelledby="billing-heading">
@@ -31,7 +31,7 @@
     {% csrf_token %}<input type="hidden" name="section" value="billing">
     {{ billing_form.non_field_errors }}
     {% for field in billing_form %}{% include 'portal/includes/form_field.html' %}{% endfor %}
-    <button class="console-button console-button--primary" type="submit">Save settings</button>
+    <button class="console-button console-button--primary" type="submit">Save Settings</button>
   </form>
 </section>
 <section class="staff-page-card practice-shipping-settings" id="courier-settings" aria-labelledby="courier-heading">
@@ -43,24 +43,24 @@
     {% csrf_token %}<input type="hidden" name="section" value="courier">
     {{ courier_form.non_field_errors }}
     {% for field in courier_form %}{% include 'portal/includes/form_field.html' %}{% endfor %}
-    <button class="console-button console-button--primary" type="submit">Save settings</button>
+    <button class="console-button console-button--primary" type="submit">Save Settings</button>
   </form>
 </section>
 <section class="staff-page-card practice-shipping-settings" id="purchase-order-settings" aria-labelledby="purchase-order-heading">
   <div class="staff-page-card__header"><div>
-    <h2 id="purchase-order-heading">Purchase orders</h2>
+    <h2 id="purchase-order-heading">Purchase Orders</h2>
     <p>Printed as Bill to on every purchase order. Ship to is the courier collection address above.</p>
   </div></div>
   <form class="console-form practice-settings-form practice-settings-form--grid" method="post">
     {% csrf_token %}<input type="hidden" name="section" value="purchasing">
     {{ purchasing_form.non_field_errors }}
     {% for field in purchasing_form %}{% include 'portal/includes/form_field.html' %}{% endfor %}
-    <button class="console-button console-button--primary" type="submit">Save settings</button>
+    <button class="console-button console-button--primary" type="submit">Save Settings</button>
   </form>
 </section>
 <section class="staff-page-card event-log-settings" aria-labelledby="event-log-heading">
   <div class="staff-page-card__header"><div>
-    <h2 id="event-log-heading">Event log settings</h2>
+    <h2 id="event-log-heading">Event Log Settings</h2>
     <p>Every change below is always stored with who made it and when. Entries cannot be edited or deleted in the app. Items marked <span class="event-log-badge">History</span> also appear on the patient’s History tab.</p>
   </div></div>
   <div class="event-log-sections">
@@ -78,7 +78,7 @@
     <h3>Optional</h3>
     {{ form.non_field_errors }}
     {% include 'portal/includes/form_field.html' with field=form.store_view_log %}
-    <button class="console-button console-button--primary" type="submit">Save settings</button>
+    <button class="console-button console-button--primary" type="submit">Save Settings</button>
   </form>
 </section>
 {% endblock %}

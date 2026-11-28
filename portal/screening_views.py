@@ -1,4 +1,4 @@
-"""Settings > Screening questions (Super Admins only): the overview, a read-only version, the draft editor, the
+"""Settings > Screening Setup (Super Admins only): the overview, a read-only version, the draft editor, the
 phone-width preview and the POST endpoints that call the care.screening services. Views stay thin."""
 
 import json
@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -55,7 +55,7 @@ class SuperAdminView(View):
     def page(self, request, template, status=200, **context):
         return render(request, template, dict(
             company=self.company, active_membership=self.membership, nav_section='screening',
-            page_title='Screening questions', **context), status=status)
+            page_title='Screening Setup', **context), status=status)
 
     def draft_or_404(self):
         draft = draft_version(self.company)
@@ -76,7 +76,7 @@ class SuperAdminView(View):
 
     def refused(self, request, error, *, to_editor=True):
         messages.error(request, ' '.join(error.messages))
-        return redirect('portal:screening-draft' if to_editor and draft_version(self.company) else 'portal:screening-questions')
+        return redirect('portal:screening-draft' if to_editor and draft_version(self.company) else 'portal:screening-setup')
 
 
 class ScreeningStaffView(LoginRequiredMixin, StaffCompanyRequiredMixin, SuperAdminView):
@@ -182,7 +182,7 @@ class QuestionSaveView(ScreeningStaffView):
         if self.wants_json(request):
             return JsonResponse({'ok': False, 'errors': errors}, status=status)
         messages.error(request, ' '.join(m for items in errors.values() for m in items))
-        return redirect(draft_url(key) if draft_version(self.company) else 'portal:screening-questions')
+        return redirect(draft_url(key) if draft_version(self.company) else 'portal:screening-setup')
 
     def post(self, request, key):
         draft = self.draft_or_404()
@@ -256,7 +256,7 @@ class PublishView(ScreeningStaffView):
         except ValidationError as error:
             return self.refused(request, error)
         messages.success(request, f'Version {version.number} is live. New enquiries get these questions from now on.')
-        return redirect('portal:screening-questions')
+        return redirect('portal:screening-setup')
 
 
 @method_decorator(never_cache, name='dispatch')
@@ -270,7 +270,7 @@ class DiscardView(ScreeningStaffView):
         except ValidationError as error:
             return self.refused(request, error, to_editor=False)
         messages.success(request, 'Draft discarded.')
-        return redirect('portal:screening-questions')
+        return redirect('portal:screening-setup')
 
 
 @method_decorator(xframe_options_sameorigin, name='dispatch')
@@ -288,3 +288,22 @@ class ScreeningPreviewView(ScreeningStaffView):
             'consent_documents_by_practice': [{'practice_id': self.company.pk, 'name': self.company.name,
                                                'documents': practice_notices(self.company)}],
             'screening_total': QuestionnaireView.screening_total(form), 'demo_screening': settings.DEBUG})
+
+
+class OldScreeningAddressView(View):
+    """Settings > Screening questions became Screening Setup (James, 28 Nov 2026), moving /settings/screening/… to
+    /settings/screening-setup/…. Old links land on the same page, and a save sent from an editor opened before the
+    move goes on (307 keeps it a POST). The new pages check who is signed in."""
+
+    def address(self, rest):
+        query = self.request.META.get('QUERY_STRING', '')
+        return '/settings/screening-setup/' + rest + (f'?{query}' if query else '')
+
+    def get(self, request, rest=''):
+        return HttpResponseRedirect(self.address(rest))
+
+    def post(self, request, rest=''):
+        response = HttpResponseRedirect(self.address(rest))
+        response.status_code = 307
+        return response
+

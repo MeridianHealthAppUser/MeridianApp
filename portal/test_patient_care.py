@@ -13,7 +13,7 @@ from django.utils import timezone
 from care.availability import SAST
 from care.models import (
     Appointment, AuditEvent, AvailabilitySlot, DoctorTimeOff, DoctorWorkingPattern,
-    PatientEvent, PatientMedicalProfile, PatientMedicalProfileRevision, WeightEntry,
+    PatientEvent, PatientMedicalProfile, PatientMedicalProfileRevision, PatientSubscription, WeightEntry,
 )
 from care.patient_care import book_patient_appointment
 from practices.models import Company, CompanyMembership, Patient
@@ -42,6 +42,9 @@ class PatientCareTests(TestCase):
         cls.patient = Patient.objects.create(company=cls.company, user=cls.user, first_name='Alice', last_name='Alpha', assigned_doctor=cls.doctor)
         cls.beta_patient = Patient.objects.create(company=cls.beta, user=cls.user, first_name='Alice', last_name='Beta', assigned_doctor=cls.doctor)
         cls.other_patient = Patient.objects.create(company=cls.company, user=cls.other_user, first_name='Other', last_name='Patient')
+        # Patients book follow-ups only with an active subscription (care.patient_care, 28 Nov 2026).
+        for patient in (cls.patient, cls.beta_patient, cls.other_patient):
+            PatientSubscription.objects.create(company=patient.company, patient=patient, plan_name='Care plan')
         cls.day = timezone.localdate() + timedelta(days=2)
         cls.starts_at = datetime.combine(cls.day, time(10), tzinfo=SAST)
         cls.slot = AvailabilitySlot.objects.create(company=cls.company, clinician=cls.doctor, starts_at=cls.starts_at, ends_at=cls.starts_at + timedelta(minutes=30))
@@ -117,14 +120,14 @@ class PatientCareTests(TestCase):
         self.assertContains(page, f'<a class="console-button console-button--primary" href="{self.url("patient-appointments")}?book=1" '
                                   'data-modal-open="book-appointment" aria-haspopup="dialog">Book Appointment</a>', html=True)
         self.assertContains(page, '<dialog class="app-dialog" id="book-appointment" aria-labelledby="book-appointment-title">')
-        self.assertNotContains(page, 'Book a consult')
+        self.assertNotContains(page, 'Book a Consult')
         form = page.context['booking_form']
         # The type is fixed; patients choose a clinician, date and time.
         self.assertEqual(list(form.fields), ['clinician', 'appointment_type', 'date', 'time'])
         self.assertEqual(list(form.fields['appointment_type'].choices), [('follow_up', 'Follow-up · 15 minutes')])
         self.assertTrue(form['appointment_type'].is_hidden)
         self.assertEqual(form['appointment_type'].value(), 'follow_up')
-        self.assertContains(page, '15-minute follow-ups can be booked here')
+        self.assertContains(page, '15-minute follow-ups are included with your subscription: one each calendar month.')
         self.assertNotContains(page, '<select name="appointment_type"')
         self.assertEqual(form['clinician'].value(), self.doctor.pk)
         self.assertContains(page, f'data-booking-form data-times-url="{self.url("patient-booking-times")}"')
@@ -147,19 +150,19 @@ class PatientCareTests(TestCase):
         self.create_appointment(starts_at=self.starts_at + timedelta(days=1))
         self.assertIsNone(self.client.get(self.url('patient-appointments')).context['just_booked'])
         # Without a new booking the banner is the next consult, as on My Treatment.
-        self.assertContains(self.client.get(self.url('patient-appointments')), 'data-waiting-text="Your next consult">Your next consult</p>')
+        self.assertContains(self.client.get(self.url('patient-appointments')), 'data-waiting-text="Your Next Consult">Your Next Consult</p>')
         self.client.post(self.url('patient-book-appointment'), self.booking_data())
         appointment = Appointment.objects.get(starts_at=self.starts_at)
         page = self.client.get(self.url('patient-appointments'))
         self.assertEqual(page.context['just_booked'], appointment)
         self.assertContains(page, 'data-waiting-text="Booked">Booked</p>')
-        # Its one action is Open meeting room, greyed out until the room opens; there's no appointment page to open.
+        # Its one action is Open Meeting Room, greyed out until the room opens; there's no appointment page to open.
         self.assertContains(page, f'aria-disabled="true" aria-describedby="next-consult-video-{appointment.pk}"><svg')
         self.assertNotContains(page, f'href="{self.url("patient-appointment-detail", pk=appointment.pk)}"')
         # Back to the next consult when they come back.
         again = self.client.get(self.url('patient-appointments'))
         self.assertNotContains(again, '>Booked</p>')
-        self.assertContains(again, '>Your next consult</p>')
+        self.assertContains(again, '>Your Next Consult</p>')
 
     def test_appointments_upcoming_and_past_tabs_and_their_filters(self):
         self.login()
@@ -190,7 +193,7 @@ class PatientCareTests(TestCase):
         # The next consult's banner sits on top, as on My Treatment (the one under way, until it ends).
         top = self.client.get(self.url('patient-appointments'))
         self.assertEqual(top.context['next_consult'], started)
-        self.assertContains(top, '>Your next consult</p>')
+        self.assertContains(top, '>Your Next Consult</p>')
         page = self.client.get(self.url('patient-appointments'), {'tab': 'past', 'clinician': self.other_doctor.pk, 'type': 'review'})
         self.assertContains(page, '<h2 id="patient-appointments-heading">My Appointments</h2>', html=True)
         # The tabs keep the filters; the filters (and Clear) keep the tab.
@@ -296,6 +299,69 @@ class PatientCareTests(TestCase):
         self.assertEqual(get_user_model().objects.count(), users)
         self.assertEqual(PatientEvent.objects.filter(is_patient_visible=True).count(), 1)
         self.assertEqual(AuditEvent.objects.filter(action='appointment.patient_booked').count(), 1)
+
+    def blocked_booking_data(self):
+        """What the dialog would send if the browser offered 10:00 anyway."""
+        return {'clinician': self.doctor.pk, 'appointment_type': 'follow_up', 'date': self.day.isoformat(), 'time': '10:00',
+                'patient_context': self.client.get(self.url('patient-appointments')).context['patient_context']}
+
+    def follow_up(self, starts_at, status=Appointment.Status.BOOKED):
+        return Appointment.objects.create(company=self.company, patient=self.patient, clinician=self.other_doctor, starts_at=starts_at,
+                                          duration_minutes=15, appointment_type=Appointment.Type.FOLLOW_UP, status=status)
+
+    def test_follow_ups_need_an_active_subscription(self):
+        # James, 28 Nov 2026: the proposal's follow-ups are "included for active subscribers".
+        self.login()
+        plan = PatientSubscription.objects.get(patient=self.patient)
+        for status, allowed in (('payment_retry', True), ('paused', False), ('cancelled', False)):
+            with self.subTest(status=status):
+                PatientSubscription.objects.filter(pk=plan.pk).update(status=status)
+                page = self.booking_page()
+                self.assertEqual(bool(page.context['booking_notice']), not allowed)
+                self.assertEqual(bool(self.times().json().get('notice')), not allowed)
+                if not allowed:
+                    self.assertContains(page, 'Follow-ups are included with an active subscription.')
+                    self.assertContains(page, f'href="{self.url("patient-treatment")}">Go to My Treatment</a>')
+                    self.assertNotContains(page, f'action="{self.url("patient-book-appointment")}"')
+                    self.client.post(self.url('patient-book-appointment'), self.blocked_booking_data())
+                    self.assertFalse(Appointment.objects.exists())
+
+    def test_patients_book_one_follow_up_each_calendar_month(self):
+        self.login()
+        other = self.follow_up(self.starts_at + timedelta(hours=3))
+        for status in (Appointment.Status.BOOKED, Appointment.Status.COMPLETED, Appointment.Status.NO_SHOW):
+            with self.subTest(status=status):
+                Appointment.objects.filter(pk=other.pk).update(status=status)
+                answer = self.times().json()
+                self.assertEqual((answer['times'], answer['slots']), ([], []))
+                self.assertIn('You already have a follow-up on', answer['notice'])
+                self.assertIn('One follow-up is included each calendar month', answer['notice'])
+                response = self.client.post(self.url('patient-book-appointment'), self.blocked_booking_data())
+                self.assertContains(response, 'You already have a follow-up on')
+                self.assertEqual(Appointment.objects.count(), 1)
+        # A cancelled one doesn't count, nor does one in another month.
+        Appointment.objects.filter(pk=other.pk).update(status=Appointment.Status.CANCELLED)
+        self.follow_up(self.starts_at + timedelta(days=40))
+        self.assertNotIn('notice', self.times().json())
+        self.assertRedirects(self.client.post(self.url('patient-book-appointment'), self.booking_data()), self.url('patient-appointments'))
+        self.assertEqual(Appointment.objects.filter(status=Appointment.Status.BOOKED).count(), 2)
+
+    def test_staff_booking_a_follow_up_see_a_warning_but_can_book(self):
+        self.login(self.admin)
+        def warning(**changes):
+            query = {'clinician': self.doctor.pk, 'date': self.day.isoformat(), 'duration': 15, 'patient': self.patient.pk,
+                     'type': 'follow_up', **changes}
+            return self.client.get(reverse('portal:appointment-book-times'), query).json()['warning']
+        self.assertEqual(warning(), '')
+        other = self.follow_up(self.starts_at + timedelta(hours=3))
+        self.assertIn('Alice Alpha already has a follow-up on', warning())
+        self.assertIn('you can still book this one', warning())
+        self.assertEqual(warning(type='initial', duration=30), '')
+        # Moving that follow-up within its month doesn't warn about itself.
+        self.assertEqual(warning(appointment=other.pk), '')
+        Appointment.objects.filter(pk=other.pk).update(status=Appointment.Status.CANCELLED)
+        PatientSubscription.objects.filter(patient=self.patient).update(status='cancelled')
+        self.assertIn('Alice Alpha has no active subscription', warning())
 
     def test_duplicate_booking_is_idempotent(self):
         self.login()
@@ -460,7 +526,7 @@ class PatientCareTests(TestCase):
         before = self.counts()
         page = self.client.get(self.url('patient-medical-profile'))
         self.assertContains(page, '<div><dt>Allergies</dt><dd>Bees</dd></div>', html=True)
-        self.assertContains(page, 'Tell my doctor something has changed')
+        self.assertContains(page, 'Tell My Doctor Something Has Changed')
         # Grouping the record must preserve every medical field exactly once.
         displayed_rows = page.context['medical_measurements'] + [
             row for section in page.context['medical_sections'] for row in section['rows']]

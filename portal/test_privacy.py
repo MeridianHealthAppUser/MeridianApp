@@ -153,7 +153,7 @@ class PrivacyTests(TestCase):
             marketing_enabled=True, journey_emails_off_at=stopped_at)
         consents = list(ConsentRecord.objects.values())
         page = self.get('patient-profile')
-        self.assertContains(page, 'Withdraw marketing consent')
+        self.assertContains(page, 'Withdraw Marketing Consent')
         self.assertNotContains(page, 'name="marketing_enabled"')
         data = {'section': 'withdraw-marketing', 'privacy_context': page.context['withdrawal_context']}
         self.assertEqual(self.post('patient-profile', data).status_code, 302)
@@ -762,7 +762,7 @@ class PrivacyTests(TestCase):
 
     def test_unpublished_practice_has_explicit_not_ready_state_not_invented_copy(self):
         response = self.get('public-privacy', practice=self.beta.pk)
-        self.assertContains(response, 'No current notice published')
+        self.assertContains(response, 'No Current Notice Published')
         self.assertContains(response, 'Clinical onboarding is not ready')
         self.assertNotContains(response, 'Alpha actual policy text.')
 

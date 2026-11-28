@@ -1,7 +1,7 @@
 {% extends 'portal/staff_page_base.html' %}{% load static workspace_ui %}
 {% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/backoffice.css' %}?v=20261126a"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script>{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Leads and dropouts' %}{% endblock %}
-{% block page_heading %}<header class="staff-page-header"><div><h1>Leads and dropouts</h1><p>Patients who need help or have cancelled. Treatment and payments are not restarted here.</p></div></header>{% page_tabs %}{% endblock %}
+{% block page_heading %}<header class="staff-page-header"><div><h1>Leads and Dropouts</h1><p>Patients who need help or have cancelled. Treatment and payments are not restarted here.</p></div></header>{% page_tabs %}{% endblock %}
 {% block page_content %}<div class="backoffice dropouts">
   <section class="staff-page-card staff-page-card--list" aria-labelledby="dropout-list-heading">
     {# Patients who pressed "Something is wrong, help me", until Confirm resolved; one who cancels moves to the list below. #}
@@ -14,17 +14,17 @@
         <td data-label="Reason" class="dropouts-reason">{{ item.reason|truncatechars:160 }}</td>
         <td data-label="Contact" class="dropouts-contact">{{ item.patient.phone|default:'No phone number' }}{% if item.patient.user.email %}<small>{{ item.patient.user.email }}</small>{% endif %}</td>
         <td data-label="Actions"><div class="backoffice-actions dropouts-actions">
-          {% if item.doctor %}<a class="console-button console-button--secondary" href="{{ item.message_doctor_url }}">Message doctor<span class="sr-only"> about {{ item.patient }}</span></a>{% endif %}
-          <a class="console-button console-button--secondary" href="{{ item.message_patient_url }}">Message patient<span class="sr-only">: {{ item.patient }}</span></a>
-          <button class="console-button console-button--primary" type="button" data-modal-open="resolve-{{ item.pk }}" aria-haspopup="dialog">Confirm resolved<span class="sr-only"> for {{ item.patient }}</span></button>
+          {% if item.doctor %}<a class="console-button console-button--secondary" href="{{ item.message_doctor_url }}">Message Doctor<span class="sr-only"> about {{ item.patient }}</span></a>{% endif %}
+          <a class="console-button console-button--secondary" href="{{ item.message_patient_url }}">Message Patient<span class="sr-only">: {{ item.patient }}</span></a>
+          <button class="console-button console-button--primary" type="button" data-modal-open="resolve-{{ item.pk }}" aria-haspopup="dialog">Confirm Resolved<span class="sr-only"> for {{ item.patient }}</span></button>
         </div></td>
-      </tr>{% empty %}<tr><td colspan="5">No one is waiting for help. Patients appear here when they press “Something is wrong, help me” on My Treatment.</td></tr>{% endfor %}</tbody>
+      </tr>{% empty %}<tr><td colspan="5">No one is waiting for help. Patients appear here when they press “Something Is Wrong, Help Me” on My Treatment.</td></tr>{% endfor %}</tbody>
     </table></div>
     {% include 'portal/includes/patient_pager.html' with pager=help_page param='help_page' query=help_query anchor='dropout-list-heading' label='Dropouts' %}
 
     {# Cancelled (with the reasons they ticked) and paused plans, each with its latest follow-up. Open while searching. #}
     <details class="dropouts-ended"{% if ended_open %} open{% endif %}>
-      <summary><span>Cancelled and paused subscriptions</span> <span class="dropouts-ended__count">{{ page_obj.paginator.count }}</span></summary>
+      <summary><span>Cancelled and Paused Subscriptions</span> <span class="dropouts-ended__count">{{ page_obj.paginator.count }}</span></summary>
       <header class="staff-page-card__header staff-list-header"><div><p>Each patient who cancels is sent one email offering help. Open a follow-up to record what happened next.</p></div>{% include 'portal/includes/list_tools.html' with search_label='Search cancelled and paused subscriptions' %}</header>
       <div data-search-region="list">{% if filter_form.errors %}<div class="staff-filter-error" role="alert">Correct the filters to view subscriptions.</div>{% else %}<div class="backoffice-table-wrap"><table class="staff-phone-cards">
         <thead><tr><th scope="col">Patient</th><th scope="col">Doctor</th><th scope="col">Status</th><th scope="col">Reasons</th><th scope="col">Contact</th><th scope="col">Follow-up</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
@@ -35,7 +35,7 @@
           <td data-label="Reasons">{% for label in item.cancellation_reason_labels %}{{ label }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}{% if item.cancellation_note %}<small>“{{ item.cancellation_note|truncatechars:120 }}”</small>{% endif %}</td>
           <td data-label="Contact" class="dropouts-contact">{{ item.patient.phone|default:'No phone number' }}{% if item.patient.user.email %}<small>{{ item.patient.user.email }}</small>{% endif %}</td>
           <td data-label="Follow-up">{{ item.follow_up_status|default:'Not recorded'|capfirst }}{% if item.next_contact_on %}<small>Next contact {{ item.next_contact_on|date:'j M Y' }}</small>{% endif %}</td>
-          <td data-label="Actions"><div class="backoffice-actions dropouts-actions"><a class="console-button console-button--secondary" href="{% url 'portal:dropout-detail' item.pk %}">Open follow-up<span class="sr-only"> for {{ item.patient }}</span></a></div></td>
+          <td data-label="Actions"><div class="backoffice-actions dropouts-actions"><a class="console-button console-button--secondary" href="{% url 'portal:dropout-detail' item.pk %}">Open Follow-Up<span class="sr-only"> for {{ item.patient }}</span></a></div></td>
         </tr>{% empty %}<tr><td colspan="7">No subscriptions match these filters.</td></tr>{% endfor %}</tbody>
       </table></div>{% endif %}</div>
       <div data-search-region="pages">{% include 'portal/includes/patient_pagination.html' with pagination_label='Cancelled and paused subscriptions' %}</div>
@@ -45,11 +45,11 @@
   {% for item in help_page %}
     <dialog class="app-dialog" id="resolve-{{ item.pk }}" aria-labelledby="resolve-{{ item.pk }}-title">
       <div class="app-dialog__body">
-        <h2 id="resolve-{{ item.pk }}-title">Confirm resolved</h2>
+        <h2 id="resolve-{{ item.pk }}-title">Confirm Resolved</h2>
         <p class="app-dialog__sub">{{ item.patient }} comes off the Dropouts list. Your note is kept with their request.</p>
         <form class="console-form" method="post" action="{% url 'portal:help-request-resolve' item.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ item.resolve_context }}">
           <div class="console-form__field"><label for="resolve-{{ item.pk }}-note">Note (optional)</label><textarea id="resolve-{{ item.pk }}-note" name="note" rows="3" maxlength="1000" placeholder="For example: dose lowered, patient happy to continue"></textarea></div>
-          <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit">Confirm resolved</button></div>
+          <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit">Confirm Resolved</button></div>
         </form>
       </div>
     </dialog>

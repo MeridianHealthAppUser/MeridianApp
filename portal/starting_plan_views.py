@@ -63,7 +63,7 @@ class StartingPlanForm(forms.Form):
 
 
 class StartingPlanEditorView(OperationsView):
-    nav_section, page_title = 'catalogue', 'Starting plan'
+    nav_section, page_title = 'catalogue', 'Starting Plan'
 
     def display(self, request, plan, form, status=200):
         context = self.context(plan=plan, form=form, workflow_context=self.token('catalogue-starting-plan', plan),

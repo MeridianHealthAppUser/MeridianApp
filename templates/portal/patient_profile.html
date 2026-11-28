@@ -6,7 +6,7 @@
 {% block patient_heading %}
   <header class="patient-page-heading">
     <div>
-      <h1>My profile</h1>
+      <h1>My Profile</h1>
     </div>
   </header>
 {% endblock %}
@@ -16,7 +16,7 @@
     {# The practice keeps personal details; changes are requested through secure messaging. #}
     <section class="console-card patient-profile-details" aria-labelledby="profile-details-heading">
       <div class="console-card__body">
-        <h2 class="patient-eyebrow" id="profile-details-heading">Personal details</h2>
+        <h2 class="patient-eyebrow" id="profile-details-heading">Personal Details</h2>
         <dl class="patient-kv">
           <div><dt>Title</dt><dd{% if not patient.title %} class="patient-kv__quiet"{% endif %}>{{ patient.get_title_display|default:"Not recorded" }}</dd></div>
           <div><dt>Name</dt><dd>{{ patient.first_name }} {{ patient.last_name }}</dd></div>
@@ -28,18 +28,18 @@
           <div><dt>Your doctor</dt><dd>{% if patient.assigned_doctor %}{{ patient.assigned_doctor.full_name }}{% else %}Your practice will assign a doctor{% endif %}</dd></div>
           {% if patient.medical_record_number %}<div><dt>Record number</dt><dd>{{ patient.medical_record_number }}</dd></div>{% endif %}
         </dl>
-        <div class="patient-card-actions"><a class="console-button console-button--secondary patient-card-actions__wide" href="{% url 'portal:patient-profile' %}?change=1#request-details-change" data-modal-open="request-details-change" aria-haspopup="dialog">Request a change</a></div>
+        <div class="patient-card-actions"><a class="console-button console-button--secondary patient-card-actions__wide" href="{% url 'portal:patient-profile' %}?change=1#request-details-change" data-modal-open="request-details-change" aria-haspopup="dialog">Request a Change</a></div>
         <p class="patient-small">Our practice administrator will review requests in My Messages and update your personal details. You can change your delivery address yourself.</p>
         <div class="patient-card-actions patient-card-actions--phone-split" role="group" aria-label="Account security">
-          <a class="console-button console-button--secondary" href="{% url 'accounts:password-change' %}">Change password</a>
-          <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="console-button patient-button--red" type="submit">Sign out</button></form>
+          <a class="console-button console-button--secondary" href="{% url 'accounts:password-change' %}">Change Password</a>
+          <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="console-button patient-button--red" type="submit">Sign Out</button></form>
         </div>
       </div>
     </section>
   </div>
 
   <section class="console-card patient-page-section" id="profile-consents" aria-labelledby="profile-consents-heading">
-    <header class="console-card__header"><div class="console-card__heading"><h2 id="profile-consents-heading">Recorded consent</h2></div></header>
+    <header class="console-card__header"><div class="console-card__heading"><h2 id="profile-consents-heading">Recorded Consent</h2></div></header>
     <div class="console-card__body">
       {% if withdrawal_errors %}<div role="alert">{% for error in withdrawal_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
       <ul class="patient-consent-list">
@@ -58,14 +58,14 @@
         <form class="patient-card-actions" method="post" action="{% url 'portal:patient-profile' %}">
           {% csrf_token %}<input type="hidden" name="section" value="withdraw-marketing">
           <input type="hidden" name="privacy_context" value="{{ withdrawal_context }}">
-          <button class="console-button console-button--secondary" type="submit">Withdraw marketing consent</button>
+          <button class="console-button console-button--secondary" type="submit">Withdraw Marketing Consent</button>
         </form>
       {% endif %}
     </div>
   </section>
 
   <section class="console-card patient-page-section" id="profile-journeys" aria-labelledby="profile-journeys-heading">
-    <header class="console-card__header"><div class="console-card__heading"><h2 id="profile-journeys-heading">Emails about your care</h2><p>Guidance and useful information as your treatment progresses. Emails about appointments, messages and payments will always be sent.</p></div></header>
+    <header class="console-card__header"><div class="console-card__heading"><h2 id="profile-journeys-heading">Emails About Your Care</h2><p>Guidance and useful information as your treatment progresses. Emails about appointments, messages and payments will always be sent.</p></div></header>
     <div class="console-card__body">
       <form class="console-form" method="post" action="{% url 'portal:patient-profile' %}">
         {% csrf_token %}<input type="hidden" name="section" value="journeys">
@@ -74,7 +74,7 @@
             <input type="checkbox" name="journey_emails" id="journey-emails"{% if journey_emails %} checked{% endif %}>
             <label for="journey-emails">Send me emails about my care</label>
           </div>
-          <button class="console-button console-button--primary" type="submit">Save preferences</button>
+          <button class="console-button console-button--primary" type="submit">Save Preferences</button>
         </div>
       </form>
     </div>
@@ -82,7 +82,7 @@
 
   <dialog class="app-dialog" id="request-details-change" aria-labelledby="request-details-change-title"{% if change_dialog_open %} open{% endif %}>
     <div class="app-dialog__body">
-      <h2 id="request-details-change-title">Request a change</h2>
+      <h2 id="request-details-change-title">Request a Change</h2>
       <p class="app-dialog__sub">Tell your practice administrators which personal details need updating. Your request and their reply stay in My Messages.</p>
       <form class="console-form" method="post" action="{% url 'portal:patient-profile' %}">
         {% csrf_token %}<input type="hidden" name="section" value="details-change">
@@ -94,7 +94,7 @@
           <span class="helptext" id="{{ change_form.description.auto_id }}_helptext">{{ change_form.description.help_text }}</span>
           {{ change_form.description.errors }}
         </div>
-        <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-profile' %}" data-dialog-close>Cancel</a><button class="console-button console-button--primary" type="submit">Send request</button></div>
+        <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-profile' %}" data-dialog-close>Cancel</a><button class="console-button console-button--primary" type="submit">Send Request</button></div>
       </form>
     </div>
   </dialog>
@@ -113,14 +113,14 @@
   {# Opened by ?request=1, from request a correction on the medical profile; it stays open to show a mistake. #}
   <dialog class="app-dialog" id="new-data-request" aria-labelledby="new-data-request-title"{% if request_dialog_open %} open{% endif %}>
     <div class="app-dialog__body">
-      <h2 id="new-data-request-title">Ask about your information</h2>
+      <h2 id="new-data-request-title">Ask About Your Information</h2>
       <p class="app-dialog__sub">Your request goes to {{ patient_company.name }} for review. It doesn’t automatically delete information, change your medical record or cancel treatment.</p>
       <form class="console-form" method="post" action="{% url 'portal:patient-data-request-create' %}">{% csrf_token %}
         <input type="hidden" name="privacy_context" value="{{ request_context }}">
         {% if request_form.non_field_errors %}<div role="alert">{{ request_form.non_field_errors }}</div>{% endif %}
         {% include 'portal/includes/form_field.html' with field=request_form.kind %}
         {% include 'portal/includes/form_field.html' with field=request_form.description %}
-        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Submit request</button></div>
+        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Submit Request</button></div>
       </form>
     </div>
   </dialog>

@@ -697,7 +697,7 @@ class BillingDetailView(OperationsView):
 class ParcelPaymentView(OperationsView):
     """Record a payment received another way for one parcel (or its non-prescription request), from Weekly shipping."""
 
-    nav_section, page_title = 'shipping', 'Record a payment'
+    nav_section, page_title = 'shipping', 'Record a Payment'
     shipping = True
 
     def shipment(self, pk):

@@ -1,4 +1,4 @@
-/* Settings > Screening questions editor (templates/portal/screening_draft.html). Without scripts every panel is a plain
+/* Settings > Screening Setup editor (templates/portal/screening_draft.html). Without scripts every panel is a plain
    form and the list a set of links, so the page still works. With them: picking a row shows its panel, typing in a
    panel autosaves it (600 ms after the last keystroke; the draft bar shows Saving… / Saved), Move up / Move down and
    dragging reorder the list (rows slide into place), and the patient preview reloads after each save, scrolled to the

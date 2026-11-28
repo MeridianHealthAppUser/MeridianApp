@@ -2,9 +2,9 @@
 <dialog class="app-dialog app-dialog--wide subscription-payments" id="subscription-payments-{{ payment_plan.pk }}" aria-labelledby="subscription-payments-title-{{ payment_plan.pk }}"{% if payment_open %} open{% endif %}>
   <div class="app-dialog__body">
     {# Bulk discount at the top right, above how many are settled (James, 26 Nov 2026). #}
-    <div class="subscription-payments-head"><div><h2 id="subscription-payments-title-{{ payment_plan.pk }}">Subscription payments</h2>
+    <div class="subscription-payments-head"><div><h2 id="subscription-payments-title-{{ payment_plan.pk }}">Subscription Payments</h2>
     <p class="app-dialog__sub">{{ payment_plan.patient }} · {{ payment_plan.plan_name }}</p></div>
-    {% if payment_plan.status != 'cancelled' %}<a class="console-button console-button--primary" href="{% url 'portal:subscription-payments' payment_plan.pk %}?bulk=1" data-modal-open="bulk-discount-dialog-{{ payment_plan.pk }}" aria-haspopup="dialog">Bulk discount</a>{% endif %}</div>
+    {% if payment_plan.status != 'cancelled' %}<a class="console-button console-button--primary" href="{% url 'portal:subscription-payments' payment_plan.pk %}?bulk=1" data-modal-open="bulk-discount-dialog-{{ payment_plan.pk }}" aria-haspopup="dialog">Bulk Discount</a>{% endif %}</div>
     <div class="subscription-payment-summary"><strong>{{ payment_schedule.paid_count }} of {{ payment_schedule.total_count }} payments settled</strong><span>R{{ payment_schedule.paid_total|floatformat:2 }} paid to date</span></div>
     <div class="subscription-payments-toolbar">
       <p class="patient-small">Discount a payment on its row, or select several to update together. Paid and processing payments stay unchanged.</p>
@@ -21,19 +21,19 @@
           <td data-label="Amount">{% if row.amount is not None %}<strong>R{{ row.amount|floatformat:2 }}</strong>{% else %}Not priced{% endif %}</td>
           {# Each status a pill in Billing's colours; Discount a button on every row, off where it can't be (26 Nov 2026). #}
           <td data-label="Status"><span class="ops-paid ops-paid--{{ row.tone }}">{{ row.status }}</span></td><td data-label="Paid on">{{ row.paid_at|date:'j M Y'|default:'-' }}</td>
-          <td data-label="Actions" class="subscription-payment-actions">{% if row.editable %}<a class="console-button console-button--secondary subscription-line-discount-toggle" href="{% url 'portal:subscription-payments' payment_plan.pk %}?edit={{ row.key|urlencode }}#{{ row.editor_id }}" data-modal-open="{{ row.editor_id }}" aria-haspopup="dialog">{% if row.discount_amount %}Edit discount{% else %}Discount{% endif %}<span class="sr-only"> payment due {{ row.due_on|date:'j M Y' }}</span></a>{% else %}<button class="console-button console-button--secondary subscription-line-discount-toggle" type="button" disabled title="Paid and processing payments stay unchanged">Discount<span class="sr-only"> payment due {{ row.due_on|date:'j M Y' }}: not available</span></button>{% endif %}</td>
+          <td data-label="Actions" class="subscription-payment-actions">{% if row.editable %}<a class="console-button console-button--secondary subscription-line-discount-toggle" href="{% url 'portal:subscription-payments' payment_plan.pk %}?edit={{ row.key|urlencode }}#{{ row.editor_id }}" data-modal-open="{{ row.editor_id }}" aria-haspopup="dialog">{% if row.discount_amount %}Edit Discount{% else %}Discount{% endif %}<span class="sr-only"> payment due {{ row.due_on|date:'j M Y' }}</span></a>{% else %}<button class="console-button console-button--secondary subscription-line-discount-toggle" type="button" disabled title="Paid and processing payments stay unchanged">Discount<span class="sr-only"> payment due {{ row.due_on|date:'j M Y' }}: not available</span></button>{% endif %}</td>
         </tr>
       {% empty %}<tr><td colspan="8">No payment schedule is available.</td></tr>{% endfor %}</tbody>
     </table></div>
     {% if payment_schedule.projected_through %}<p class="patient-small">Planned payments are estimates through {{ payment_schedule.projected_through|date:'j M Y' }}.</p>{% endif %}
-    {% if payment_schedule.rules %}<details class="subscription-discount-history"><summary>Discount history</summary><ul>{% for rule in payment_schedule.rules %}<li>{% if rule.kind == 'percent' %}{{ rule.value|floatformat:'-2' }}%{% else %}R{{ rule.value|floatformat:2 }}{% endif %} off · {% if rule.payment_on %}payment due {{ rule.payment_on|date:'j M Y' }}{% else %}unpaid payments from {{ rule.effective_on|date:'j M Y' }}{% endif %}<small>Effective {{ rule.effective_on|date:'j M Y' }} · {{ rule.created_by }} · {{ rule.created_at|date:'j M Y, H:i' }}{% if rule.reason %} · {{ rule.reason }}{% endif %}</small></li>{% endfor %}</ul></details>{% endif %}
+    {% if payment_schedule.rules %}<details class="subscription-discount-history"><summary>Discount History</summary><ul>{% for rule in payment_schedule.rules %}<li>{% if rule.kind == 'percent' %}{{ rule.value|floatformat:'-2' }}%{% else %}R{{ rule.value|floatformat:2 }}{% endif %} off · {% if rule.payment_on %}payment due {{ rule.payment_on|date:'j M Y' }}{% else %}unpaid payments from {{ rule.effective_on|date:'j M Y' }}{% endif %}<small>Effective {{ rule.effective_on|date:'j M Y' }} · {{ rule.created_by }} · {{ rule.created_at|date:'j M Y, H:i' }}{% if rule.reason %} · {{ rule.reason }}{% endif %}</small></li>{% endfor %}</ul></details>{% endif %}
     <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{{ payment_return }}" data-dialog-close>Close</a></div>
   </div>
 </dialog>
 {% if payment_plan.status != 'cancelled' %}{# A sibling, not nested (until 28 Nov 2026 dialogs.js bound every [data-dialog-close] inside a dialog, so a nested Cancel also closed the payments dialog). The table's checkboxes join this form through form="bulk-discount-…". #}
 <dialog class="app-dialog subscription-bulk-dialog" id="bulk-discount-dialog-{{ payment_plan.pk }}" aria-labelledby="bulk-discount-title-{{ payment_plan.pk }}"{% if bulk_open %} open{% endif %}>
   <div class="app-dialog__body">
-    <h2 id="bulk-discount-title-{{ payment_plan.pk }}">Bulk discount</h2>
+    <h2 id="bulk-discount-title-{{ payment_plan.pk }}">Bulk Discount</h2>
     <p class="app-dialog__sub">Apply to checked payments, or all unpaid payments from an effective date. This replaces earlier discounts. Enter 0 to restore original amounts.</p>
     <form class="console-form subscription-discount-form" id="bulk-discount-{{ payment_plan.pk }}" method="post" action="{% url 'portal:subscription-payments' payment_plan.pk %}" data-bulk-discount-form>
       {% csrf_token %}<input type="hidden" name="workflow_context" value="{{ discount_token }}"><input type="hidden" name="return_to" value="{{ payment_return }}">{{ bulk_discount_form.non_field_errors }}{{ bulk_discount_form.payments.errors }}
@@ -55,7 +55,7 @@
       {{ row.discount_form.non_field_errors }}{{ row.discount_form.payment.errors }}
       {% include 'portal/includes/subscription_discount_fields.html' with line_form=row.discount_form line_editor=True %}
       <output class="subscription-line-dialog__preview" data-discount-preview aria-live="polite">New amount: R{{ row.amount|floatformat:2 }}</output>
-      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit"{% if not row.editable %} disabled{% endif %}>Save discount</button></div>
+      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit"{% if not row.editable %} disabled{% endif %}>Save Discount</button></div>
     </form>
   </div>
 </dialog>{% endif %}{% endfor %}

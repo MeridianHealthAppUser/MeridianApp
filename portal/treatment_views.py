@@ -70,7 +70,7 @@ STATUS_MESSAGES = {
 class AuthorizationListView(StaffClinicalView):
     http_method_names = ('get', 'head', 'options')
     nav_section = 'authorisations'
-    page_title = 'Treatment authorisations'
+    page_title = 'Treatment Authorisations'
     # Doctors too (James, 26 Nov 2026: a doctor's Authorisation history button led nowhere), with only the patients
     # whose records they can open.
 
@@ -178,7 +178,7 @@ def authorisation_listing(data, company, patients=None):
 
 class AuthorizationEditorView(StaffClinicalView):
     nav_section = 'authorisations'
-    page_title = 'Authorise treatment'
+    page_title = 'Authorise Treatment'
 
     def records(self, patient_pk=None, pk=None):
         if pk is None:
@@ -211,7 +211,7 @@ class AuthorizationEditorView(StaffClinicalView):
         )
         context.update(patient_action_context(self, patient, 'treatment',
             content_template='portal/includes/authorisation_form_content.html', stylesheets=('css/treatment.css', 'css/record_overview.css'),
-            title='Review and renew' if previous else 'Authorise treatment'))
+            title='Review and Renew' if previous else 'Authorise Treatment'))
         return render(request, 'portal/patient_workspace_action.html' if context.get('patient_workspace') else 'portal/treatment_authorisation_form.html', context, status=status)
 
     def get(self, request, patient_pk=None, pk=None):
@@ -292,7 +292,7 @@ def authorization_state(company, authorization, replacement=None, today=None):
 class AuthorizationDetailView(StaffClinicalView):
     http_method_names = ('get', 'head', 'options')
     nav_section = 'authorisations'
-    page_title = 'Treatment authorisation'
+    page_title = 'Treatment Authorisation'
 
     def display(self, request, authorization, form=None, status=200):
         replacement_event = AuditEvent.objects.for_company(self.company).filter(

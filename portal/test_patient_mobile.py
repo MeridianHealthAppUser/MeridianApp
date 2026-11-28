@@ -51,7 +51,7 @@ class PatientPhoneLayoutTests(TestCase):
                 response = self.page(name)
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'css/patient_mobile.css')
-                self.assertContains(response, 'class="patient-navigation__short">info</span>')
+                self.assertContains(response, 'class="patient-navigation__short">Info</span>')
 
     def test_messages_show_the_list_or_one_conversation_with_a_way_back(self):
         listing = self.page('patient-messages')

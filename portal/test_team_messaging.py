@@ -64,7 +64,7 @@ class TeamMessagingTests(TestCase):
         # conversations are only ever their members'), then the count, Filters and the search on the right.
         self.assertLess(html.index('<section class="staff-page-card record-inbox record-inbox--fill"'), start)
         self.assertLess(start, html.index('<section class="record-inbox__threads"'))
-        self.assertIn('<div><h2 id="team-heading">Team messages</h2></div>', header)
+        self.assertIn('<div><h2 id="team-heading">Team Messages</h2></div>', header)
         count = header.index('<span class="staff-page-card__count" data-search-region="count">2 conversations</span>')
         self.assertLess(count, header.index('data-filter-menu'))
         self.assertLess(header.index('data-filter-menu'), header.index('data-conversation-search'))
@@ -87,7 +87,7 @@ class TeamMessagingTests(TestCase):
         self.assertLess(html.index('<p class="record-messages__people record-messages__tags person-tags">'),
                         html.index('<p class="record-messages__about"><span class="person-tags__label">Patient:</span><span class="person-tag person-tag--patient"'))
         self.assertContains(page, '<span class="record-inbox-thread__preview">Has the parcel gone out?</span>', html=True)
-        self.assertContains(page, 'Choose a team conversation')
+        self.assertContains(page, 'Choose a Team Conversation')
         url = reverse('portal:team-thread-read-state', args=[thread.pk])
         self.assertContains(page, f'action="{url}"')
         self.client.post(url, {'state': 'read', 'page': '1'})
@@ -148,7 +148,7 @@ class TeamMessagingTests(TestCase):
         manage_url = reverse('portal:team-conversation-manage', args=[thread.pk])
         html = self.client.get(reverse('portal:team-inbox'), {'thread': thread.pk}).content.decode()
         tools = html[html.index('class="record-messages__tools"'):html.index('record-messages__people')]
-        self.assertIn(f'record-messages__tool" href="{manage_url}" data-modal-open="team-conversation-manage" aria-haspopup="dialog">Message action</a>', tools)
+        self.assertIn(f'record-messages__tool" href="{manage_url}" data-modal-open="team-conversation-manage" aria-haspopup="dialog">Message Action</a>', tools)
         # The modal has the same form as the action's own page (the link without scripts), posting to it.
         self.assertIn(f'<form class="console-form" method="post" action="{manage_url}" data-conversation-manage>', html)
         self.assertIn('<div data-shows-for-action="add"><div class="console-form__field"><label for="team_manage_user">Colleague to add</label>', html)
@@ -179,7 +179,7 @@ class TeamMessagingTests(TestCase):
         self.assertTrue(thread.is_closed)
         self.assertEqual(AuditEvent.objects.filter(action='team_thread.closed').count(), 1)
         page = self.client.get(reverse('portal:team-inbox'), {'thread': thread.pk})
-        self.assertContains(page, 'This conversation is closed. Reopen it under Message action to reply')
+        self.assertContains(page, 'This conversation is closed. Reopen it under Message Action to reply')
         self.assertNotContains(page, 'data-record-reply')
         self.assertContains(page, '<span class="record-inbox-pill">Closed</span>')
         self.assertEqual(self.client.post(reverse('portal:team-message-create', args=[thread.pk]), {'body': 'Still there?'}).status_code, 400)
@@ -246,7 +246,7 @@ class TeamMessagingTests(TestCase):
         self.assertContains(response, '<input type="checkbox" name="about" value="patient"><span>With patient</span>')
         # Apply keeps the search; Clear all keeps it too.
         self.assertContains(response, '<input type="hidden" name="q" value="rota">')
-        self.assertContains(response, f'<a class="filter-menu__clear" href="{inbox}?q=rota">Clear all</a>')
+        self.assertContains(response, f'<a class="filter-menu__clear" href="{inbox}?q=rota">Clear All</a>')
         # Opening, replying to or marking a conversation keeps both filters.
         self.assertContains(response, f'href="{inbox}?status=open&amp;about=general&amp;q=rota&amp;thread={general.pk}"')
         reply = self.client.post(reverse('portal:team-message-create', args=[general.pk]), {'body': 'Sorted', 'status': 'open', 'about': 'general'})

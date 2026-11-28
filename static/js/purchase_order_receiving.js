@@ -20,7 +20,7 @@
         else total += quantity;
       });
       button.disabled = !valid || total === 0;
-      button.textContent = total > 0 && valid ? `Receive ${total.toLocaleString()} units into stock` : 'Receive into stock';
+      button.textContent = total > 0 && valid ? `Receive ${total.toLocaleString()} Units into Stock` : 'Receive into Stock';
     }
     listen(form, 'input', refresh);
     listen(form.querySelector('[data-receive-all]'), 'click', () => {

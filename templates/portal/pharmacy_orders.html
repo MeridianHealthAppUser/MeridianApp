@@ -1,8 +1,8 @@
 {% extends 'portal/pharmacy_base.html' %}
 {% load workspace_ui %}
-{% block title %}My orders | Meridian{% endblock %}
+{% block title %}My Orders | Meridian{% endblock %}
 {% block patient_breadcrumbs %}{% breadcrumbs 'My Treatment' 'portal:patient-treatment' 'My orders' %}{% endblock %}
-{% block patient_heading %}<header class="patient-page-heading"><div><h1>My orders</h1><p>Once-off items you’ve ordered from {{ patient_company.name }}. Open one to pay for it, follow it or cancel it before it is accepted.</p></div></header>{% endblock %}
+{% block patient_heading %}<header class="patient-page-heading"><div><h1>My Orders</h1><p>Once-off items you’ve ordered from {{ patient_company.name }}. Open one to pay for it, follow it or cancel it before it is accepted.</p></div></header>{% endblock %}
 {% block pharmacy_content %}
 <section class="staff-page-card">
   <header class="staff-page-card__header"><h2>Orders</h2><span>{{ page_obj.paginator.count }} order{{ page_obj.paginator.count|pluralize }}</span></header>
@@ -13,10 +13,10 @@
       <td data-label="Placed">{{ order.submitted_at|date:'j M Y, H:i'|default:'Not placed' }}</td>
       <td data-label="Status">{{ order.get_status_display }}{% if order.paid_at %} · Paid{% endif %}</td>
       <td data-label="Amount">R{{ order.subtotal|floatformat:"-2" }}</td>
-      <td data-label="Action"><a class="console-button console-button--secondary" href="{% url 'portal:patient-order-detail' order.pk %}">Open order</a></td>
+      <td data-label="Action"><a class="console-button console-button--secondary" href="{% url 'portal:patient-order-detail' order.pk %}">Open Order</a></td>
     </tr>{% empty %}<tr><td colspan="5" class="ops-empty">No orders yet.</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
 {% include 'portal/operations_pagination.html' with pagination_label='Orders' %}
-<div class="ops-actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-treatment' %}#once-off-items">Once-off items</a></div>
+<div class="ops-actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-treatment' %}#once-off-items">Once-Off Items</a></div>
 {% endblock %}

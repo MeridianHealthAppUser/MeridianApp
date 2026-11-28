@@ -172,7 +172,7 @@ class SinglePracticeSurfacesTests(TestCase):
     @override_settings(MULTI_PRACTICE_ENABLED=True)
     def test_switches_and_public_selection_can_be_restored_without_data_changes(self):
         response = self.client.get(reverse('portal:questionnaire'))
-        self.assertContains(response, 'Choose your practice')
+        self.assertContains(response, 'Choose Your Practice')
         self.assertContains(response, self.other.name)
         self.client.force_login(self.staff)
         response = self.client.get(reverse('accounts:profile'))

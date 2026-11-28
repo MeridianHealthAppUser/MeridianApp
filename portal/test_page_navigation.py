@@ -323,7 +323,7 @@ class PageNavigationTests(TestCase):
             content = self.content(url)
         self.assertEqual(content.status_code, 200)
         self.assertIn('data-content-section="dashboard-metrics"', content.json()['html'])
-        self.assertIn('Upcoming appointments', content.json()['html'])
+        self.assertIn('Upcoming Appointments', content.json()['html'])
         with patch('portal.views.StaffDashboardContextMixin.get_context_data', side_effect=AssertionError('Section rebuilt whole dashboard')), \
                 patch('portal.views.staff_dashboard_metrics', return_value={'patients': 17}) as metrics:
             section = self.client.get(url, HTTP_X_MERIDIAN_NAVIGATION='section',
@@ -380,7 +380,7 @@ class PageNavigationTests(TestCase):
                                     self.client.get(reverse(route), {'__full': '1'}, HTTP_ACCEPT='text/html'))
                     self.assertEqual(response.status_code, 200)
                     html = response.json()['html'] if content else response.content.decode()
-                    self.assertIn('Upcoming appointments', html)
+                    self.assertIn('Upcoming Appointments', html)
                     self.assertNotIn('data-content-section="dashboard-metrics"', html)
 
     def test_download_content_transport_does_not_invoke_the_download_or_audit_it(self):

@@ -45,7 +45,7 @@ class ManagementView(LoginRequiredMixin, View):
                 'nav_section': self.nav_section, **kwargs}
 
     def form_page(self, request, *, form, title, description, kind, record=None,
-                  cancel_name='portal:management-users', submit_label='Save changes', status=200):
+                  cancel_name='portal:management-users', submit_label='Save Changes', status=200):
         token = (request.POST.get('management_context', '') if request.method == 'POST'
                  else make_management_context(request, self.company, kind, record))
         # Preserve the original signed version on invalid POST; a stale form must be reloaded.
@@ -90,10 +90,10 @@ class ManagementUserCreateView(ManagementView):
         return self.show(request, StaffUserForm(actor=request.user, company=self.company))
 
     def show(self, request, form, status=200):
-        return self.form_page(request, form=form, title='Add staff access', kind='staff-create',
+        return self.form_page(request, form=form, title='Add Staff Access', kind='staff-create',
             description=('Create a staff-only login with a password to share securely, or link an existing '
                          'account without changing its identity. No invitation email is sent. '
-                         'Patient accounts are not created here.'), submit_label='Add staff access', status=status)
+                         'Patient accounts are not created here.'), submit_label='Add Staff Access', status=status)
 
     def post(self, request):
         form = StaffUserForm(request.POST, actor=request.user, company=self.company)
@@ -125,7 +125,7 @@ class ManagementMembershipEditView(ManagementView):
 
     def show(self, request, form, record, status=200):
         return self.form_page(request, form=form, record=record, kind='membership',
-            title=f'Staff access: {record.user.full_name}',
+            title=f'Staff Access: {record.user.full_name}',
             description=f'{record.user.email} · Role and access affect only {self.company.name}. '
                         'They read their name and details on My profile and can’t change them there; only a Super Admin edits them here. '
                         'The sign-in email and password are not editable here.', status=status)
@@ -184,10 +184,10 @@ class ManagementPracticeCreateView(PracticeManagementView):
     nav_section = 'practices'
 
     def show(self, request, form, status=200):
-        return self.form_page(request, form=form, title='Create a practice', kind='practice-create',
+        return self.form_page(request, form=form, title='Create a Practice', kind='practice-create',
             description='This creates an empty practice and adds you as its Super Admin. It does not copy patients, '
                         'clinical rules, questionnaire approvals or other staff. No billing or email is activated.',
-            cancel_name='portal:management-practices', submit_label='Create practice', status=status)
+            cancel_name='portal:management-practices', submit_label='Create Practice', status=status)
 
     def get(self, request):
         return self.show(request, PracticeForm())
@@ -219,7 +219,7 @@ class ManagementPracticeEditView(PracticeManagementView):
         return get_object_or_404(Company, pk=pk, id=self.company.pk, is_active=True)
 
     def show(self, request, form, record, status=200):
-        return self.form_page(request, form=form, title='Practice details', kind='practice', record=record,
+        return self.form_page(request, form=form, title='Practice Details', kind='practice', record=record,
             description='Update the selected practice’s display name and unique identifier. '
                         'Clinical data, staff memberships and other practices are unchanged.',
             cancel_name='portal:management-practices', status=status)

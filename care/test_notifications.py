@@ -14,7 +14,7 @@ from practices.models import Company, CompanyMembership, Patient
 from .appointment_lifecycle import book_staff_appointment, change_appointment_status, reschedule_appointment
 from .availability import SAST
 from .messaging import add_participant, mark_read_by_staff
-from .models import Appointment, DoctorWorkingPattern, MessageThread, PatientMessage
+from .models import Appointment, DoctorWorkingPattern, MessageThread, PatientMessage, PatientSubscription
 from .notifications import paused
 from .patient_care import book_patient_appointment
 from .services import post_patient_message
@@ -225,6 +225,7 @@ class AppointmentNotificationTests(NotificationTestCase):
             DoctorWorkingPattern.objects.create(company=self.company, clinician=self.doctor, weekday=weekday,
                                                 is_working=True, starts_at=time(9), ends_at=time(12))
         starts_at = datetime.combine(timezone.localdate() + timedelta(days=3), time(9), tzinfo=SAST)
+        PatientSubscription.objects.create(company=self.company, patient=self.patient, plan_name='Plan')
         sent = self.emails(lambda: book_patient_appointment(
             company=self.company, patient=self.patient, actor=self.patient_user, clinician_id=self.doctor.pk,
             starts_at=starts_at, appointment_type='follow_up'))

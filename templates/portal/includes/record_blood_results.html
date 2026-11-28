@@ -2,12 +2,12 @@
   The record's Blood results tab: results a clinician recorded by hand (most are read on the PathCare portal),
   then the blood test requests. Context from portal/blood_result_views.py and the requests' paginated().
 {% endcomment %}
-<div class="patient-workspace-toolbar"><h2>Blood results</h2><div class="patient-workspace-actions">
-  {% if can_record_blood_result %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;update=blood-result" data-modal-open="record-blood-result" aria-haspopup="dialog">Record blood result</a>{% endif %}
+<div class="patient-workspace-toolbar"><h2>Blood Results</h2><div class="patient-workspace-actions">
+  {% if can_record_blood_result %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;update=blood-result" data-modal-open="record-blood-result" aria-haspopup="dialog">Record Blood Result</a>{% endif %}
 </div></div>
 <p class="patient-workspace-notice">Most blood results are read on the PathCare portal. When the blood was done at another lab, record the result here.</p>
 <section class="patient-workspace-panel" aria-labelledby="blood-results-heading">
-  <h3 class="sr-only" id="blood-results-heading">Recorded results</h3>
+  <h3 class="sr-only" id="blood-results-heading">Recorded Results</h3>
   <div class="patient-workspace-table-wrap"><table class="staff-phone-cards patient-workspace-table">
     <caption class="sr-only">Blood results recorded for {{ patient }}</caption>
     <thead><tr><th scope="col">Date taken</th><th scope="col">Lab</th><th scope="col">Results</th><th scope="col">Recorded by</th><th scope="col">Report</th></tr></thead>
@@ -23,16 +23,16 @@
   </table></div>
 </section>
 
-<div class="patient-workspace-toolbar" id="blood-test-requests"><h2>Blood test requests</h2><div class="patient-workspace-actions">
+<div class="patient-workspace-toolbar" id="blood-test-requests"><h2>Blood Test Requests</h2><div class="patient-workspace-actions">
   {% if filter_menu %}{% include 'portal/includes/filter_menu.html' %}{% endif %}
-  {% if can_request_bloods %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' patient.pk %}?tab=overview#record-bloods" data-dialog-open="record-bloods-start" aria-haspopup="dialog">Request blood tests</a>{% endif %}
+  {% if can_request_bloods %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' patient.pk %}?tab=overview#record-bloods" data-dialog-open="record-bloods-start" aria-haspopup="dialog">Request Blood Tests</a>{% endif %}
 </div></div>
 <section class="patient-workspace-panel">
   <div class="patient-workspace-table-wrap"><table class="staff-phone-cards patient-workspace-table">
     <caption class="sr-only">Blood test requests for {{ patient }}</caption>
     <thead><tr><th scope="col">Requested</th><th scope="col">Panel</th><th scope="col">Doctor</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
     <tbody>
-      {% for row in rows %}<tr><td data-label="Requested">{{ row.requested_on|date:'j M Y' }}</td><td data-label="Panel">{{ row.panel_name }}</td><td data-label="Doctor">{{ row.requested_by.full_name }}</td><td data-label="Status">{{ row.get_status_display }}</td><td data-label="Action"><a class="console-button console-button--quiet" href="{% url 'portal:clinical-lab-detail' row.pk %}">Open request</a></td></tr>
+      {% for row in rows %}<tr><td data-label="Requested">{{ row.requested_on|date:'j M Y' }}</td><td data-label="Panel">{{ row.panel_name }}</td><td data-label="Doctor">{{ row.requested_by.full_name }}</td><td data-label="Status">{{ row.get_status_display }}</td><td data-label="Action"><a class="console-button console-button--quiet" href="{% url 'portal:clinical-lab-detail' row.pk %}">Open Request</a></td></tr>
       {% empty %}<tr><td colspan="5" class="patient-workspace-empty">No blood test requests match.</td></tr>{% endfor %}
     </tbody>
   </table></div>
@@ -44,13 +44,13 @@
   {# this tab. Without scripts the button opens the Overview's card instead. #}
   <div data-record-bloods>
     <dialog class="record-dialog" id="record-bloods-start" aria-labelledby="record-bloods-start-title">
-      <h2 id="record-bloods-start-title">Request blood tests</h2>
+      <h2 id="record-bloods-start-title">Request Blood Tests</h2>
       <p class="record-dialog__sub">{{ patient }} &middot; PathCare clinical request form</p>
       {% if pathcare_blocked %}<p class="record-error" role="alert">{{ pathcare_blocked_message }}</p>{% endif %}
       {% include 'portal/includes/record_bloods_form.html' with in_dialog=True %}
       <div class="record-dialog__actions">
         <a class="console-button console-button--secondary" href="{{ workspace_url }}" data-dialog-close>Cancel</a>
-        <button class="console-button console-button--primary" type="submit" form="record-bloods-form"{% if pathcare_blocked %} disabled{% endif %}>Request blood tests</button>
+        <button class="console-button console-button--primary" type="submit" form="record-bloods-form"{% if pathcare_blocked %} disabled{% endif %}>Request Blood Tests</button>
       </div>
     </dialog>
     {% include 'portal/includes/record_bloods_dialog.html' %}
@@ -61,13 +61,13 @@
   {# Opened by Record blood result above, or by its link without scripts. It opens by itself after a form error. #}
   <dialog class="app-dialog" id="record-blood-result" aria-labelledby="record-blood-result-title"{% if blood_result_dialog_open %} open{% endif %}>
     <div class="app-dialog__body">
-      <h2 id="record-blood-result-title">Record blood result</h2>
+      <h2 id="record-blood-result-title">Record Blood Result</h2>
       <p class="app-dialog__sub">For {{ patient }}. Added to the clinical log.</p>
       <form class="console-form" method="post" action="{% url 'portal:patient-blood-result-create' patient.pk %}" enctype="multipart/form-data">
         {% csrf_token %}
         {% if blood_result_form.non_field_errors %}<div role="alert">{{ blood_result_form.non_field_errors }}</div>{% endif %}
         {% for field in blood_result_form %}{% include 'portal/includes/form_field.html' %}{% endfor %}
-        <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{{ workspace_url }}" data-dialog-close>Back</a><button class="console-button console-button--primary" type="submit">Record result</button></div>
+        <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{{ workspace_url }}" data-dialog-close>Back</a><button class="console-button console-button--primary" type="submit">Record Result</button></div>
       </form>
     </div>
   </dialog>

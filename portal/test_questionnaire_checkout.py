@@ -153,7 +153,7 @@ class QuestionnaireCheckoutTests(TestCase):
         self.assertTrue(applied.context['code_applied'])
         self.assertEqual(applied.context['quote'].total, 0)
         self.assertTrue(applied.context['pay_enabled'])
-        self.assertContains(applied, 'Pay R0.00 and book')
+        self.assertContains(applied, 'Pay R0.00 and Book')
         self.assertEqual(self.counts(), before)
 
     def test_card_and_eft_details_are_never_submitted(self):

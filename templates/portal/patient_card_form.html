@@ -10,7 +10,7 @@
   {# Peach's card form (COPYandPAY): its script fills the form below, then sends the patient back to form.action. #}
   <section class="console-card billing-card-form" aria-labelledby="card-form-heading">
     <div class="console-card__body">
-      <h2 class="patient-eyebrow" id="card-form-heading">{% if mandate %}Your card for your subscription{% else %}Pay by card{% endif %}</h2>
+      <h2 class="patient-eyebrow" id="card-form-heading">{% if mandate %}Your Card for Your Subscription{% else %}Pay by Card{% endif %}</h2>
       {% if mandate %}
         <p>We’ll charge this card up to <strong>{{ amount }}</strong> every {{ mandate.interval_weeks }} weeks for your subscription, reference {{ mandate.reference }}. You can change or cancel it on Billing and payments.</p>
       {% else %}

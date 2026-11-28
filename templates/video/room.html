@@ -7,9 +7,10 @@
   <meta name="theme-color" content="#101f25">
   <meta name="referrer" content="no-referrer">
   <title>Consultation | Meridian</title>
+  <link rel="icon" href="{% static 'images/favicon-32.png' %}" sizes="32x32" type="image/png">
   <link rel="stylesheet" href="{% static 'css/fonts.css' %}?v=20261007">
   <link rel="stylesheet" href="{% static 'css/video_room.css' %}?v=20261114a">
-  <script src="{% static 'js/video_room.js' %}?v=20261120b" defer></script>
+  <script src="{% static 'js/video_room.js' %}?v=20261128b" defer></script>
   <link rel="stylesheet" href="{% static 'css/branding.css' %}?v=20260913-logo">
   </head>
 <body>
@@ -36,18 +37,18 @@
     <section id="room-overlay" class="room-overlay" aria-labelledby="room-status-heading">
       <div id="preflight-panel" class="preflight-panel">
         <p class="room-kicker">Your Meridian appointment</p>
-        <h2 id="room-status-heading">Ready for your consultation?</h2>
+        <h2 id="room-status-heading">Ready for Your Consultation?</h2>
         <p>With <strong id="peer-name">{{ video_config.peerName }}</strong></p>
         <p id="appointment-time" class="appointment-time"></p>
         <p id="room-status-detail">Your camera and microphone are off until you join. Choose a quiet, private place and check that you can hear clearly.</p>
         <div id="join-actions" class="join-actions">
-          <button id="join-camera" class="room-button room-button--primary" type="button"><svg aria-hidden="true"><use href="#icon-camera"/></svg>Join with camera</button>
-          <button id="join-audio" class="room-button room-button--secondary" type="button">Join with audio only</button>
+          <button id="join-camera" class="room-button room-button--primary" type="button"><svg aria-hidden="true"><use href="#icon-camera"/></svg>Join with Camera</button>
+          <button id="join-audio" class="room-button room-button--secondary" type="button">Join with Audio Only</button>
         </div>
-        <a id="preflight-return" class="room-return" href="{{ video_config.returnUrl }}">Back to appointments</a>
+        <a id="preflight-return" class="room-return" href="{{ video_config.returnUrl }}">Back to Appointments</a>
       </div>
       <div id="waiting-panel" class="waiting-panel" hidden><span id="connection-spinner" class="connection-spinner" aria-hidden="true"></span><h2 id="waiting-heading">Connecting…</h2><p id="waiting-detail">Preparing your appointment room.</p></div>
-      <div id="error-panel" class="error-panel" hidden role="alert"><h2 id="error-heading">We couldn’t start your camera</h2><p id="error-detail"></p><div class="join-actions"><button id="retry-media" class="room-button room-button--primary" type="button">Try camera again</button><button id="fallback-audio" class="room-button room-button--secondary" type="button">Try audio only</button></div><a class="room-return" href="{{ video_config.returnUrl }}">Back to appointments</a></div>
+      <div id="error-panel" class="error-panel" hidden role="alert"><h2 id="error-heading">We Couldn’t Start Your Camera</h2><p id="error-detail"></p><div class="join-actions"><button id="retry-media" class="room-button room-button--primary" type="button">Try Camera Again</button><button id="fallback-audio" class="room-button room-button--secondary" type="button">Try Audio Only</button></div><a class="room-return" href="{{ video_config.returnUrl }}">Back to Appointments</a></div>
     </section>
 
     <aside id="local-preview" class="local-preview" aria-label="Your preview" hidden>
@@ -58,14 +59,14 @@
     </aside>
 
     <div id="room-notice" class="room-notice" role="status" hidden></div>
-    <button id="play-remote" class="room-button room-button--secondary remote-play" type="button" hidden>Play call audio</button>
+    <button id="play-remote" class="room-button room-button--secondary remote-play" type="button" hidden>Play Call Audio</button>
     <div id="remote-caption" class="remote-caption" hidden><span id="remote-name">{{ video_config.peerName }}</span><span id="remote-media-state"></span></div>
     <footer id="room-controls" class="room-controls room-chrome" hidden>
       <p class="room-privacy"><svg aria-hidden="true"><use href="#icon-shield"/></svg>Private appointment room</p>
       <div class="control-buttons" aria-label="Call controls">
         <button id="toggle-mic" class="call-control" type="button" aria-label="Mute microphone" aria-pressed="false"><span class="control-icon"><svg aria-hidden="true"><use href="#icon-mic"/></svg></span><span id="mic-label">Mute</span></button>
-        <button id="toggle-camera" class="call-control" type="button" aria-label="Turn camera off" aria-pressed="false"><span class="control-icon"><svg aria-hidden="true"><use href="#icon-camera"/></svg></span><span id="camera-label">Camera off</span></button>
-        <button id="toggle-share" class="call-control" type="button" aria-label="Share your screen" aria-pressed="false"><span class="control-icon"><svg aria-hidden="true"><use href="#icon-screen"/></svg></span><span id="share-label">Share screen</span></button>
+        <button id="toggle-camera" class="call-control" type="button" aria-label="Turn camera off" aria-pressed="false"><span class="control-icon"><svg aria-hidden="true"><use href="#icon-camera"/></svg></span><span id="camera-label">Camera Off</span></button>
+        <button id="toggle-share" class="call-control" type="button" aria-label="Share your screen" aria-pressed="false"><span class="control-icon"><svg aria-hidden="true"><use href="#icon-screen"/></svg></span><span id="share-label">Share Screen</span></button>
         <button id="leave-call" class="call-control call-control--leave" type="button" aria-label="Leave call"><span class="control-icon"><svg aria-hidden="true"><use href="#icon-phone"/></svg></span><span>Leave</span></button>
       </div>
       <p id="relay-notice" class="relay-notice" hidden>Some networks may not connect until the practice configures a relay.</p>

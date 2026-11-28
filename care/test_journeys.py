@@ -86,8 +86,8 @@ class JourneyTests(BillingFixture):
         SubscriptionCycle.objects.create(company=self.company, patient=self.patient, subscription=self.plan, cycle_number=1,
                                          starts_on=self.today, due_on=self.today, amount='3295', attempts=1)
         url = reverse('portal:email-unsubscribe', args=[unsubscribe_token(self.patient)])
-        self.assertContains(self.client.get(url), 'Unsubscribe from these emails?')
-        self.assertContains(self.client.post(url), 'You’re unsubscribed')
+        self.assertContains(self.client.get(url), 'Unsubscribe from These Emails?')
+        self.assertContains(self.client.post(url), 'You’re Unsubscribed')
         self.assertIsNotNone(PatientCommunicationPreference.objects.get(patient=self.patient).journey_emails_off_at)
         self.assertEqual(send_due(self.company), 1)
         self.assertEqual(EmailDelivery.objects.get().journey.track, Track.PAYMENT_FAILED)

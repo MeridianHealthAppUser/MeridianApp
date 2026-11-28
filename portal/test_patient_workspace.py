@@ -83,7 +83,7 @@ class PatientWorkspaceTests(TestCase):
         self.assertContains(response, 'RECORDED_BLOOD_RESULT')
         self.assertContains(response, f'<form method="post" action="{reverse("portal:patient-note-create", args=[self.patient.pk])}">')
         self.assertContains(response, '<input type="hidden" name="return_to" value="overview">')
-        self.assertContains(self.page('messages'), 'Choose a conversation')
+        self.assertContains(self.page('messages'), 'Choose a Conversation')
         incoming.refresh_from_db()
         self.assertIsNone(incoming.staff_read_at)
         opened = self.page('messages', thread=incoming.thread_id)
@@ -157,7 +157,7 @@ class PatientWorkspaceTests(TestCase):
     def test_add_note_is_a_button_that_opens_the_note_form_in_a_modal(self):
         self.login_doctor_super_admin()
         response = self.page('notes')
-        self.assertContains(response, f'href="{self.path()}?tab=notes&amp;update=note" data-modal-open="add-note" aria-haspopup="dialog">Add note</a>')
+        self.assertContains(response, f'href="{self.path()}?tab=notes&amp;update=note" data-modal-open="add-note" aria-haspopup="dialog">Add Note</a>')
         self.assertContains(response, '<dialog class="app-dialog" id="add-note" aria-labelledby="add-note-title">')
         self.assertContains(response, '<legend>Free-form tags</legend>')
         self.assertContains(response, 'js/dialogs.js')
@@ -173,11 +173,11 @@ class PatientWorkspaceTests(TestCase):
         self.login_doctor_super_admin()
         response = self.page('tasks')
         html = response.content.decode()
-        button = f'href="{self.path()}?tab=tasks&amp;update=task" data-modal-open="create-task" aria-haspopup="dialog">Create task</a>'
+        button = f'href="{self.path()}?tab=tasks&amp;update=task" data-modal-open="create-task" aria-haspopup="dialog">Create Task</a>'
         self.assertContains(response, button)
         self.assertLess(html.index('data-filter-menu'), html.index(button))
         self.assertContains(response, '<dialog class="app-dialog" id="create-task" aria-labelledby="create-task-title">')
-        self.assertNotContains(response, '<summary>Create a task for this patient</summary>')
+        self.assertNotContains(response, '<summary>Create a Task for This Patient</summary>')
         opened = 'id="create-task" aria-labelledby="create-task-title" open>'
         self.assertContains(self.page('tasks', update='task'), opened)
         failed = self.client.post(reverse('portal:patient-task-create', args=[self.patient.pk]),
@@ -196,7 +196,7 @@ class PatientWorkspaceTests(TestCase):
         response = self.page('history', category='clinical', date_from='2026-01-01')
         self.assertContains(response, '<input type="radio" name="category" value="clinical" checked>')
         self.assertContains(response, '<span class="filter-menu__badge">2<span class="sr-only"> applied</span></span>')
-        self.assertContains(response, f'<a class="filter-menu__clear" href="{self.path()}?tab=history">Clear all</a>')
+        self.assertContains(response, f'<a class="filter-menu__clear" href="{self.path()}?tab=history">Clear All</a>')
         # A wrong range opens the menu with the error, and shows no timeline.
         response = self.page('history', date_from='2026-02-01', date_to='2026-01-01')
         self.assertContains(response, '<details class="filter-menu" data-filter-menu open>')

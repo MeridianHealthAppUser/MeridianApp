@@ -12,7 +12,7 @@ from django.utils import timezone
 from practices.models import Company, CompanyMembership, Patient
 from practices.tenancy import require_enabled_company
 from .availability import SAST, open_slots_for_day
-from .models import Appointment, AvailabilitySlot, PatientEvent
+from .models import Appointment, AvailabilitySlot, PatientEvent, PatientSubscription
 from .notifications import queue as notify
 from .scheduling import ensure_clinician_available
 from .services import record_audit
@@ -34,6 +34,58 @@ def patient_busy_intervals(patient, day):
     ).annotate(patient_booking_end=ExpressionWrapper(F('starts_at') + duration, output_field=DateTimeField())).filter(
         patient_booking_end__gt=start,
     ).values_list('starts_at', 'patient_booking_end')
+
+
+# Follow-ups (James, 28 Nov 2026, from the proposal's "one follow-up consultation per month included for active
+# subscribers, enforced by the booking rules"): a patient books follow-ups only while their subscription runs, and one
+# a calendar month. Booked, completed and no-show follow-ups count; cancelled ones don't. Staff can still book
+# either, with a warning in the booking dialog.
+def has_active_subscription(patient):
+    """A subscription still running: paid up, or with a payment being retried. Paused and cancelled ones don't count."""
+    return PatientSubscription.objects.filter(patient=patient, status__in=(
+        PatientSubscription.Status.ACTIVE, PatientSubscription.Status.PAYMENT_RETRY)).exists()
+
+
+def follow_up_that_month(patient, day, *, exclude=None):
+    """The patient's follow-up in day's calendar month (not cancelled), if any; exclude is one being moved."""
+    start = day.replace(day=1)
+    end = (start + timedelta(days=32)).replace(day=1)
+    rows = Appointment.objects.filter(
+        patient=patient, appointment_type=Appointment.Type.FOLLOW_UP,
+        starts_at__gte=datetime.combine(start, time.min, tzinfo=SAST), starts_at__lt=datetime.combine(end, time.min, tzinfo=SAST),
+    ).exclude(status=Appointment.Status.CANCELLED)
+    if exclude is not None:
+        rows = rows.exclude(pk=exclude.pk)
+    return rows.order_by('starts_at').first()
+
+
+def _day(appointment):
+    on = timezone.localtime(appointment.starts_at, SAST)
+    return f'{on:%a}, {on:%-d %b}'
+
+
+def patient_follow_up_notice(patient, day=None):
+    """Why this patient can't book a follow-up (on day, if given) themselves, or ''."""
+    if not has_active_subscription(patient):
+        return ('Follow-ups are included with an active subscription. Start your subscription on My Treatment to book '
+                'one, or message the practice.')
+    other = follow_up_that_month(patient, day) if day else None
+    if other:
+        return (f'You already have a follow-up on {_day(other)}. One follow-up is included each calendar month, '
+                'so choose a date in another month.')
+    return ''
+
+
+def staff_follow_up_warning(patient, day, *, exclude=None):
+    """What staff booking a follow-up for patient on day should know; they can still book it. '' when nothing."""
+    other = follow_up_that_month(patient, day, exclude=exclude)
+    if other:
+        return (f'{patient} already has a follow-up on {_day(other)}. Patients can book one follow-up a calendar '
+                'month; you can still book this one.')
+    if not has_active_subscription(patient):
+        return (f'{patient} has no active subscription. Patients need one to book follow-ups themselves; you can '
+                'still book this one.')
+    return ''
 
 
 @transaction.atomic
@@ -72,6 +124,9 @@ def book_patient_appointment(*, company, patient, actor, clinician_id, starts_at
     if existing:
         return existing, False
     day = timezone.localdate(starts_at, SAST)
+    notice = patient_follow_up_notice(patient, day)
+    if notice:
+        raise ValidationError(notice)
     slots = open_slots_for_day(company=company, clinicians=[clinician], day=day, duration_minutes=15, limit=1000)
     slot = next((slot for slot in slots if slot.starts_at == starts_at), None)
     if slot is None:

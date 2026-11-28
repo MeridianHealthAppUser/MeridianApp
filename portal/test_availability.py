@@ -212,7 +212,7 @@ class AvailabilityPortalTests(TestCase):
         # Upcoming special days come first; the form waits, closed, behind the dashed Add button.
         response = self.client.get(reverse('portal:staff-schedule'), {'date': self.monday.isoformat(), 'section': 'availability'})
         html = response.content.decode()
-        self.assertLess(html.index('07:00 &ndash; 09:30'), html.index('Add special day'))
+        self.assertLess(html.index('07:00 &ndash; 09:30'), html.index('Add Special Day'))
         self.assertContains(response, '<details class="schedule-add" data-inline-editor>')
         # Each From and Until pair (the seven days and the special day) offers only Until times after its From.
         self.assertContains(response, 'data-time-range', count=7 * 4 + 1)
@@ -256,7 +256,7 @@ class AvailabilityPortalTests(TestCase):
         self.assertNotContains(response, 'Appointments needing attention')
         self.login(self.super_admin)
         response = self.client.get(reverse('portal:staff-schedule'), {'date': self.monday.isoformat(), 'clinician': self.doctor.pk})
-        self.assertContains(response, 'Appointments needing attention')
+        self.assertContains(response, 'Appointments Needing Attention')
         booking.refresh_from_db()
         self.assertEqual((booking.status, booking.starts_at), (Appointment.Status.BOOKED, self.at(10)))
 
@@ -291,7 +291,7 @@ class AvailabilityPortalTests(TestCase):
         page = self.client.get(response.url)
         day_form = page.context['working_pattern_formset'].forms[0]
         self.assertEqual([(start.value(), end.value()) for start, end in day_form.periods()[:2]], [(time(8), time(11)), (time(13), time(16))])
-        self.assertContains(page, 'Add hours<span class="sr-only"> on Monday</span>')
+        self.assertContains(page, 'Add Hours<span class="sr-only"> on Monday</span>')
         self.login(self.admin)
         self.assertContains(self.client.get(response.url), '<dd>08:00–11:00, 13:00–16:00</dd>', html=True)
         # Bookable times come from both periods, never the gap between them.
@@ -572,7 +572,7 @@ class AvailabilityPortalTests(TestCase):
         self.login(self.super_admin)
         response = self.client.get(reverse('portal:staff-schedule'), {'date': self.monday.isoformat(), 'clinician': ''})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Appointments needing attention')
+        self.assertContains(response, 'Appointments Needing Attention')
         self.assertEqual({appointment.pk for appointment in response.context['affected_appointments']}, {own.pk, colleague.pk})
         self.assertNotContains(response, 'Secret Other Practice')
 
@@ -582,7 +582,7 @@ class AvailabilityPortalTests(TestCase):
         self.assertEqual(bookings.context['schedule_section'], 'bookings')
         self.assertContains(bookings, 'id="appointment-list-heading"')
         self.assertNotContains(bookings, 'id="working-pattern-heading"')
-        self.assertContains(bookings, 'Working hours &amp; availability')
+        self.assertContains(bookings, 'Working Hours &amp; Availability')
         tab = self.client.get(bookings.context['availability_tab_url'])
         self.assertEqual(tab.context['schedule_section'], 'availability')
         self.assertNotContains(tab, 'id="appointment-list-heading"')

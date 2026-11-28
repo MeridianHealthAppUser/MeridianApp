@@ -84,7 +84,7 @@ class PatientWebAppTests(TestCase):
         self.incoming(1)
         response = self.page('patient-messages')
         self.assertIsNone(response.context['selected_thread'])
-        self.assertContains(response, 'Choose a conversation')
+        self.assertContains(response, 'Choose a Conversation')
         self.assertContains(response, '<span class="message-unread-dot" data-live-unread="patient" aria-hidden="true">1</span>', html=True)
         self.assertNotContains(response, f'action="{reverse("portal:patient-message-create", args=[self.thread.pk])}"')
         self.assertEqual(PatientMessage.objects.filter(read_at__isnull=True).count(), 1)
@@ -156,7 +156,7 @@ class PatientWebAppTests(TestCase):
         plan = object()  # Deliveries on any plan are held once its authorisation has ended.
         ended = patient_tasks(authorization=None, plan=plan, consult=None, weight=None, labs=[])[0]
         self.assertEqual((ended['title'], ended['actions'][0]['label'], ended['settled']),
-                         ('Your treatment authorisation has ended', 'Book a consult', False))
+                         ('Your treatment authorisation has ended', 'Book a Consult', False))
         consult = self.book()
         booked = patient_tasks(authorization=None, plan=plan, consult=consult, weight=None, labs=[])[0]
         self.assertEqual((booked['title'], booked['pill'], booked['actions'], booked['settled']),
@@ -170,15 +170,15 @@ class PatientWebAppTests(TestCase):
         enroll_local_subscription(company=self.company, patient=self.patient, actor=self.user,
                                   authorization=authorization, confirm=True)
         response = self.page('patient-treatment')
-        self.assertContains(response, 'My active subscription')
+        self.assertContains(response, 'My Active Subscription')
         self.assertContains(response, 'Inject once a week.')
-        self.assertContains(response, 'Cancel my subscription')
-        # Payments are on Billing and payments (24 Oct 2026).
-        self.assertContains(response, 'Billing and payments')
+        self.assertContains(response, 'Cancel My Subscription')
+        # Payments are on Billing and Payments (24 Oct 2026).
+        self.assertContains(response, 'Billing and Payments')
         self.assertNotContains(response, 'Treatment and delivery history')
         self.assertNotContains(response, 'id="treatment-history"')
         self.assertNotContains(response, 'id="medical-information-heading"')
-        self.assertNotContains(response, 'Tell my doctor something has changed')
+        self.assertNotContains(response, 'Tell My Doctor Something Has Changed')
         medical_info = self.page('patient-medical-profile')
         self.assertContains(medical_info, 'Height')
         self.assertContains(medical_info, 'subject=Change+to+my+medical+information')
@@ -217,20 +217,20 @@ class PatientWebAppTests(TestCase):
         )
         never = MedicationProduct.objects.create(company=self.company, name='Never prescribed medicine', price=300)
         response = self.page('patient-treatment')
-        self.assertContains(response, 'Previously prescribed')
+        self.assertContains(response, 'Previously Prescribed')
         self.assertContains(response, earlier.name)
-        self.assertContains(response, 'My active subscription')
-        self.assertLess(response.content.index(b'My active subscription'), response.content.index(b'Previously prescribed'))
-        self.assertLess(response.content.index(b'Previously prescribed'), response.content.index(b'Once-off items'))
+        self.assertContains(response, 'My Active Subscription')
+        self.assertLess(response.content.index(b'My Active Subscription'), response.content.index(b'Previously Prescribed'))
+        self.assertLess(response.content.index(b'Previously Prescribed'), response.content.index(b'Once-Off Items'))
         # Only items that need no prescription are for sale; prescription medicine comes with the subscription.
         self.assertEqual(response.context['shop_products'], [supply])
-        self.assertContains(response, 'Add to basket')
+        self.assertContains(response, 'Add to Basket')
         self.assertContains(response, reverse('portal:patient-basket'))
         self.assertNotContains(response, never.name)
         # With nothing to sell, the section isn't shown.
         supply.is_active = False
         supply.save()
-        self.assertNotContains(self.page('patient-treatment'), 'Once-off items')
+        self.assertNotContains(self.page('patient-treatment'), 'Once-Off Items')
 
     def test_previous_prescriptions_never_cross_patient_or_practice(self):
         other_user = get_user_model().objects.create_user(email='previous-other@example.test')
@@ -296,7 +296,7 @@ class PatientWebAppTests(TestCase):
         self.assertEqual(len(first.context['previous_prescriptions']), 12)
         self.assertEqual(len(second.context['previous_prescriptions']), 1)
         self.assertContains(first, 'prescription_page=2')
-        self.assertContains(second, 'My active subscription')
+        self.assertContains(second, 'My Active Subscription')
         self.assertContains(second, 'Previously prescribed')
 
     def test_weight_logged_on_home_returns_to_home(self):
@@ -317,12 +317,12 @@ class PatientWebAppTests(TestCase):
             PatientEvent.objects.create(company=self.company, patient=self.patient, category=PatientEvent.Category.DELIVERY,
                                         title=title, occurred_at=timezone.now() - timedelta(days=31 * months_ago))
         response = self.page('patient-updates')
-        self.assertContains(response, 'Everything that’s happened')
+        self.assertContains(response, 'Everything That’s Happened')
         self.assertContains(response, 'class="patient-updates__month"', count=2)
         self.assertContains(response, f'href="{reverse("portal:patient-updates")}?category=delivery"')
         filtered = self.page('patient-updates', category='message')
         self.assertNotContains(filtered, 'Recent parcel')
-        self.assertContains(filtered, 'Nothing here yet')
+        self.assertContains(filtered, 'Nothing Here Yet')
 
     def test_brand_theme_is_loaded_last_on_patient_pages_only(self):
         for name in ('patient-dashboard', 'patient-treatment', 'patient-appointments', 'patient-messages', 'patient-medical-profile', 'patient-profile'):

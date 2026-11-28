@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 {% load static workspace_ui %}
-{% block title %}My profile | Meridian{% endblock %}
+{% block title %}My Profile | Meridian{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/management.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/account_profile.css' %}?v=20261104a">{% endblock %}
 {% block content %}
 {% if has_staff_access %}
 {% account_identity as identity %}
 <section class="account-profile account-profile--staff" aria-labelledby="profile-heading">
   {% breadcrumbs 'My profile' %}
-  <header class="account-profile__heading"><h1 id="profile-heading">My profile</h1></header>
+  <header class="account-profile__heading"><h1 id="profile-heading">My Profile</h1></header>
   <div class="account-profile__card account-profile__identity">
     <span class="account-profile__avatar" aria-hidden="true">{{ identity.initials }}</span>
     <div>
@@ -18,7 +18,7 @@
   </div>
   <div class="account-profile__grid">
     <section class="account-profile__card" aria-labelledby="profile-details-heading">
-      <div class="account-profile__card-heading"><h2 id="profile-details-heading">Your details</h2><span class="account-profile__role account-profile__role--plain">Read-only</span></div>
+      <div class="account-profile__card-heading"><h2 id="profile-details-heading">Your Details</h2><span class="account-profile__role account-profile__role--plain">Read-only</span></div>
       <dl class="account-profile__facts account-profile__details">
         <div><dt>Title</dt><dd>{{ profile_user.get_title_display|default:"Not recorded" }}</dd></div>
         <div><dt>First name</dt><dd>{{ profile_user.first_name|default:"Not recorded" }}</dd></div>
@@ -35,10 +35,10 @@
         <div class="account-profile__row"><div><strong>Password</strong></div><a class="button button-secondary" href="{% url 'accounts:password-change' %}">Change</a></div>
         {# Two-factor isn't built yet, so the row says so rather than showing it as on. #}
         <div class="account-profile__row"><div><strong>Two-factor authentication</strong></div><span class="account-profile__role account-profile__role--plain">Not set up yet</span></div>
-        <div class="account-profile__row"><div><strong>Active sessions</strong><span>You stay signed in on this device.</span></div><form method="post" action="{% url 'accounts:sign-out-others' %}">{% csrf_token %}<button class="button button-secondary" type="submit">Sign out others</button></form></div>
+        <div class="account-profile__row"><div><strong>Active sessions</strong><span>You stay signed in on this device.</span></div><form method="post" action="{% url 'accounts:sign-out-others' %}">{% csrf_token %}<button class="button button-secondary" type="submit">Sign Out Others</button></form></div>
       </section>
       {% if month_to_date %}<section class="account-profile__card" aria-labelledby="profile-month-heading">
-        <div class="account-profile__card-heading"><h2 id="profile-month-heading">Your month to date</h2><span class="account-profile__role">Provisional</span></div>
+        <div class="account-profile__card-heading"><h2 id="profile-month-heading">Your Month to Date</h2><span class="account-profile__role">Provisional</span></div>
         <dl class="account-profile__facts account-profile__details">
           {# Since the 25th, as the monthly activity report counts it, at the practice's rates. #}
           <div><dt>Since</dt><dd>{{ month_to_date.since|date:"j F" }}</dd></div>
@@ -52,7 +52,7 @@
     </div>
   </div>
   {% if multi_practice_enabled %}<section class="account-profile__card account-profile__practices" aria-labelledby="profile-practices-heading">
-    <h2 id="profile-practices-heading">Your practice access</h2>
+    <h2 id="profile-practices-heading">Your Practice Access</h2>
     <ul class="account-profile__practice-list">
       {% for practice in membership_page %}<li><strong>{{ practice.name }}</strong><div class="account-profile__roles">{% for membership in practice.profile_memberships %}<span class="account-profile__role">{{ membership.title }}</span>{% endfor %}{% if practice.profile_patients %}<span class="account-profile__role">Patient</span>{% endif %}</div></li>{% endfor %}
     </ul>
@@ -64,31 +64,31 @@
 <section class="account-profile" aria-labelledby="profile-heading">
   {% breadcrumbs 'My profile' %}
   <header class="account-profile__heading">
-    <h1 id="profile-heading">My profile</h1>
+    <h1 id="profile-heading">My Profile</h1>
     <p>{% if multi_practice_enabled %}One login across your practices. {% endif %}Manage your account name and security here.</p>
   </header>
   <div class="account-profile__grid">
     <section class="account-profile__card" aria-labelledby="profile-details-heading">
-      <h2 id="profile-details-heading">Personal details</h2>
+      <h2 id="profile-details-heading">Personal Details</h2>
       <p class="management-help">These are your{% if multi_practice_enabled %} shared{% endif %} account details. Changes here do not alter recorded patient names, contact details or clinical records.</p>
       <form method="post" class="management-form" novalidate>
         {% csrf_token %}<input type="hidden" name="profile_context" value="{{ profile_context }}">
         {% if form.non_field_errors %}<div class="management-errors" role="alert">{{ form.non_field_errors }} <a href="{% url 'accounts:profile' %}">Reload My profile</a></div>{% endif %}
         {% for field in form %}<div class="management-field">{{ field.label_tag }}{{ field }}{% if field.errors %}<div class="management-errors" role="alert">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
         <div class="account-profile__readonly"><span>Login email</span><strong>{{ profile_user.email }}</strong><p class="management-help">Your sign-in address cannot be changed from this page.</p></div>
-        <div class="management-actions"><button type="submit" class="button button-primary">Save profile</button></div>
+        <div class="management-actions"><button type="submit" class="button button-primary">Save Profile</button></div>
       </form>
     </section>
     <section class="account-profile__card" aria-labelledby="profile-security-heading">
-      <h2 id="profile-security-heading">Security and account settings</h2>
+      <h2 id="profile-security-heading">Security and Account Settings</h2>
       <p class="management-help">Your password protects your{% if multi_practice_enabled %} shared login at every practice{% else %} account and personal information{% endif %}.</p>
       <a class="account-profile__link" href="{% url 'accounts:password-change' %}"><strong>Change password</strong><span>Confirm your current password to choose a new one.</span></a>
-      <dl class="account-profile__facts"><div><dt>Account created</dt><dd>{{ profile_user.date_joined|date:"j M Y" }}</dd></div><div><dt>Last sign-in</dt><dd>{% if profile_user.last_login %}{{ profile_user.last_login|date:"j M Y, H:i" }}{% else %}Not recorded{% endif %}</dd></div><div><dt>Password last changed</dt><dd>{% if profile_user.last_change_password %}{{ profile_user.last_change_password|date:"j M Y, H:i" }}{% else %}Not changed yet{% endif %}</dd></div><div><dt>Last reset with Forgot password</dt><dd>{% if profile_user.last_forgot_password_reset %}{{ profile_user.last_forgot_password_reset|date:"j M Y, H:i" }}{% else %}Never{% endif %}</dd></div></dl>
-      <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="button button-secondary" type="submit">Sign out</button></form>
+      <dl class="account-profile__facts"><div><dt>Account created</dt><dd>{{ profile_user.date_joined|date:"j M Y" }}</dd></div><div><dt>Last sign-in</dt><dd>{% if profile_user.last_login %}{{ profile_user.last_login|date:"j M Y, H:i" }}{% else %}Not recorded{% endif %}</dd></div><div><dt>Password last changed</dt><dd>{% if profile_user.last_change_password %}{{ profile_user.last_change_password|date:"j M Y, H:i" }}{% else %}Not changed yet{% endif %}</dd></div><div><dt>Last reset with Forgot Password</dt><dd>{% if profile_user.last_forgot_password_reset %}{{ profile_user.last_forgot_password_reset|date:"j M Y, H:i" }}{% else %}Never{% endif %}</dd></div></dl>
+      <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="button button-secondary" type="submit">Sign Out</button></form>
     </section>
   </div>
   <section class="account-profile__card account-profile__practices" aria-labelledby="profile-practices-heading">
-    <h2 id="profile-practices-heading">Your practice access</h2>
+    <h2 id="profile-practices-heading">Your Practice Access</h2>
     <p class="management-help">Current active access is shown below. Names can be edited above; roles and practice access cannot be changed here.</p>
     <ul class="account-profile__practice-list">
       {% for practice in membership_page %}<li><strong>{{ practice.name }}</strong><div class="account-profile__roles">{% for membership in practice.profile_memberships %}<span class="account-profile__role">{{ membership.title }}</span>{% endfor %}{% if practice.profile_patients %}<span class="account-profile__role">Patient</span>{% endif %}</div></li>{% empty %}<li>You do not currently have active practice access. Your account security settings remain available.</li>{% endfor %}

@@ -21,6 +21,7 @@ from care.availability import bookable_start_times, start_slots
 from care.forms import BOOKING_DURATIONS, AppointmentForm
 from care.widgets import QUARTER_HOUR_CHOICES
 from care.models import Appointment, ClinicalEncounter, MessageThread
+from care.patient_care import staff_follow_up_warning
 from practices.models import Patient
 from .clinical_forms import ConsultationForm, make_clinical_context
 from .record_access import limit_patient_choices, limited_by_assignment, require_record_view
@@ -37,6 +38,8 @@ class BookingTimesForm(forms.Form):
     patient = forms.ModelChoiceField(queryset=None, required=False)
     # Change time: the appointment being moved doesn't block times near its own.
     appointment = forms.ModelChoiceField(queryset=None, required=False)
+    # A follow-up for a patient warns when it goes beyond what patients can book (care.patient_care).
+    type = forms.ChoiceField(choices=Appointment.Type.choices, required=False)
 
     def __init__(self, *args, company, **kwargs):
         super().__init__(*args, **kwargs)
@@ -88,8 +91,11 @@ class BookingTimesView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
         times = bookable_start_times(company=self.company, clinician=data['clinician'], day=data['date'],
                                      duration_minutes=data['duration'], patient=data['patient'],
                                      exclude_appointment=data['appointment'])
+        warning = ''
+        if data['patient'] and data['type'] == Appointment.Type.FOLLOW_UP:
+            warning = staff_follow_up_warning(data['patient'], data['date'], exclude=data['appointment'])
         # The free times for the list, and the whole day for the grid that shows it.
-        return JsonResponse({'times': times, 'slots': labelled_slots(start_slots(
+        return JsonResponse({'times': times, 'warning': warning, 'slots': labelled_slots(start_slots(
             company=self.company, clinician=data['clinician'], day=data['date'], duration_minutes=data['duration'],
             free_times=times, exclude_appointment=data['appointment']))})
 
@@ -284,7 +290,7 @@ class AppointmentDetailMixin:
         from .record_access import no_records
 
         company = self.company
-        context = dict(company=company, active_membership=self.membership, nav_section='schedule', page_title='Appointment details')
+        context = dict(company=company, active_membership=self.membership, nav_section='schedule', page_title='Appointment Details')
         context.update(appointment=appointment, can_edit=self.can_edit(appointment),
             # Staff reach only their own conversations with the patient.
             conversation=MessageThread.objects.for_company(company).filter(

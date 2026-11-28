@@ -79,17 +79,17 @@ class AccountMenuPresentationTests(TestCase):
         self.assertContains(response, 'Account menu for Nadia Mokoena, Patient')
         self.assertContains(response, 'id="patient-company-select"')
         self.assertNotContains(response, 'class="patient-console__account"')
-        # My profile, Billing and payments, the practice's website, and Sign out: the password, preferences, consents
-        # and data requests are on My profile.
+        # My Profile, Billing and Payments, the practice's website, and Sign Out: the password, preferences, consents
+        # and data requests are on My Profile.
         links = self.menu(response).split('aria-label="Your account">', 1)[1].split('</nav>', 1)[0]
         self.assertEqual(re.findall(r'<a[^>]* href="([^"]+)"[^>]*>([^<]+)', links), [
-            (reverse('portal:patient-profile'), 'My profile'), (reverse('portal:patient-billing'), 'Billing and payments'),
-            ('https://www.meridianhealth.co.za/', 'Meridian Health site')])
+            (reverse('portal:patient-profile'), 'My Profile'), (reverse('portal:patient-billing'), 'Billing and Payments'),
+            ('https://www.meridianhealth.co.za/', 'Meridian Health Site')])
         # The website opens in a new tab, marked with an icon and told to screen readers.
         self.assertIn('href="https://www.meridianhealth.co.za/" target="_blank" rel="noopener" '
-                      'aria-label="Meridian Health site (opens in a new tab)"', links)
+                      'aria-label="Meridian Health Site (opens in a new tab)"', links)
         self.assertIn('class="account-menu__external-icon" aria-hidden="true"', links)
-        self.assertIn('<button type="submit">Sign out</button>', self.menu(response))
+        self.assertIn('<button type="submit">Sign Out</button>', self.menu(response))
         for url in (reverse('accounts:profile'), reverse('accounts:password-change'), reverse('portal:account-access-history')):
             self.assertNotIn(f'href="{url}"', self.menu(response))
 
@@ -118,7 +118,7 @@ class AccountMenuPresentationTests(TestCase):
         menu = self.menu(response)
         self.assertIn(f'method="post" action="{reverse("accounts:logout")}"', menu)
         self.assertIn('name="csrfmiddlewaretoken"', menu)
-        self.assertIn('<button type="submit">Sign out</button>', menu)
+        self.assertIn('<button type="submit">Sign Out</button>', menu)
         self.assertNotIn(f'href="{reverse("accounts:logout")}"', menu)
 
     def test_anonymous_pages_have_no_account_controls(self):
