@@ -1,12 +1,12 @@
-{% comment %}One question row in the editor's list. `question` is decorated (flagged, is_core, movable); selected_key marks the open one.
+{% comment %}One question row in the editor's list. `question` is decorated (worst outcome, is_core, movable); selected_key marks the open one.
    Clicking the row opens it (static/js/screening_builder.js); the small buttons move, open or retire it, and the Edit
    link is the no-script way to open it.{% endcomment %}
 <li class="screening-row{% if question.key == selected_key %} is-selected{% endif %}{% if not can_edit or not question.movable %} screening-row--plain{% endif %}" {% if question.movable %}data-question-key="{{ question.key }}"{% else %}data-fixed-key="{{ question.key }}"{% endif %}>
   {% if can_edit and question.movable %}<span class="screening-row__handle" aria-hidden="true" title="Drag to reorder"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" focusable="false"><circle cx="6" cy="4" r="1.15"/><circle cx="10" cy="4" r="1.15"/><circle cx="6" cy="8" r="1.15"/><circle cx="10" cy="8" r="1.15"/><circle cx="6" cy="12" r="1.15"/><circle cx="10" cy="12" r="1.15"/></svg></span>{% endif %}
   <strong class="screening-row__label">{{ question.label }}</strong>
   <span class="screening-row__meta">
-    {% if question.is_core %}<span class="screening-tag screening-tag--core">Core · reword only</span>{% else %}<span class="screening-tag screening-tag--custom">Custom</span><span class="screening-row__type">{{ question.get_answer_type_display }}{% if question.required %} · Required{% endif %}</span>{% endif %}
-    {% if question.flagged %}<span class="screening-tag screening-tag--flag" title="An answer is flagged for review"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 14V2.5m0 .5h7.5l-1.6 3 1.6 3H4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Flag<span class="sr-only">s an answer for review</span></span>{% endif %}
+    {% if question.is_core %}<span class="screening-tag screening-tag--core">Core</span>{% else %}<span class="screening-tag screening-tag--custom">Custom</span><span class="screening-row__type">{{ question.get_answer_type_display }}{% if question.required %} · Required{% endif %}</span>{% endif %}
+    {% if question.worst == 'decline' %}<span class="screening-tag screening-tag--decline" title="An answer declines the person">Declines<span class="sr-only"> on an answer</span></span>{% elif question.worst == 'review' %}<span class="screening-tag screening-tag--flag" title="An answer needs a doctor’s review"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 14V2.5m0 .5h7.5l-1.6 3 1.6 3H4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Review<span class="sr-only"> on an answer</span></span>{% endif %}
   </span>
   {% if can_edit %}<span class="screening-row__actions">
     {% if question.movable %}

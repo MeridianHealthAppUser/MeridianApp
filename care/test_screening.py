@@ -73,8 +73,11 @@ class VersionOneTests(TestCase):
         self.assertEqual([(o['value'], o['label']) for o in by_key['heard_from']['options']], list(Lead.HEARD_FROM))
 
     def test_migration_copy_matches_module(self):
+        # Version 1 as 0071 froze it, with 0073's outcomes in place of flags (28 Nov 2026), is the module's Version 1.
         migration = importlib.import_module('care.migrations.0071_screening_version_1')
-        self.assertEqual(migration.VERSION_1_QUESTIONS, VERSION_1_QUESTIONS)
+        outcomes = importlib.import_module('care.migrations.0073_screening_outcomes')
+        self.assertEqual(tuple({**q, 'options': outcomes.converted(q['key'], q['tier'], q['options'])}
+                               for q in migration.VERSION_1_QUESTIONS), VERSION_1_QUESTIONS)
         self.assertEqual(migration.VERSION_1_NOTE, VERSION_1_NOTE)
 
     def test_migration_backfills_existing_questionnaires(self):
@@ -116,16 +119,18 @@ class BuilderServiceTests(TestCase):
         self.assertEqual(start_draft(company=self.company, actor=self.actor).pk, draft.pk)
         self.assertEqual(self._audit('screening.draft_started').count(), 1)
 
-    def test_core_questions_only_take_label_and_help_text(self):
+    def test_core_questions_only_take_wording_and_what_each_answer_leads_to(self):
         from care.screening import save_question, start_draft
         draft = start_draft(company=self.company, actor=self.actor)
         row = draft.questions.get(key='adult')
         save_question(question=row, actor=self.actor, cleaned={
             'label': 'Are you an adult?', 'help_text': 'Help', 'answer_type': 'short_text', 'required': False,
-            'options': [{'value': 'x', 'label': 'X', 'flag': True, 'reason': 'r'}]})
+            'options': [{'value': 'x', 'label': 'X', 'outcome': 'review', 'reason': 'r'},
+                        {'value': 'no', 'label': 'Nope', 'outcome': 'decline', 'reason': 'Adults only.'}]})
         row.refresh_from_db()
         self.assertEqual((row.label, row.help_text, row.answer_type, row.required), ('Are you an adult?', 'Help', 'yes_no', True))
-        self.assertEqual([o['value'] for o in row.options], ['yes', 'no'])
+        self.assertEqual([(o['value'], o['label'], o['outcome'], o['reason']) for o in row.options],
+                         [('yes', 'Yes', 'continue', ''), ('no', 'No', 'decline', 'Adults only.')])
 
     def test_custom_keys_are_never_reused(self):
         from care.screening import add_question, publish_draft, retire_question, start_draft
@@ -184,11 +189,18 @@ class BuilderServiceTests(TestCase):
         text = ScreeningQuestionForm({'answer_type': 'short_text', 'label': 'Q?', 'options': opts(3, flag=True)})
         self.assertTrue(text.is_valid())
         self.assertEqual(text.cleaned_data['options'], [])
+        # An answer sent with the old flag: true is a review (28 Nov 2026).
         yes_no = ScreeningQuestionForm({'answer_type': 'yes_no', 'label': 'Q?', 'options': json.dumps(
             [{'value': 'yes', 'label': 'Yep', 'flag': True, 'reason': 'Check'}])})
         self.assertTrue(yes_no.is_valid(), yes_no.errors)
-        self.assertEqual([(o['value'], o['label'], o['flag']) for o in yes_no.cleaned_data['options']],
-                         [('yes', 'Yep', True), ('no', 'No', False)])
+        self.assertEqual([(o['value'], o['label'], o['outcome']) for o in yes_no.cleaned_data['options']],
+                         [('yes', 'Yep', 'review'), ('no', 'No', 'continue')])
+        declines = ScreeningQuestionForm({'answer_type': 'yes_no', 'label': 'Q?', 'options': json.dumps(
+            [{'value': 'yes', 'label': 'Yes', 'outcome': 'decline', 'reason': ''}])})
+        self.assertFalse(declines.is_valid())
+        self.assertIn('Give the reason the patient sees for “Yes”.', declines.errors['options'])
+        self.assertFalse(ScreeningQuestionForm({'answer_type': 'yes_no', 'label': 'Q?', 'options': json.dumps(
+            [{'value': 'yes', 'label': 'Yes', 'outcome': 'maybe', 'reason': 'x'}])}).is_valid())
 
     def test_26th_custom_question_is_refused(self):
         from care.screening import add_question, start_draft
@@ -249,7 +261,8 @@ class BuilderServiceTests(TestCase):
         save_question(question=draft.questions.get(key='adult'), actor=self.actor, cleaned={'label': 'Over 18?', 'help_text': ''})
         self._custom('Surgery?')
         summary = change_summary(draft, self.live)
-        self.assertEqual(summary, {'added': ['Surgery?'], 'reworded': ['Over 18?'], 'retired': [], 'reordered': False})
+        self.assertEqual(summary, {'added': ['Surgery?'], 'reworded': ['Over 18?'], 'retired': [], 'reordered': False,
+                                   'rules': False})
         self.assertEqual(change_summary(self.live, draft)['retired'], ['Surgery?'])
 
     def test_publish_refuses_a_placeholder_question(self):

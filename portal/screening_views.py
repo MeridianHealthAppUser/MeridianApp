@@ -2,6 +2,7 @@
 phone-width preview and the POST endpoints that call the care.screening services. Views stay thin."""
 
 import json
+from decimal import Decimal
 
 from django import forms
 from django.conf import settings
@@ -18,30 +19,86 @@ from django.views import View
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
-from care.forms import EligibilityQuestionnaireForm, ScreeningQuestionForm
+from care.forms import EligibilityQuestionnaireForm, ScreeningQuestionForm, clean_outcome
 from care.intake import practice_notices
 from care.models import ScreeningFormVersion, ScreeningQuestion
 from care.screening import (
     FIXED_CORE_KEYS, STALE_DRAFT, add_question, change_summary, discard_draft, draft_version, live_version,
-    movable_questions, publish_draft, reorder, retire_question, save_question, start_draft)
+    movable_questions, option_outcome, overall_outcome, publish_draft, reorder, retire_question, save_question,
+    save_rules, start_draft)
 from practices.models import CompanyMembership
 
 from .intake_views import QuestionnaireView
 from .views import StaffCompanyRequiredMixin
 
-CORE_NOTE = 'The eligibility checks and the medical profile use this answer'
+CORE_NOTE = 'The medical profile uses this answer'
 LOCKED_BLOCKS = (('Who you are', 'The app needs these'), ('Height and weight', 'Used for BMI'),
                  ('Before you submit', 'Wording comes from Policy versions'))
 
 
 class CoreWordingForm(forms.Form):
-    """A core question only has its wording changed."""
+    """A core question: its wording, and what each of its answers leads to (James, 28 Nov 2026). The answers
+    themselves stay as they are."""
 
     label = forms.CharField(max_length=300)
     help_text = forms.CharField(max_length=500, required=False)
+    options = forms.CharField(required=False)
+
+    def __init__(self, *args, question, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.question = question
 
     def clean_label(self):
         return self.cleaned_data['label'].strip()
+
+    def clean_options(self):
+        current = self.question.options
+        raw = self.cleaned_data.get('options')
+        if not raw or not current:
+            return current
+        try:
+            items = json.loads(raw)
+        except ValueError:
+            items = None
+        if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+            raise ValidationError('The answers could not be read. Reload the page and try again.')
+        sent = {item.get('value'): item for item in items}
+        options = []
+        for option in current:
+            item = sent.get(option.get('value'), {'outcome': option_outcome(option), 'reason': option.get('reason', '')})
+            outcome, reason = clean_outcome(item, option.get('label', option.get('value')))
+            options.append({**{k: v for k, v in option.items() if k != 'flag'}, 'outcome': outcome, 'reason': reason})
+        return options
+
+
+class ScreeningRulesForm(forms.ModelForm):
+    """The draft's BMI rules and the message a declined person sees."""
+
+    class Meta:
+        model = ScreeningFormVersion
+        fields = ScreeningFormVersion.RULE_FIELDS
+        labels = {'bmi_minimum': 'Lowest BMI', 'bmi_below_outcome': 'Below the lowest BMI',
+                  'bmi_condition_below': 'Weight-related condition needed below BMI',
+                  'bmi_condition_outcome': 'Without a weight-related condition', 'decline_message': 'Decline message'}
+        widgets = {'bmi_minimum': forms.NumberInput(attrs={'step': '0.1'}), 'bmi_condition_below': forms.NumberInput(attrs={'step': '0.1'}),
+                   'decline_message': forms.Textarea(attrs={'rows': 4})}
+        help_texts = {'bmi_condition_below': 'From the lowest BMI up to this, the person needs a weight-related condition.',
+                      'decline_message': 'What someone declined by the screening sees, with the reasons for their answers.'}
+
+    def clean_decline_message(self):
+        return self.cleaned_data['decline_message'].strip()
+
+    def clean(self):
+        cleaned = super().clean()
+        low, limit = cleaned.get('bmi_minimum'), cleaned.get('bmi_condition_below')
+        for name, value in (('bmi_minimum', low), ('bmi_condition_below', limit)):
+            if value is not None and not Decimal('10') <= value <= Decimal('60'):
+                self.add_error(name, 'Enter a BMI from 10 to 60.')
+        if low is not None and limit is not None and limit < low:
+            self.add_error('bmi_condition_below', 'This can’t be below the lowest BMI.')
+        if 'decline_message' in cleaned and not cleaned['decline_message']:
+            self.add_error('decline_message', 'Write the message a declined person sees.')
+        return cleaned
 
 
 class SuperAdminView(View):
@@ -84,10 +141,12 @@ class ScreeningStaffView(LoginRequiredMixin, StaffCompanyRequiredMixin, SuperAdm
 
 
 def decorate(question):
-    """Template helpers on a question: flagged, core, movable, options as JSON."""
-    question.flagged = any(isinstance(o, dict) and o.get('flag') for o in question.options)
+    """Template helpers on a question: its worst answer outcome, core, movable, options as JSON."""
+    question.worst = overall_outcome([{'outcome': option_outcome(o)} for o in question.options])
     question.is_core = question.tier == ScreeningQuestion.Tier.CORE
     question.movable = question.key not in FIXED_CORE_KEYS
+    question.decides = question.movable and question.answer_type in ('yes_no', 'yes_no_unsure', 'single', 'multiple')
+    question.option_rows = [dict(o, outcome=option_outcome(o)) for o in question.options]
     question.options_json = json.dumps(question.options)
     return question
 
@@ -101,6 +160,9 @@ def row_html(request, question, selected=False):
 def summary_html(request, draft, live):
     return render_to_string('portal/includes/screening_change_summary.html',
                             {'summary': change_summary(draft, live), 'live': live}, request=request)
+
+
+RULES_KEY = 'rules'
 
 
 def draft_url(key=''):
@@ -127,7 +189,7 @@ class ScreeningVersionView(ScreeningStaffView):
     def get(self, request, number):
         version = get_object_or_404(ScreeningFormVersion.objects.filter(company=self.company), number=number)
         questions = [decorate(q) for q in version.questions.all()]
-        return self.page(request, 'portal/screening_version.html', version=version,
+        return self.page(request, 'portal/screening_version.html', version=version, rules=version,
                          movable=[q for q in questions if q.movable], fixed=[q for q in questions if not q.movable],
                          locked_blocks=LOCKED_BLOCKS, core_note=CORE_NOTE)
 
@@ -154,11 +216,13 @@ class DraftEditorView(ScreeningStaffView):
         movable = [decorate(q) for q in movable_questions(draft)]
         fixed = [decorate(q) for q in draft.questions.filter(key__in=FIXED_CORE_KEYS).order_by('position')]
         keys = {q.key for q in movable + fixed}
+        keys.add(RULES_KEY)
         selected = request.GET.get('q') if request.GET.get('q') in keys else (movable[0].key if movable else '')
         return self.page(
             request, 'portal/screening_draft.html', draft=draft, live=live, movable=movable, fixed=fixed,
             selected_key=selected, summary=change_summary(draft, live), locked_blocks=LOCKED_BLOCKS, core_note=CORE_NOTE,
-            answer_types=ScreeningQuestionForm.CUSTOM_TYPES)
+            answer_types=ScreeningQuestionForm.CUSTOM_TYPES, outcomes=ScreeningFormVersion.Outcome.choices,
+            rules_form=ScreeningRulesForm(instance=draft), rules=draft)
 
 
 @method_decorator(never_cache, name='dispatch')
@@ -192,7 +256,7 @@ class QuestionSaveView(ScreeningStaffView):
         except ValidationError as error:
             return self.fail(request, key, 409, {'__all__': list(error.messages)})
         if question.tier == ScreeningQuestion.Tier.CORE:
-            form = CoreWordingForm(request.POST)
+            form = CoreWordingForm(request.POST, question=question)
         else:
             form = ScreeningQuestionForm(request.POST, question=question)
         if not form.is_valid():
@@ -222,6 +286,32 @@ class QuestionRetireView(ScreeningStaffView):
             return self.refused(request, error)
         messages.success(request, 'Question removed from the draft.')
         return redirect('portal:screening-draft')
+
+
+@method_decorator(never_cache, name='dispatch')
+class RulesSaveView(QuestionSaveView):
+    """Screening Rules: the draft's BMI rules and decline message, autosaved like a question."""
+
+    def post(self, request):
+        draft = self.draft_or_404()
+        try:
+            self.check_draft(request)
+        except ValidationError as error:
+            return self.fail(request, RULES_KEY, 409, {'__all__': list(error.messages)})
+        form = ScreeningRulesForm(request.POST, instance=ScreeningFormVersion.objects.get(pk=draft.pk))
+        if not form.is_valid():
+            return self.fail(request, RULES_KEY, 400, {f: [str(m) for m in errs] for f, errs in form.errors.items()})
+        try:
+            save_rules(company=self.company, actor=request.user, cleaned=form.cleaned_data, request=request)
+        except ValidationError as error:
+            return self.fail(request, RULES_KEY, 409, {'__all__': list(error.messages)})
+        if self.wants_json(request):
+            saved = ScreeningFormVersion.objects.get(pk=draft.pk)
+            row = render_to_string('portal/includes/screening_rules_row.html',
+                                   {'rules': saved, 'selected_key': RULES_KEY, 'can_edit': True}, request=request)
+            return JsonResponse({'ok': True, 'row_html': row, 'summary_html': summary_html(request, saved, live_version(self.company))})
+        messages.success(request, 'Screening rules saved in the draft.')
+        return redirect(draft_url(RULES_KEY))
 
 
 @method_decorator(never_cache, name='dispatch')

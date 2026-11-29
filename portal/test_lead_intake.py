@@ -322,10 +322,40 @@ class PublicLeadIntakeTests(TestCase):
         self.assertEqual(lead.screening_status, Lead.ScreeningStatus.REFERRED)
 
     @override_settings(DEBUG=False)
-    def test_production_submission_cannot_automatically_clear_a_patient(self):
+    def test_the_live_site_uses_the_practice_screening_rules(self):
+        # James, 28 Nov 2026: Screening Setup's rules decide on every site, not only with DEBUG on. Someone they let
+        # through can go on to book; a review or a decline can't.
         response, _ = self.submit()
         self.assert_successful_submission(response)
-        self.assertEqual(Lead.objects.get().screening_status, Lead.ScreeningStatus.PENDING)
+        self.assertEqual(Lead.objects.get().screening_status, Lead.ScreeningStatus.CLEARED)
+        self.assertEqual(self.client.get(reverse('portal:questionnaire-checkout')).status_code, 200)
+        for changes, status in (({'pancreatitis': 'yes'}, Lead.ScreeningStatus.REFERRED),):
+            client = Client()
+            response, _ = self.submit(client, **changes)
+            self.assert_successful_submission(response)
+            self.assertEqual(Lead.objects.latest('pk').screening_status, status)
+            self.assert_checkout_unavailable(client)
+
+    def test_a_declined_person_sees_the_practice_message_and_cannot_book(self):
+        # Screening Setup (James, 28 Nov 2026): an answer that declines shows the version's decline message and the
+        # reason, and offers no booking; changing an answer and calling are still offered.
+        from care.screening import live_version
+        version = live_version(self.company)
+        version.decline_message = 'We can’t treat you through this practice.'
+        version.save()
+        question = version.questions.get(key='pancreatitis')
+        question.options = [dict(o, outcome='decline', reason='Pancreatitis rules out this treatment.') if o['value'] == 'yes' else o
+                            for o in question.options]
+        question.save()
+        response, _ = self.submit(pancreatitis='yes')
+        self.assert_successful_submission(response)
+        self.assertEqual(Lead.objects.get().screening_status, Lead.ScreeningStatus.DECLINED)
+        page = self.client.get(reverse('portal:questionnaire-result'))
+        for text in ('We Can’t Offer You a Consultation', 'We can’t treat you through this practice.',
+                     'Pancreatitis rules out this treatment.', 'Change an Answer', 'Please Call Me'):
+            self.assertContains(page, text)
+        for text in ('Book Your Consultation', 'What You Pay for the Initial Consult', 'Prototype'):
+            self.assertNotContains(page, text)
         self.assert_checkout_unavailable()
 
     @override_settings(DEBUG=False)

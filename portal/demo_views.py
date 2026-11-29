@@ -67,7 +67,7 @@ class DemoDataView(OperationsView):
         state['created_at'] = dataset.created_at if dataset is not None else None
         state['total'] = sum(state.get('counts', {}).values())
         keys = ('clear', 'rebuild') if state['active'] else ('create',)
-        labels = {'create': 'Create demo data', 'clear': 'Delete demo data', 'rebuild': 'Rebuild demo data'}
+        labels = {'create': 'Create Demo Data', 'clear': 'Delete Demo Data', 'rebuild': 'Rebuild Demo Data'}
         actions = []
         contexts = {}
         for key in keys:

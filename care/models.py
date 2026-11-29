@@ -243,11 +243,24 @@ class Lead(CompanyScopedModel):
             raise ValidationError({'converted_patient': 'The patient must belong to the same company as this lead.'})
 
 
+DEFAULT_DECLINE_MESSAGE = (
+    'Thank you for completing the screening. Based on your answers, treatment through our practice isn’t suitable for '
+    'you at the moment, so we can’t offer you a consultation. This isn’t a diagnosis: please speak to your own doctor '
+    'about other options.')
+
+
 class ScreeningFormVersion(CompanyScopedModel):
     class Status(models.TextChoices):
         DRAFT = 'draft', 'Draft'
         PUBLISHED = 'published', 'Published'
         SUPERSEDED = 'superseded', 'Superseded'
+
+    class Outcome(models.TextChoices):
+        """What an answer, or a BMI rule, leads to (James, 28 Nov 2026). The worst one decides: a decline, else a doctor's
+        review, else the person carries on to book. Each answer option keeps its own in ScreeningQuestion.options."""
+        CONTINUE = 'continue', 'Continue to booking'
+        REVIEW = 'review', 'Needs a doctor’s review'
+        DECLINE = 'decline', 'Decline'
 
     number = models.PositiveIntegerField()
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
@@ -256,6 +269,16 @@ class ScreeningFormVersion(CompanyScopedModel):
     published_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     published_at = models.DateTimeField(null=True, blank=True)
     note = models.CharField(max_length=200, blank=True)
+    # The BMI rules and the decline message, edited with the questions in Screening Setup. The defaults are the rules
+    # the form had before they could be edited: below 27, or from 27 to below 30 without a weight-related condition,
+    # needs a doctor's review.
+    bmi_minimum = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('27.0'))
+    bmi_below_outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.REVIEW)
+    bmi_condition_below = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('30.0'))
+    bmi_condition_outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.REVIEW)
+    decline_message = models.TextField(max_length=1500, default=DEFAULT_DECLINE_MESSAGE)
+
+    RULE_FIELDS = ('bmi_minimum', 'bmi_below_outcome', 'bmi_condition_below', 'bmi_condition_outcome', 'decline_message')
 
     class Meta:
         ordering = ('-number',)

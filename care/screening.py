@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -44,21 +46,65 @@ def questions_by_key(version):
     return {q.key: q for q in version.questions.all()}
 
 
-def evaluate_flags(version, custom_answers):
-    """Flag entries for every chosen flagged option, in the order the patient sees the questions."""
+Outcome = ScreeningFormVersion.Outcome
+OUTCOME_RANK = {Outcome.CONTINUE: 0, Outcome.REVIEW: 1, Outcome.DECLINE: 2}
+
+
+def option_outcome(option):
+    """An answer option's outcome. Options saved before outcomes existed had flag: true, meaning a review."""
+    outcome = option.get('outcome') if isinstance(option, dict) else None
+    if outcome in OUTCOME_RANK:
+        return outcome
+    return Outcome.REVIEW if isinstance(option, dict) and option.get('flag') else Outcome.CONTINUE
+
+
+def screening_findings(version, answers):
+    """Every chosen answer that needs a review or declines, in the order the patient sees the questions, then the BMI
+    rules: [{'key', 'answer', 'outcome', 'reason'}]. `answers` is EligibilityQuestionnaireForm.cleaned_answers()."""
     if version is None:
         return []
     Type = ScreeningQuestion.AnswerType
-    flags = []
+    custom = answers.get('custom') or {}
+    findings = []
     for question in movable_questions(version):
-        if question.tier != ScreeningQuestion.Tier.CUSTOM or question.answer_type not in (Type.YES_NO, Type.SINGLE, Type.MULTIPLE):
+        if question.answer_type not in (Type.YES_NO, Type.YES_NO_UNSURE, Type.SINGLE, Type.MULTIPLE):
             continue
-        answer = custom_answers.get(question.key)
+        answer = custom.get(question.key) if question.tier == ScreeningQuestion.Tier.CUSTOM else answers.get(question.key)
         chosen = answer if isinstance(answer, list) else [answer]
         for option in question.options:
-            if option.get('flag') and option.get('value') in chosen:
-                flags.append({'key': question.key, 'answer': option['value'], 'reason': option.get('reason', '')})
-    return flags
+            outcome = option_outcome(option)
+            if outcome != Outcome.CONTINUE and option.get('value') in chosen:
+                findings.append({'key': question.key, 'answer': option['value'], 'outcome': outcome,
+                                 'reason': option.get('reason', '')})
+    return findings + bmi_findings(version, answers)
+
+
+def _bmi_text(value):
+    return f'{value:.1f}'.rstrip('0').rstrip('.')
+
+
+def bmi_findings(version, answers):
+    """The BMI rules: below the minimum, or from the minimum to below the condition limit without a weight-related
+    condition. Unrounded BMI at the limits, so a shown 27.00 can't round a lower value up."""
+    try:
+        bmi = Decimal(str(answers['weight_kg'])) / (Decimal(str(answers['height_cm'])) / 100) ** 2
+    except (KeyError, ArithmeticError, ValueError):
+        return []
+    low, limit = version.bmi_minimum, version.bmi_condition_below
+    if bmi < low:
+        if version.bmi_below_outcome == Outcome.CONTINUE:
+            return []
+        return [{'key': 'bmi', 'answer': str(answers.get('bmi', '')), 'outcome': version.bmi_below_outcome,
+                 'reason': f'Your BMI is below {_bmi_text(low)}, the practice’s screening limit.'}]
+    if bmi < limit and answers.get('weight_related_condition') == 'no' and version.bmi_condition_outcome != Outcome.CONTINUE:
+        return [{'key': 'bmi', 'answer': str(answers.get('bmi', '')), 'outcome': version.bmi_condition_outcome,
+                 'reason': f'At a BMI from {_bmi_text(low)} to below {_bmi_text(limit)}, treatment needs a weight-related condition.'}]
+    return []
+
+
+def overall_outcome(findings):
+    """The worst outcome among the findings: a decline, else a review, else continue."""
+    return max((f['outcome'] for f in findings), key=OUTCOME_RANK.get, default=Outcome.CONTINUE)
 
 
 _YES_NO_LABELS = {'yes': 'Yes', 'no': 'No', 'unsure': 'Not sure'}
@@ -107,7 +153,7 @@ def display_answers(questionnaire):
     add('Title', dict(Patient.Title.choices).get(answers.get('title'), ''))
     add('Height (cm)', answers.get('height_cm') and str(answers['height_cm']))
     add('Weight (kg)', answers.get('weight_kg') and str(answers['weight_kg']))
-    add('BMI at submission', answers.get('bmi') and str(answers['bmi']))
+    add('BMI at submission', answers.get('bmi') and str(answers['bmi']), 'bmi')
     custom = answers.get('custom') or {}
     for question in movable_questions(version):
         value = custom.get(question.key) if question.tier == ScreeningQuestion.Tier.CUSTOM else answers.get(question.key)
@@ -166,7 +212,8 @@ def start_draft(*, company, actor, request=None):
         return existing
     live = live_version(company)
     number = max(ScreeningFormVersion.objects.filter(company=company).values_list('number', flat=True)) + 1
-    draft = ScreeningFormVersion.objects.create(company=company, number=number, status=_Status.DRAFT, based_on=live, created_by=actor)
+    draft = ScreeningFormVersion.objects.create(company=company, number=number, status=_Status.DRAFT, based_on=live, created_by=actor,
+                                                **{field: getattr(live, field) for field in ScreeningFormVersion.RULE_FIELDS})
     ScreeningQuestion.objects.bulk_create([
         ScreeningQuestion(
             company=company, version=draft, key=q.key, tier=q.tier, answer_type=q.answer_type, label=q.label,
@@ -189,8 +236,8 @@ def add_question(*, company, actor, label=NEW_QUESTION_LABEL, request=None):
     row = ScreeningQuestion.objects.create(
         company=company, version=draft, key=new_custom_key(company, label), tier=ScreeningQuestion.Tier.CUSTOM,
         answer_type=ScreeningQuestion.AnswerType.YES_NO, label=label, required=False,
-        options=[{'value': 'yes', 'label': 'Yes', 'flag': False, 'reason': ''},
-                 {'value': 'no', 'label': 'No', 'flag': False, 'reason': ''}],
+        options=[{'value': 'yes', 'label': 'Yes', 'outcome': 'continue', 'reason': ''},
+                 {'value': 'no', 'label': 'No', 'outcome': 'continue', 'reason': ''}],
         position=max((q.position for q in movable), default=0) + 1)
     record_audit(company=company, actor=actor, action='screening.question_added', target=row, request=request,
                  metadata={'key': row.key, 'label': row.label})
@@ -214,7 +261,13 @@ _CUSTOM_FIELDS = ('answer_type', 'label', 'help_text', 'required', 'options', 'n
 @transaction.atomic
 def save_question(*, question, actor, cleaned, request=None):
     row = _locked_draft_row(question)
-    fields = ('label', 'help_text') if row.tier == ScreeningQuestion.Tier.CORE else _CUSTOM_FIELDS
+    fields = ('label', 'help_text', 'options') if row.tier == ScreeningQuestion.Tier.CORE else _CUSTOM_FIELDS
+    if row.tier == ScreeningQuestion.Tier.CORE and 'options' in cleaned:
+        # A core question's answers stay as they are: only what each leads to, and its reason, can change.
+        sent = {o.get('value'): o for o in cleaned['options'] if isinstance(o, dict)}
+        cleaned = {**cleaned, 'options': [
+            {**{k: v for k, v in o.items() if k != 'flag'}, 'outcome': option_outcome(sent.get(o['value'], o)),
+             'reason': sent.get(o['value'], o).get('reason', '')} for o in row.options]}
     changed = []
     for name in fields:
         if name in cleaned and getattr(row, name) != cleaned[name]:
@@ -270,8 +323,25 @@ def change_summary(draft, live):
                 if key in old and any(getattr(q, f) != getattr(old[key], f) for f in compared)]
     new_order = [q.key for q in movable_questions(draft) if q.key in old]
     old_order = [q.key for q in movable_questions(live) if q.key in new] if live is not None else []
+    rules = live is not None and any(getattr(draft, f) != getattr(live, f) for f in ScreeningFormVersion.RULE_FIELDS)
     return {'added': [q.label for k, q in new.items() if k not in old], 'reworded': reworded,
-            'retired': [q.label for k, q in old.items() if k not in new], 'reordered': new_order != old_order}
+            'retired': [q.label for k, q in old.items() if k not in new], 'reordered': new_order != old_order,
+            'rules': rules}
+
+
+@transaction.atomic
+def save_rules(*, company, actor, cleaned, request=None):
+    """The draft's BMI rules and decline message (Screening Rules in the editor)."""
+    _lock(company)
+    draft = _draft(company)
+    changed = [f for f in ScreeningFormVersion.RULE_FIELDS if f in cleaned and getattr(draft, f) != cleaned[f]]
+    for field in changed:
+        setattr(draft, field, cleaned[field])
+    if changed:
+        draft.save(update_fields=changed)
+    record_audit(company=company, actor=actor, action='screening.rules_changed', target=draft, request=request,
+                 metadata={'fields': changed})
+    return draft
 
 
 @transaction.atomic

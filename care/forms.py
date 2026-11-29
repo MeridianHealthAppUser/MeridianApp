@@ -13,7 +13,7 @@ from django.utils.text import slugify
 
 from practices.models import Company, CompanyMembership, Patient
 
-from .models import Appointment, ClinicalNote, ClinicalTask, Lead, ScreeningQuestion, WeightEntry
+from .models import Appointment, ClinicalNote, ClinicalTask, Lead, ScreeningFormVersion, ScreeningQuestion, WeightEntry
 from .tag_forms import TagFieldsMixin
 from .widgets import QUARTER_HOUR_CHOICES, QuarterHourDateTimeField, quarter_hour_text
 
@@ -462,8 +462,24 @@ class EligibilityQuestionnaireForm(forms.Form):
         }
 
 
+def clean_outcome(item, label):
+    """An answer's outcome (continue, review or decline) and the reason the person sees, needed unless it continues.
+    An answer sent with the old flag: true is a review."""
+    outcome = item.get('outcome')
+    if outcome not in ScreeningFormVersion.Outcome.values:
+        if outcome not in (None, ''):
+            raise ValidationError(f'Choose what “{label}” leads to.')
+        outcome = ScreeningFormVersion.Outcome.REVIEW if item.get('flag') else ScreeningFormVersion.Outcome.CONTINUE
+    reason = str(item.get('reason') or '').strip() if outcome != ScreeningFormVersion.Outcome.CONTINUE else ''
+    if outcome != ScreeningFormVersion.Outcome.CONTINUE and not reason:
+        raise ValidationError(f'Give the reason the patient sees for “{label}”.')
+    if len(reason) > 300:
+        raise ValidationError('A reason can be at most 300 characters.')
+    return outcome, reason
+
+
 class ScreeningQuestionForm(forms.Form):
-    """Validates one custom screening question. `options` is a JSON list of {value?, label, flag, reason}.
+    """Validates one custom screening question. `options` is a JSON list of {value?, label, outcome, reason}.
 
     Pass `question=` (the existing row) so option values that already exist are kept when an answer is renamed."""
 
@@ -496,17 +512,12 @@ class ScreeningQuestionForm(forms.Form):
 
     def _clean_item(self, item):
         label = str(item.get('label') or '').strip()
-        flag = bool(item.get('flag'))
-        reason = str(item.get('reason') or '').strip() if flag else ''
         if not label:
             raise ValidationError('Every answer needs a label.')
         if len(label) > 120:
             raise ValidationError('An answer label can be at most 120 characters.')
-        if flag and not reason:
-            raise ValidationError(f'Say why “{label}” is flagged.')
-        if len(reason) > 300:
-            raise ValidationError('A flag reason can be at most 300 characters.')
-        return {'label': label, 'flag': flag, 'reason': reason}
+        outcome, reason = clean_outcome(item, label)
+        return {'label': label, 'outcome': outcome, 'reason': reason}
 
     def clean(self):
         cleaned = super().clean()
@@ -538,7 +549,7 @@ class ScreeningQuestionForm(forms.Form):
                         value, n = f'{base}-{n}', n + 1
                     taken.add(value)
                     option['value'] = value
-                options = [{'value': o['value'], 'label': o['label'], 'flag': o['flag'], 'reason': o['reason']} for o in options]
+                options = [{'value': o['value'], 'label': o['label'], 'outcome': o['outcome'], 'reason': o['reason']} for o in options]
                 if len({o['value'] for o in options}) != len(options):
                     raise ValidationError('Each answer needs a different value.')
             else:

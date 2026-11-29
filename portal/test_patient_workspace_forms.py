@@ -25,9 +25,9 @@ from practices.services import ACTIVE_COMPANY_SESSION_KEY, ACTIVE_PATIENT_COMPAN
 
 
 def doctor_section(tab):
-    """A doctor (the Clinician role) sees the Overview, Blood results and Treatment (26 Nov 2026): a page under any other
-    tab sits under the Overview."""
-    return tab if tab in ('overview', 'blood-tests', 'treatment') else 'overview'
+    """A doctor (the Clinician role) sees the Overview, Appointments, Consultations (29 Nov 2026), Blood Results and
+    Treatment (26 Nov 2026): a page under any other tab sits under the Overview."""
+    return tab if tab in ('overview', 'appointments', 'consultations', 'blood-tests', 'treatment') else 'overview'
 
 
 @override_settings(MULTI_PRACTICE_ENABLED=True)
@@ -87,8 +87,9 @@ class PatientWorkspaceFormTests(TestCase):
                 response = self.client.get(url)
                 section = doctor_section(tab)
                 self.assertWorkspace(response, tab, active=section)
+                label = {'blood-tests': 'Blood Results'}.get(section, section.title())
                 self.assertContains(response, f'href="{reverse("portal:patient-detail", args=[self.patient.pk])}?tab={section}">'
-                                              f'Back to {"blood results" if section == "blood-tests" else "overview"}</a>')
+                                              f'Back to {label}</a>')
 
     def test_invalid_submissions_preserve_the_patient_workspace_and_errors(self):
         self.login()
@@ -112,7 +113,7 @@ class PatientWorkspaceFormTests(TestCase):
             'clinical_context': page.context['clinical_context'], 'summary': 'Updated draft in the patient workspace.',
             'occurred_at': self.encounter.occurred_at.isoformat(), 'appointment': '', 'action': 'save',
         }, follow=True)
-        self.assertWorkspace(response, 'consultations', active='overview')
+        self.assertWorkspace(response, 'consultations')
         self.assertEqual(response.redirect_chain, [(url, 302)])
 
     def test_admin_appointment_page_stands_alone_without_clinical_permissions(self):

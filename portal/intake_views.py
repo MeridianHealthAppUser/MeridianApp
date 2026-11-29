@@ -28,7 +28,7 @@ from care.forms import EligibilityQuestionnaireForm, custom_field_name
 from care.intake import notice_fingerprint, practice_notices, save_intake
 from care.followups import request_callback
 from care.models import CallbackRequest, Lead, PracticeSettings, ScreeningFormVersion, ScreeningQuestion, ScreeningQuestionnaire
-from care.screening import live_version, questions_by_key
+from care.screening import answered_version, live_version, questions_by_key
 from practices.services import ACTIVE_PATIENT_COMPANY_SESSION_KEY
 from practices.tenancy import enabled_companies, multi_practice_enabled, scope_queryset
 from .checkout_forms import CHECKOUT_SLOT_MAX_AGE, CheckoutDateForm, CheckoutForm, make_checkout_slot, read_checkout_slot
@@ -161,7 +161,6 @@ class QuestionnaireView(PrivateIntakeView):
             'form': form, 'editing': editing, 'selected_practice_id': str(selected or ''),
             'consent_documents_by_practice': notices,
             'screening_total': self.screening_total(form),
-            'demo_screening': settings.DEBUG,
         })
 
     @staticmethod
@@ -269,8 +268,9 @@ class QuestionnaireResultView(PrivateIntakeView):
             'screening_reasons': questionnaire.answers.get('screening_reasons', []) if questionnaire else [],
             'pricing': PracticeSettings.objects.for_company(lead.company).first(),
             **treatment_pricing(lead.company),
-            'demo_screening': settings.DEBUG,
             'can_continue': can_check_out(lead, questionnaire),
+            'declined': lead.screening_status == Lead.ScreeningStatus.DECLINED,
+            'decline_message': answered_version(questionnaire).decline_message if questionnaire else '',
         }
 
     def get(self, request, *args, **kwargs):

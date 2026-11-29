@@ -1,5 +1,5 @@
 {% extends 'portal/staff_page_base.html' %}{% load static workspace_ui %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/screening_builder.css' %}?v=20261128a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><script src="{% static 'js/screening_builder.js' %}?v=20261128a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/screening_builder.css' %}?v=20261129a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><script src="{% static 'js/screening_builder.js' %}?v=20261129a" defer></script>{% endblock %}
 {% block title %}Screening Setup Draft | {{ company.name }} | Meridian{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Settings' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Settings</h1><p>Settings for {{ company.name }}. Only Super Admins can change these.</p></div></header>{% page_tabs %}{% endblock %}
@@ -20,7 +20,7 @@
 </section>
 <div class="screening-editor">
   <div class="screening-editor__list">{% include 'portal/includes/screening_builder_list.html' with can_edit=True draft_id=draft.pk %}</div>
-  <div class="screening-editor__panels">{% for question in movable %}{% include 'portal/includes/screening_question_panel.html' %}{% endfor %}{% for question in fixed %}{% include 'portal/includes/screening_question_panel.html' %}{% endfor %}</div>
+  <div class="screening-editor__panels">{% for question in movable %}{% include 'portal/includes/screening_question_panel.html' %}{% endfor %}{% for question in fixed %}{% include 'portal/includes/screening_question_panel.html' %}{% endfor %}{% include 'portal/includes/screening_rules_panel.html' %}</div>
   <div class="screening-editor__preview" data-preview-pane data-device="desktop">
     <div class="screening-preview-bar">
       <span class="screening-preview-bar__title">Patient Preview</span>

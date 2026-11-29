@@ -226,12 +226,12 @@ class StaffInboxTests(TestCase):
         mine = self.client.get(self.inbox_url())
         # My messages, the default: only theirs, with their own unread, which is also the tab's count.
         self.assertEqual([thread.pk for thread in mine.context['threads']], [own.pk])
-        self.assertEqual(self.scope_pills(mine), [('My messages', True, 1), ('Other messages', False, 2)])
+        self.assertEqual(self.scope_pills(mine), [('My Messages', True, 1), ('Other Messages', False, 2)])
         self.assertEqual(mine.context['patient_unread_total'], 1)
         self.assertContains(mine, '<nav class="patient-order-subtabs inbox-scope" aria-label="Whose conversations">'
-                                  f'<a href="{self.inbox_url()}" class="is-active" aria-current="page">My messages'
+                                  f'<a href="{self.inbox_url()}" class="is-active" aria-current="page">My Messages'
                                   '<span class="nav-badge" aria-hidden="true">1</span><span class="sr-only">, 1 unread message</span></a>'
-                                  f'<a href="{self.inbox_url()}?scope=other">Other messages'
+                                  f'<a href="{self.inbox_url()}?scope=other">Other Messages'
                                   '<span class="nav-badge nav-badge--quiet" aria-hidden="true">2</span>'
                                   '<span class="sr-only">, 2 unread in other messages</span></a></nav>')
         # The pills take the title's place on the left of the card's header, level with Filters and the search; the
@@ -247,7 +247,7 @@ class StaffInboxTests(TestCase):
         other = self.client.get(self.inbox_url(), {'scope': 'other'})
         self.assertEqual({thread.pk: thread.unread_count for thread in other.context['threads']},
                          {self.recent_thread.pk: 2, self.older_thread.pk: 0})
-        self.assertEqual(self.scope_pills(other), [('My messages', False, 1), ('Other messages', True, 2)])
+        self.assertEqual(self.scope_pills(other), [('My Messages', False, 1), ('Other Messages', True, 2)])
         # Their counts are grey and their rows not bold: they aren't the Super Admin's own.
         self.assertContains(other, '<span class="nav-badge nav-badge--quiet" aria-hidden="true">2</span>'
                                    '<span class="sr-only">, 2 unread patient messages</span>')
@@ -266,8 +266,8 @@ class StaffInboxTests(TestCase):
         self.assertEqual({thread.pk for thread in response.context['threads']}, {self.recent_thread.pk, self.older_thread.pk})
         # Switching keeps the filters and search, from the first page.
         urls = {tab['label']: tab['url'] for tab in response.context['inbox_scopes']}
-        self.assertEqual(urls, {'My messages': f'{self.inbox_url()}?status=open&q=Alpha',
-                                'Other messages': f'{self.inbox_url()}?scope=other&status=open&q=Alpha'})
+        self.assertEqual(urls, {'My Messages': f'{self.inbox_url()}?status=open&q=Alpha',
+                                'Other Messages': f'{self.inbox_url()}?scope=other&status=open&q=Alpha'})
         # The filters, search, rows and way back keep it; clearing a filter or the search doesn't drop it.
         self.assertIn(('scope', 'other'), response.context['filter_menu']['hidden'])
         self.assertEqual(response.context['search_hidden']['scope'], 'other')

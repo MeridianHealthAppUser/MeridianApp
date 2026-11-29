@@ -11,6 +11,7 @@ urlpatterns = [
     path('settings/screening-setup/draft/questions/<slug:key>/', views.QuestionSaveView.as_view(), name='screening-question-save'),
     path('settings/screening-setup/draft/questions/<slug:key>/retire/', views.QuestionRetireView.as_view(), name='screening-question-retire'),
     path('settings/screening-setup/draft/order/', views.ReorderView.as_view(), name='screening-reorder'),
+    path('settings/screening-setup/draft/rules/', views.RulesSaveView.as_view(), name='screening-rules-save'),
     path('settings/screening-setup/draft/publish/', views.PublishView.as_view(), name='screening-publish'),
     path('settings/screening-setup/draft/discard/', views.DiscardView.as_view(), name='screening-discard'),
     path('settings/screening-setup/preview/<int:number>/', views.ScreeningPreviewView.as_view(), name='screening-preview'),

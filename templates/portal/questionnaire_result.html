@@ -8,16 +8,19 @@
 {% block content %}
   <section class="questionnaire-result-layout" aria-labelledby="result-title">
     <header class="questionnaire-result-heading">
-      <span class="questionnaire-badge {% if can_continue %}questionnaire-badge--success{% else %}questionnaire-badge--review{% endif %}">{% if demo_screening %}Prototype · {% endif %}{{ lead.get_screening_status_display }}</span>
-      <h1 id="result-title">{% if can_continue %}You look like a candidate.{% else %}Your enquiry has been received.{% endif %}</h1>
+      <span class="questionnaire-badge {% if can_continue %}questionnaire-badge--success{% else %}questionnaire-badge--review{% endif %}">{{ lead.get_screening_status_display }}</span>
+      <h1 id="result-title">{% if can_continue %}You look like a candidate.{% elif declined %}We Can’t Offer You a Consultation{% else %}Your enquiry has been received.{% endif %}</h1>
       <p>Thank you, {{ lead.first_name }}. Your answers are saved as an enquiry with {{ lead.company.name }}. You are still a lead: No patient account, login or medical record has been created.</p>
     </header>
 
-    {% if demo_screening %}
-      <aside class="questionnaire-callout questionnaire-callout--warm"><span class="questionnaire-badge questionnaire-badge--blue">Prototype</span><div><strong>This screening result is for testing, not clinical approval.</strong><p>A clinician must decide whether treatment is suitable. Online payment is not connected yet, so no money can be taken.</p></div></aside>
-    {% endif %}
-
-    {% if not can_continue %}
+    {# Declined by the practice's screening rules (Screening Setup, 28 Nov 2026): their message and the reasons, and no booking. #}
+    {% if declined %}
+      <section class="questionnaire-card questionnaire-checkout-summary" aria-labelledby="decline-heading">
+        <h2 id="decline-heading">Why We Can’t Book a Consultation</h2>
+        <p>{{ decline_message|linebreaksbr }}</p>
+        {% if screening_reasons %}<ul class="questionnaire-reasons">{% for reason in screening_reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
+      </section>
+    {% elif not can_continue %}
       <section class="questionnaire-card questionnaire-checkout-summary" aria-labelledby="review-heading">
         <h2 id="review-heading">A Practice Review Is Needed Before Proceeding</h2>
         <p>Your submitted information is available to the practice’s authorised team. This questionnaire is not a diagnosis or a prescribing decision.</p>
@@ -26,7 +29,7 @@
     {% endif %}
 
     <div class="questionnaire-result-grid">
-      <div class="questionnaire-result-column">
+      {% if not declined %}<div class="questionnaire-result-column">
         <section class="questionnaire-card" aria-labelledby="pricing-heading">
           <h2 class="questionnaire-kicker" id="pricing-heading">What You Pay for the Initial Consult</h2>
           <dl class="questionnaire-price-list">
@@ -53,11 +56,11 @@
           <p>A prescription is not guaranteed. Your doctor makes that decision at the consultation.</p>
           <p>We do not claim from medical aid directly. An invoice for the consultation can be requested for you to submit yourself.</p>
         </section>
-      </div>
+      </div>{% endif %}
       <aside class="questionnaire-result-column">
         <section class="questionnaire-card" aria-labelledby="next-step-heading">
           <h2 class="questionnaire-kicker" id="next-step-heading">Next Step</h2>
-          <p>{% if can_continue %}Choose a consultation time and create your login. Online payment is not connected yet, so card and EFT payments cannot be completed.{% else %}Your enquiry remains with {{ lead.company.name }} for review. You can correct your answers below.{% endif %}</p>
+          <p>{% if can_continue %}Choose a consultation time and create your login. Online payment is not connected yet, so card and EFT payments cannot be completed.{% elif declined %}If one of your answers was wrong, you can change it below.{% else %}Your enquiry remains with {{ lead.company.name }} for review. You can correct your answers below.{% endif %}</p>
           <div class="questionnaire-next-step">
             {% if can_continue %}<a class="questionnaire-button" href="{% url 'portal:questionnaire-checkout' %}">Book Your Consultation{% if pricing %} · R{{ pricing.initial_consult_fee|floatformat:"-2" }}{% endif %}</a>{% endif %}
             <a class="questionnaire-button questionnaire-button--secondary" href="{% url 'portal:questionnaire' %}?edit=1">Change an Answer</a>
@@ -78,7 +81,7 @@
             </form>
           {% endif %}
         </section>
-        <section class="questionnaire-card" aria-labelledby="review-cycle-heading">
+        {% if not declined %}<section class="questionnaire-card" aria-labelledby="review-cycle-heading">
           <h2 class="questionnaire-kicker" id="review-cycle-heading">Your Review Cycle</h2>
           <dl class="questionnaire-review-list">
             <div><dt>Medication ships</dt><dd>{{ treatment_ships|default:'Confirmed by the practice' }}</dd></div>
@@ -86,7 +89,7 @@
             <div><dt>Follow-up cost</dt><dd>Included</dd></div>
           </dl>
           <p>If treatment is prescribed, ongoing reviews keep your authorisation current. The practice confirms your treatment and delivery plan with you.</p>
-        </section>
+        </section>{% endif %}
       </aside>
     </div>
   </section>

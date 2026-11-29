@@ -34,16 +34,15 @@ from .services import record_audit
 
 CONSULT_MINUTES = 30
 BOOKING_DAYS = 90
-DEMO_RULES_VERSION = 'prototype-rev2.6-demo'
 PAYMENT_METHODS = (('card', 'Card'), ('eft', 'Instant EFT'))
 PAYMENT_UNAVAILABLE = 'Online payment is not connected yet, so no payment was taken. Your enquiry is still saved.'
 ACCOUNT_EXISTS = 'An account already uses this email address. Sign in with it, then return to this checkout.'
 
 
 def can_check_out(lead, questionnaire):
-    return bool(settings.DEBUG and questionnaire and
-                questionnaire.answers.get('screening_rules_version') == DEMO_RULES_VERSION and
-                lead.screening_status == Lead.ScreeningStatus.CLEARED and
+    """Booking is open to anyone the practice's screening rules let continue (Screening Setup), on every site since
+    28 Nov 2026, not only with DEBUG on. Paying still needs the test code until card payment is connected."""
+    return bool(questionnaire and lead.screening_status == Lead.ScreeningStatus.CLEARED and
                 lead.stage not in (Lead.Stage.CONVERTED, Lead.Stage.CLOSED) and not lead.converted_patient_id)
 
 
