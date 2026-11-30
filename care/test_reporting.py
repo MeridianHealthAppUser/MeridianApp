@@ -339,9 +339,8 @@ class ReportAnalyticsTests(ReportingFixture):
 class ActivityStatementTests(ReportingFixture):
     def test_counts_consults_that_took_place_owned_messages_and_reviews_with_explicit_decimal_rates(self):
         self.appointment()
-        self.appointment(appointment_type='review')
-        self.appointment(appointment_type='follow_up')
-        self.appointment(appointment_type='ad_hoc')
+        for _ in range(3):
+            self.appointment(appointment_type='follow_up')
         # A past booking not marked completed still took place; cancelled and no-show ones didn't.
         for status in ('booked', 'cancelled', 'no_show'):
             self.appointment(status=status)
@@ -393,14 +392,14 @@ class ActivityStatementTests(ReportingFixture):
     def test_changed_source_requires_refresh_before_approval_and_refresh_keeps_original_rates(self):
         self.appointment()
         statement = self.statement()
-        self.appointment(appointment_type='review')
+        self.appointment(appointment_type='follow_up')
         with self.assertRaises(ValidationError):
             approve_activity_statement(statement=statement, actor=self.super_admin,
                 expected_updated=statement.updated_at.isoformat(), confirm=True)
         refreshed = refresh_activity_statement(statement=statement, actor=self.super_admin,
                                                 expected_updated=statement.updated_at.isoformat())
         self.assertEqual(refreshed.rates, RATES)
-        # A six-month review is a follow-up consult: 100 + 25.
+        # An initial consult and a follow-up: 100 + 25.
         self.assertEqual(refreshed.amount, Decimal('125.00'))
         approved = approve_activity_statement(statement=refreshed, actor=self.super_admin,
             expected_updated=refreshed.updated_at.isoformat(), confirm=True)

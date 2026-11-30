@@ -69,8 +69,11 @@ class VersionOneTests(TestCase):
             field = EligibilityQuestionnaireForm.base_fields[key]
             self.assertEqual([o['value'] for o in by_key[key]['options']], [v for v, _ in field.choices])
             self.assertEqual(by_key[key]['required'], field.required)
-        # A point-in-time check of Version 1 against today's Lead.HEARD_FROM.
-        self.assertEqual([(o['value'], o['label']) for o in by_key['heard_from']['options']], list(Lead.HEARD_FROM))
+        # Version 1 has today's sources but Google (Search Results), in their wording before Title Case (29 Nov 2026,
+        # migration 0075).
+        sources = importlib.import_module('care.migrations.0075_heard_from_google_search')
+        self.assertEqual([(o['value'], o['label']) for o in by_key['heard_from']['options']], list(sources.OLD_SOURCES))
+        self.assertEqual(list(sources.SOURCES), list(Lead.HEARD_FROM))
 
     def test_migration_copy_matches_module(self):
         # Version 1 as 0071 froze it, with 0073's outcomes in place of flags (28 Nov 2026), is the module's Version 1.
@@ -92,6 +95,56 @@ class VersionOneTests(TestCase):
         before = ScreeningFormVersion.objects.count(), ScreeningQuestion.objects.count()
         migration.create_version_1(django_apps, None)
         self.assertEqual((ScreeningFormVersion.objects.count(), ScreeningQuestion.objects.count()), before)
+
+
+class GoogleSearchSourceTests(TestCase):
+    """How did you hear about us? gains Google (Search Results) (James, 29 Nov 2026)."""
+
+    def setUp(self):
+        self.company = Company.objects.create(name='Source Practice', slug='source-practice')
+        self.live = live_version(self.company)  # Version 1, as set up before the source was added.
+
+    def sources(self, version):
+        return [(option['value'], option['label']) for option in version.questions.get(key='heard_from').options]
+
+    def test_the_form_offers_it_after_the_sponsored_link_all_in_title_case(self):
+        field = EligibilityQuestionnaireForm(version=self.live).fields['heard_from']
+        self.assertEqual([label for _, label in field.choices], ['Google (Sponsored Link)', 'Google (Search Results)',
+                                                                  'AI Overview', 'Word of Mouth', 'Facebook', 'Instagram'])
+
+    def test_migration_brings_the_live_and_draft_forms_up_to_date_once_and_leaves_superseded_ones(self):
+        from django.contrib.auth import get_user_model
+
+        from care.screening import start_draft
+        migration = importlib.import_module('care.migrations.0075_heard_from_google_search')
+        Status = ScreeningFormVersion.Status
+        old = ScreeningFormVersion.objects.create(company=self.company, number=9, status=Status.SUPERSEDED)
+        ScreeningQuestion.objects.create(company=self.company, version=old, key='heard_from', tier='core', answer_type='multiple',
+                                         label='How did you hear about us?', position=91,
+                                         options=[{'value': 'google', 'label': 'Google (sponsored link)', 'outcome': 'continue', 'reason': ''}])
+        draft = start_draft(company=self.company, actor=get_user_model().objects.create_user(email='source-admin@example.com'))
+        question = draft.questions.get(key='heard_from')
+        question.options = [dict(option, outcome='review', reason='Ask about it.') if option['value'] == 'instagram' else option
+                            for option in question.options]
+        question.save()
+        migration.add_option(django_apps, None)
+        migration.add_option(django_apps, None)
+        expected = list(Lead.HEARD_FROM)
+        self.assertEqual((self.sources(self.live), self.sources(draft), self.sources(old)),
+                         (expected, expected, [('google', 'Google (sponsored link)')]))
+        # Each answer keeps its outcome.
+        self.assertEqual(draft.questions.get(key='heard_from').options[-1],
+                         {'value': 'instagram', 'label': 'Instagram', 'outcome': 'review', 'reason': 'Ask about it.'})
+        migration.remove_option(django_apps, None)
+        self.assertEqual((self.sources(self.live), self.sources(draft)), (list(migration.OLD_SOURCES), list(migration.OLD_SOURCES)))
+
+    def test_staff_read_its_name_on_a_form_answered_before_the_version_had_it(self):
+        from care.screening import display_answers
+        lead = Lead.objects.create(company=self.company, first_name='A', last_name='B', email='source@example.com')
+        questionnaire = ScreeningQuestionnaire.objects.create(company=self.company, lead=lead, form_version=self.live,
+                                                              answers={'heard_from': ['google_search', 'instagram']})
+        row = next(row for row in display_answers(questionnaire) if row['label'] == 'How did you hear about us?')
+        self.assertEqual(row['value'], 'Google (Search Results), Instagram')
 
 
 class BuilderServiceTests(TestCase):

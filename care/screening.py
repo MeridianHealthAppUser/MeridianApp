@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from practices.models import Company
 
-from .models import ScreeningFormVersion, ScreeningQuestion
+from .models import Lead, ScreeningFormVersion, ScreeningQuestion
 from .screening_v1 import VERSION_1_NOTE, VERSION_1_QUESTIONS
 
 MOVABLE_CORE_KEYS = ('adult', 'weight_related_condition', 'pregnancy', 'thyroid_history', 'pancreatitis')
@@ -111,11 +111,14 @@ _YES_NO_LABELS = {'yes': 'Yes', 'no': 'No', 'unsure': 'Not sure'}
 NOT_RECORDED = 'Not recorded'
 
 
-def _display_value(question, value):
-    """One saved answer as staff read it: option labels from the answered version, text as typed."""
+def _display_value(question, value, labels=None):
+    """One saved answer as staff read it: option labels from the answered version (over any labels given), text as
+    typed."""
     if value in (None, '', []):
         return NOT_RECORDED
-    labels = dict(_YES_NO_LABELS) if question is None or question.answer_type in ('yes_no', 'yes_no_unsure') else {}
+    labels = dict(labels or {})
+    if question is None or question.answer_type in ('yes_no', 'yes_no_unsure'):
+        labels.update(_YES_NO_LABELS)
     if question is not None:
         labels.update({option.get('value'): option.get('label', option.get('value')) for option in question.options})
     if isinstance(value, list):
@@ -160,7 +163,9 @@ def display_answers(questionnaire):
         add(question.label, _display_value(question, value), question.key)
     for key, fallback in (('health_context', 'Chronic medication and allergies'), ('heard_from', 'How did you hear about us?')):
         question = by_key.get(key)
-        add(question.label if question else fallback, _display_value(question, answers.get(key)), key)
+        # The form ticks sources from Lead.HEARD_FROM, so one added since the version was set up still reads by name.
+        sources = dict(Lead.HEARD_FROM) if key == 'heard_from' else None
+        add(question.label if question else fallback, _display_value(question, answers.get(key), sources), key)
     return rows
 
 

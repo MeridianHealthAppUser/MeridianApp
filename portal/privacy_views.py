@@ -16,7 +16,7 @@ from django.views import View
 from django.views.decorators.cache import never_cache
 
 from care.models import (
-    AuditEvent, ConsentDocument, ConsentRecord, PatientCommunicationPreference, PatientDataRequest,
+    AuditEvent, ConsentDocument, PatientCommunicationPreference, PatientDataRequest,
     PatientDataRequestReply, PracticeSettings,
 )
 from care.privacy import (
@@ -95,26 +95,13 @@ def filtered_requests(request, queryset):
 
 
 class PatientProfileView(PatientCarePage):
-    """Personal details, account controls, care-email preferences and consents.
-    Requests to change personal details go to practice administrators through secure messaging.
+    """Personal details, account controls and care-email preferences. Recorded consents aren't listed (Dr Czech,
+    29 Nov 2026); staff see them on the enquiry. Requests to change personal details go to practice administrators
+    through secure messaging.
     The data request dialog stays for request a correction on the medical profile; the list isn't shown."""
 
     def preference(self):
         return PatientCommunicationPreference.objects.filter(company=self.patient_company, patient=self.patient).first()
-
-    def consents(self):
-        """Recorded consents, each with the text Read opens: the version accepted, or for an older record without
-        one, the practice's current published document of that kind."""
-        consents = list(ConsentRecord.objects.filter(company=self.patient_company, patient=self.patient)
-                        .select_related('document').order_by('-created_at', '-pk'))
-        published = {}
-        for consent in consents:
-            if consent.document is None and consent.consent_type not in published:
-                published[consent.consent_type] = ConsentDocument.objects.filter(
-                    company=self.patient_company, kind=consent.consent_type, is_active=True,
-                    effective_from__lte=timezone.localdate()).order_by('-effective_from', '-created_at', '-pk').first()
-            consent.text = consent.document or published[consent.consent_type]
-        return consents
 
     def display(self, request, request_form=None, change_form=None, withdrawal_errors=()):
         """A form that didn't save is shown again with its own signed context; the other gets a fresh one."""
@@ -140,7 +127,7 @@ class PatientProfileView(PatientCarePage):
             can_withdraw_marketing=bool(preference and preference.marketing_enabled),
             withdrawal_context=privacy_context(request, self.patient_company, 'marketing-withdrawal', record_id=self.patient.pk),
             withdrawal_errors=withdrawal_errors,
-            consents=self.consents(), journey_emails=not (preference and preference.journey_emails_off_at))
+            journey_emails=not (preference and preference.journey_emails_off_at))
         return render(request, 'portal/patient_profile.html', context)
 
     def get(self, request):
@@ -172,7 +159,7 @@ class PatientProfileView(PatientCarePage):
             return self.display(request, withdrawal_errors=error.messages)
         messages.success(request, 'Your marketing consent has been withdrawn. Your care-email preference is unchanged.'
             if changed else 'Marketing messages are already turned off.')
-        return redirect(f"{reverse('portal:patient-profile')}#profile-consents")
+        return redirect(f"{reverse('portal:patient-profile')}#profile-journeys")
 
     def send_details_change(self, request):
         form = DetailsChangeForm(request.POST, auto_id='details_%s')
@@ -373,10 +360,9 @@ class PolicyCreateView(PrivacyStaffPage):
             add_error(form, error)
             valid = False
         if valid:
-            values = form.cleaned_data.copy()
-            values['confirmed'] = values.pop('confirm_publication')
             try:
-                document, created = publish_policy_version(actor=request.user, company=self.company, request=request, **values)
+                document, created = publish_policy_version(actor=request.user, company=self.company, request=request,
+                                                           **form.cleaned_data)
             except ValidationError as error:
                 add_error(form, error)
             else:

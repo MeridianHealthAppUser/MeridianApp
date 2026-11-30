@@ -38,32 +38,6 @@
     </section>
   </div>
 
-  <section class="console-card patient-page-section" id="profile-consents" aria-labelledby="profile-consents-heading">
-    <header class="console-card__header"><div class="console-card__heading"><h2 id="profile-consents-heading">Recorded Consent</h2></div></header>
-    <div class="console-card__body">
-      {% if withdrawal_errors %}<div role="alert">{% for error in withdrawal_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-      <ul class="patient-consent-list">
-        {% for consent in consents %}
-          <li>
-            <div><strong>{{ consent.get_consent_type_display }}</strong><small>Version {{ consent.document_version }} · {% if consent.accepted %}Accepted{% else %}Not accepted{% endif %}{% if consent.accepted_at %} · {{ consent.accepted_at|date:"j M Y" }}{% endif %}</small></div>
-            {# Read opens the text in a dialog. Without scripts, or with no text on record, it goes to the published page: the treatment terms on Terms, the rest on Privacy. #}
-            <a class="console-button console-button--secondary" href="{% if consent.consent_type == 'telehealth' %}{% url 'portal:public-terms' %}{% else %}{% url 'portal:public-privacy' %}{% endif %}?practice={{ patient_company.pk }}#document-{{ consent.consent_type }}"{% if consent.text %} data-modal-open="consent-text-{{ consent.pk }}" aria-haspopup="dialog"{% endif %} aria-label="Read the {{ consent.get_consent_type_display|lower }}">Read</a>
-          </li>
-        {% empty %}
-          <li><div class="patient-empty">No consent records available here yet.</div></li>
-        {% endfor %}
-      </ul>
-      {% if can_withdraw_marketing %}
-        <p class="patient-small">Your saved preference allows marketing messages. You can withdraw it here without changing emails about your care or your recorded consent history.</p>
-        <form class="patient-card-actions" method="post" action="{% url 'portal:patient-profile' %}">
-          {% csrf_token %}<input type="hidden" name="section" value="withdraw-marketing">
-          <input type="hidden" name="privacy_context" value="{{ withdrawal_context }}">
-          <button class="console-button console-button--secondary" type="submit">Withdraw Marketing Consent</button>
-        </form>
-      {% endif %}
-    </div>
-  </section>
-
   <section class="console-card patient-page-section" id="profile-journeys" aria-labelledby="profile-journeys-heading">
     <header class="console-card__header"><div class="console-card__heading"><h2 id="profile-journeys-heading">Emails About Your Care</h2><p>Guidance and useful information as your treatment progresses. Emails about appointments, messages and payments will always be sent.</p></div></header>
     <div class="console-card__body">
@@ -77,6 +51,16 @@
           <button class="console-button console-button--primary" type="submit">Save Preferences</button>
         </div>
       </form>
+      {# Recorded Consent is no longer shown here (Dr Czech, 29 Nov 2026). A patient with marketing still on can withdraw it here. #}
+      {% if withdrawal_errors %}<div role="alert">{% for error in withdrawal_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+      {% if can_withdraw_marketing %}
+        <p class="patient-small">Your saved preference allows marketing messages. You can withdraw it here without changing emails about your care.</p>
+        <form class="patient-card-actions" method="post" action="{% url 'portal:patient-profile' %}">
+          {% csrf_token %}<input type="hidden" name="section" value="withdraw-marketing">
+          <input type="hidden" name="privacy_context" value="{{ withdrawal_context }}">
+          <button class="console-button console-button--secondary" type="submit">Withdraw Marketing Consent</button>
+        </form>
+      {% endif %}
     </div>
   </section>
 
@@ -98,17 +82,6 @@
       </form>
     </div>
   </dialog>
-
-  {% for consent in consents %}{% if consent.text %}
-    <dialog class="app-dialog app-dialog--wide" id="consent-text-{{ consent.pk }}" aria-labelledby="consent-text-{{ consent.pk }}-title">
-      <div class="app-dialog__body">
-        <h2 id="consent-text-{{ consent.pk }}-title">{{ consent.text.title }}</h2>
-        <p class="app-dialog__sub">{{ consent.get_consent_type_display }} · Version {{ consent.text.version }} · Effective {{ consent.text.effective_from|date:"j F Y" }}{% if consent.text.pk != consent.document_id %} · The practice’s current version{% endif %}</p>
-        <div class="patient-document" tabindex="0">{{ consent.text.body }}</div>
-        <div class="app-dialog__actions"><button class="console-button console-button--primary" type="button" data-dialog-close autofocus>Close</button></div>
-      </div>
-    </dialog>
-  {% endif %}{% endfor %}
 
   {# Opened by ?request=1, from request a correction on the medical profile; it stays open to show a mistake. #}
   <dialog class="app-dialog" id="new-data-request" aria-labelledby="new-data-request-title"{% if request_dialog_open %} open{% endif %}>

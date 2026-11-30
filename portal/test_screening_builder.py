@@ -200,10 +200,10 @@ class ScreeningBuilderTests(BillingFixture):
         self.assertContains(page, 'title="Patient preview"')
         self.assertContains(page, 'data-preview-open')
         self.assertContains(page, 'js/screening_builder.js?v=20261129a')
-        self.assertContains(page, 'css/screening_builder.css?v=20261129a')
+        self.assertContains(page, 'css/screening_builder.css?v=20261130a')
         self.assertContains(page, 'data-preview-slot')
         self.assertContains(page, 'id="screening-preview-dialog"')
-        for text in ('The app needs these', 'Used for BMI', 'Wording comes from Policy versions',
+        for text in ('The app needs these', 'Used for BMI', 'Wording comes from Policy Versions',
                      'choose what each answer leads to', 'The medical profile uses this answer', '>Core<'):
             self.assertContains(page, text)
 
@@ -243,6 +243,9 @@ class ScreeningBuilderTests(BillingFixture):
         page = self.client.get(reverse('portal:screening-draft'), {'q': 'rules'})
         self.assertContains(page, 'data-panel-for="rules"')
         self.assertContains(page, 'BMI Limits and Decline Message')
+        # No drag handle, so no space for one, and each rule on its own line that wraps (30 Nov 2026).
+        self.assertContains(page, '<li class="screening-row screening-row--plain is-selected" data-fixed-key="rules">')
+        self.assertContains(page, '<span class="screening-row__type screening-row__rule">Below BMI 27:', count=1)
         url = reverse('portal:screening-rules-save')
         rules = {'draft_id': draft.pk, 'bmi_minimum': '26.5', 'bmi_below_outcome': 'decline', 'bmi_condition_below': '31',
                  'bmi_condition_outcome': 'review', 'decline_message': '  Sorry, not this time.  '}

@@ -152,7 +152,7 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         self.assertEqual({key: event.metadata[key] for key in ('type_from', 'type_to', 'minutes_from', 'minutes_to')},
                          {'type_from': 'follow_up', 'type_to': 'initial', 'minutes_from': 15, 'minutes_to': 30})
 
-    def test_edit_appointment_refuses_no_change_a_length_that_clashes_and_a_type_an_administrator_cannot_book(self):
+    def test_edit_appointment_refuses_no_change_a_length_that_clashes_and_a_type_that_is_gone(self):
         appointment = self.appointment(appointment_type='follow_up', duration_minutes=15)
         self.appointment(patient=self.other_patient, starts_at=self.starts_at + timedelta(minutes=15))  # The doctor's next.
         self.login(self.admin)
@@ -166,14 +166,12 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         appointment.refresh_from_db()
         self.assertEqual((appointment.starts_at, appointment.appointment_type, appointment.duration_minutes),
                          (self.starts_at, 'follow_up', 15))
-        # A six-month review keeps its type in an administrator's list; a doctor chooses from every type.
-        review = self.appointment(appointment_type='review', starts_at=self.starts_at + timedelta(days=1))
-        page = self.client.get(self.url('appointment-detail', review.pk))
-        self.assertEqual([value for value, _ in page.context['time_form'].fields['appointment_type'].choices],
-                         ['initial', 'follow_up', 'review'])
-        self.login(self.doctor)
-        page = self.client.get(self.url('appointment-detail', review.pk))
-        self.assertEqual(len(page.context['time_form'].fields['appointment_type'].choices), 4)
+        # Initial consultations and follow-ups are the only types, for administrators and doctors (Dr Czech, 29 Nov 2026).
+        for actor in (self.admin, self.doctor):
+            self.login(actor)
+            page = self.client.get(self.url('appointment-detail', appointment.pk))
+            self.assertEqual([value for value, _ in page.context['time_form'].fields['appointment_type'].choices],
+                             ['initial', 'follow_up'])
 
     def test_booking_is_standalone_and_requires_signed_context(self):
         self.login(self.admin)

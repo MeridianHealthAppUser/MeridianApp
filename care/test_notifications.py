@@ -287,7 +287,7 @@ class AppointmentNotificationTests(NotificationTestCase):
     def test_reminders_go_once_to_the_patient_and_doctor_the_day_before(self):
         soon = timezone.now() + timedelta(hours=23, minutes=50)
         appointment = Appointment.objects.create(company=self.company, patient=self.patient, clinician=self.doctor,
-                                                 starts_at=soon, duration_minutes=15, appointment_type='review')
+                                                 starts_at=soon, duration_minutes=15, appointment_type='initial')
         Appointment.objects.create(company=self.company, patient=self.patient, clinician=self.doctor,
                                    starts_at=timezone.now() + timedelta(hours=26), duration_minutes=15)
         Appointment.objects.create(company=self.company, patient=self.patient, clinician=self.colleague,
@@ -300,7 +300,7 @@ class AppointmentNotificationTests(NotificationTestCase):
         patient = sent['nadia@notify.test']
         self.assertEqual(patient.subject, f'Reminder: your appointment on {when}')
         self.assertIn('This is a reminder of your upcoming appointment.', patient.body)
-        self.assertIn('Appointment: Six-month review', patient.body)
+        self.assertIn('Appointment: Initial consultation', patient.body)
         # Patients have no page for one appointment (Dr Czech, Nov 2026): the room is joined from My Appointments, and
         # nothing here invites a cancellation.
         self.assertIn('Your meeting room opens 15 minutes before your appointment. Join it from My Appointments in the '

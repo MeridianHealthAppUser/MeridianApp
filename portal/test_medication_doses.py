@@ -1,7 +1,9 @@
 """Doses in the Pharmacy catalogue: what doctors prescribe, the pen it comes in, how often it is sent and what it costs."""
 
-from datetime import timedelta
+import functools
+from datetime import datetime, time, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -133,6 +135,18 @@ class DoseCatalogueTests(DoseTestData, TestCase):
         self.assertEqual((self.tirz.dispatch_weeks, self.tirz.price), (1, Decimal('3100.00')))
 
 
+def after_the_order_cutoff(test):
+    """Runs a test at 16:00 today, after the Monday 15:00 order cut-off. Paid on a Monday morning, the first pens go
+    out the next day, in the same week, so the prescription and payment fall in week 1 and there's no week 0. Pinning
+    the time makes the test pass whatever time it runs at (30 Nov 2026)."""
+    @functools.wraps(test)
+    def run(self):
+        now = timezone.make_aware(datetime.combine(timezone.localdate(), time(16)))
+        with mock.patch('django.utils.timezone.now', return_value=now):
+            return test(self)
+    return run
+
+
 @override_settings(MULTI_PRACTICE_ENABLED=True)
 class DoseSupplyAndPriceTests(DoseTestData, TestCase):
     def send(self, pen, dose, on, quantity=1, dispatched=False):
@@ -181,6 +195,7 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
     def weeks(self, timeline):
         return timeline['weeks']
 
+    @after_the_order_cutoff
     def test_my_treatment_shows_the_dose_pens_week_and_next_parcel_and_a_weekly_timeline(self):
         from .patient_summary import treatment_timeline
 
@@ -239,6 +254,7 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
         self.assertEqual([len(week['parcels']) for week in weeks], [0, 1, 0] + [1] * 22)
         self.assertEqual(sum(len(week['events']) for week in weeks), 1)
 
+    @after_the_order_cutoff
     def test_the_timeline_shows_the_doctor_increasing_the_dose_from_a_week(self):
         from care.prescriptions import change_prescription, current_prescription
 

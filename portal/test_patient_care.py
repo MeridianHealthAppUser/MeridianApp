@@ -78,7 +78,7 @@ class PatientCareTests(TestCase):
 
     def create_appointment(self, **changes):
         values = dict(company=self.company, patient=self.patient, clinician=self.doctor,
-                      starts_at=self.starts_at, duration_minutes=15, appointment_type=Appointment.Type.REVIEW)
+                      starts_at=self.starts_at, duration_minutes=15, appointment_type=Appointment.Type.INITIAL)
         values.update(changes)
         return Appointment.objects.create(**values)
 
@@ -189,16 +189,16 @@ class PatientCareTests(TestCase):
         self.assertEqual(listed(when='month'), [started, soon] if later.starts_at.month != now.month else [started, soon, later])
         self.assertEqual(listed(clinician=self.other_doctor.pk), [later])
         self.assertEqual(listed(type='follow_up'), [started, soon])
-        self.assertEqual(listed(type=['follow_up', 'review']), [started, soon, later])
+        self.assertEqual(listed(type=['follow_up', 'initial']), [started, soon, later])
         # The next consult's banner sits on top, as on My Treatment (the one under way, until it ends).
         top = self.client.get(self.url('patient-appointments'))
         self.assertEqual(top.context['next_consult'], started)
         self.assertContains(top, '>Your Next Consult</p>')
-        page = self.client.get(self.url('patient-appointments'), {'tab': 'past', 'clinician': self.other_doctor.pk, 'type': 'review'})
+        page = self.client.get(self.url('patient-appointments'), {'tab': 'past', 'clinician': self.other_doctor.pk, 'type': 'initial'})
         self.assertContains(page, '<h2 id="patient-appointments-heading">My Appointments</h2>', html=True)
         # The tabs keep the filters; the filters (and Clear) keep the tab.
-        tabs = f'{self.url("patient-appointments")}?clinician={self.other_doctor.pk}&amp;type=review'
-        past_tab = f'{self.url("patient-appointments")}?tab=past&amp;clinician={self.other_doctor.pk}&amp;type=review'
+        tabs = f'{self.url("patient-appointments")}?clinician={self.other_doctor.pk}&amp;type=initial'
+        past_tab = f'{self.url("patient-appointments")}?tab=past&amp;clinician={self.other_doctor.pk}&amp;type=initial'
         # The same pill tabs as Purchasing's.
         self.assertContains(page, f'<nav class="patient-order-subtabs" aria-label="Appointments"><a href="{tabs}">Upcoming</a>'
                                   f'<a href="{past_tab}" class="is-active" aria-current="page">Past</a></nav>')

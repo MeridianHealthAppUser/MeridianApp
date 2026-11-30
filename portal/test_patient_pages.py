@@ -459,13 +459,13 @@ class PatientStandalonePagesTests(TestCase):
         self.assertContains(response, f'<a class="console-button console-button--secondary" href="{reverse("accounts:password-change")}">Change Password</a>', html=True)
         self.assertContains(response, f'action="{reverse("accounts:logout")}"')
         self.assertContains(response, '<button class="console-button patient-button--red" type="submit">Sign Out</button>', html=True)
-        # Compact account controls follow personal details, then consents and care emails.
+        # Compact account controls follow personal details, then care emails. Recorded Consent isn't shown (Dr Czech, 29 Nov 2026).
         html = response.content.decode()
-        headings = ('Personal Details', 'Recorded Consent', 'Emails About Your Care')
+        headings = ('Personal Details', 'Emails About Your Care')
         self.assertEqual([html.index(f'>{heading}</h2>') for heading in headings],
                          sorted(html.index(f'>{heading}</h2>') for heading in headings))
         for removed in ('Your Practice Access', 'Your recent account activity', 'Questions about your information',
-                        'Title and contact details', 'Recorded Consents', 'Optional marketing communications',
+                        'Title and contact details', 'Recorded Consent', 'Optional marketing communications',
                         'Account created', 'Last sign-in', 'Password last changed', 'Last reset with Forgot Password',
                         'My data requests'):
             self.assertNotContains(response, removed)

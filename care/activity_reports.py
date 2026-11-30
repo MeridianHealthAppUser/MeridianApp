@@ -2,8 +2,7 @@
 
 On the 25th, each doctor's activity from the 25th of the month before to the 24th, at the practice's rates, is emailed
 to the address set in Insights > Activity statements > Monthly reports and kept there as a log (ActivityReport). For
-each clinician: new consults, follow-up consults (follow-ups, six-month reviews and ad-hoc), messages answered in
-patient conversations and blood results they marked reviewed, each at its rate, and their total payout; then the total
+each clinician: new consults, follow-up consults, messages answered in patient conversations and blood results they marked reviewed, each at its rate, and their total payout; then the total
 for everyone. What counts is care.reporting.doctor_activity: a consult counts when it takes place, unless cancelled or
 missed, so a booking cancelled later never counts. How many of them were marked completed is shown beside it, for
 information only. Demo patients never count. Nothing is paid here.

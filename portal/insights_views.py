@@ -27,8 +27,8 @@ from .views import StaffCompanyRequiredMixin
 from .workflow_context import make_workflow_context, validate_workflow_context
 
 MEDICINE_LABELS = dict(MEDICINES)
-FIGURE_COLUMNS = ((InsightFigure.Metric.NEW_BOOKINGS, 'New bookings'), (InsightFigure.Metric.GOOGLE, 'Google'),
-                  (InsightFigure.Metric.AI_OVERVIEW, 'AI overview'), (InsightFigure.Metric.WORD_OF_MOUTH, 'Word of mouth'),
+FIGURE_COLUMNS = ((InsightFigure.Metric.NEW_BOOKINGS, 'New Bookings'), (InsightFigure.Metric.GOOGLE, 'Google'),
+                  (InsightFigure.Metric.AI_OVERVIEW, 'AI Overview'), (InsightFigure.Metric.WORD_OF_MOUTH, 'Word of Mouth'),
                   (InsightFigure.Metric.FACEBOOK, 'Facebook'), (InsightFigure.Metric.INSTAGRAM, 'Instagram'))
 
 

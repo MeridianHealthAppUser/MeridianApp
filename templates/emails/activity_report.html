@@ -28,6 +28,6 @@
         </table>
 {% empty %}        <p style="margin:0 0 16px;">No clinicians are set up in the practice.</p>
 {% endfor %}        <p style="margin:4px 0 20px;font-size:17px;font-weight:700;">Total for all doctors: <span style="white-space:nowrap;">{{ total }}</span></p>
-        <p style="margin:0 0 16px;font-size:14px;color:#506e7c;">A consult counts when it took place, unless it was cancelled or a no-show. Follow-up consults include six-month reviews and ad-hoc consults. Messages answered are the doctor’s messages to patients; blood results reviewed are blood tests they marked reviewed. The same figures are attached as a spreadsheet.</p>
+        <p style="margin:0 0 16px;font-size:14px;color:#506e7c;">A consult counts when it took place, unless it was cancelled or a no-show. Messages answered are the doctor’s messages to patients; blood results reviewed are blood tests they marked reviewed. The same figures are attached as a spreadsheet.</p>
         {% include 'emails/button.html' with label='Open the report' %}
 {% endblock %}

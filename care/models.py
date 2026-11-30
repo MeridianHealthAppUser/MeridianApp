@@ -224,8 +224,11 @@ class Lead(CompanyScopedModel):
     stage = models.CharField(max_length=20, choices=Stage.choices, default=Stage.QUESTIONNAIRE)
     converted_patient = models.OneToOneField(Patient, null=True, blank=True, on_delete=models.SET_NULL, related_name='source_lead')
     # How did you hear about us? on the screening form (answers['heard_from']), for Insights' sources of bookings.
-    HEARD_FROM = (('google', 'Google (sponsored link)'), ('ai_overview', 'AI overview'), ('word_of_mouth', 'Word of mouth'),
-                  ('facebook', 'Facebook'), ('instagram', 'Instagram'))
+    # Google (Search Results) added, and every label in Title Case, 29 Nov 2026 (migration 0075 brings the live and draft
+    # screening forms' copy up to date).
+    HEARD_FROM = (('google', 'Google (Sponsored Link)'), ('google_search', 'Google (Search Results)'),
+                  ('ai_overview', 'AI Overview'), ('word_of_mouth', 'Word of Mouth'), ('facebook', 'Facebook'),
+                  ('instagram', 'Instagram'))
     # From the unsubscribe link at the foot of a journey email (care.journeys); the enquiry itself is kept.
     emails_unsubscribed_at = models.DateTimeField(null=True, blank=True)
     screening_flagged = models.BooleanField(default=False)
@@ -805,11 +808,11 @@ class InvoiceLine(CompanyScopedModel):
 
 
 class Appointment(PatientCompanyScopedModel):
+    # Initial consultations and follow-ups only (Dr Czech, 29 Nov 2026): six-month reviews and ad-hoc appointments
+    # became follow-ups (migration 0074).
     class Type(models.TextChoices):
         INITIAL = 'initial', 'Initial consultation'
         FOLLOW_UP = 'follow_up', 'Follow-up'
-        REVIEW = 'review', 'Six-month review'
-        AD_HOC = 'ad_hoc', 'Ad-hoc'
 
     class Status(models.TextChoices):
         BOOKED = 'booked', 'Booked'
@@ -2283,9 +2286,9 @@ class InsightFigure(CompanyScopedModel):
 
     class Metric(models.TextChoices):
         NEW_BOOKINGS = 'new_bookings', 'New patient bookings'
-        GOOGLE = 'source_google', 'Google (sponsored link)'
-        AI_OVERVIEW = 'source_ai_overview', 'AI overview'
-        WORD_OF_MOUTH = 'source_word_of_mouth', 'Word of mouth'
+        GOOGLE = 'source_google', 'Google (Sponsored Link)'
+        AI_OVERVIEW = 'source_ai_overview', 'AI Overview'
+        WORD_OF_MOUTH = 'source_word_of_mouth', 'Word of Mouth'
         FACEBOOK = 'source_facebook', 'Facebook'
         INSTAGRAM = 'source_instagram', 'Instagram'
 

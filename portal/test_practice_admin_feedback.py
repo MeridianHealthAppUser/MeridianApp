@@ -123,20 +123,18 @@ class PracticeAdminCalendarTests(SessionMixin, AppointmentLifecycleFixture):
         page = self.client.get(url)
         self.assertContains(page, 'Add Leave')
 
-    def test_practice_admins_book_only_initial_consultations_and_follow_ups(self):
-        # Six-month reviews and ad-hoc appointments are the clinician's to book (Dr Czech, 4 Nov 2026).
-        self.login(self.admin)
-        page = self.client.get(self.day_url())
-        self.assertEqual([value for value, _ in page.context['booking_form'].fields['appointment_type'].choices if value],
-                         ['initial', 'follow_up'])
-        self.assertNotContains(page, 'Six-month review</option>')
-        response = self.client.post(reverse('portal:appointment-book'), {'appointment_type': 'review'})
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('appointment_type', response.context['form'].errors)
-        self.login(self.super_admin)
-        page = self.client.get(self.day_url())
-        self.assertEqual([value for value, _ in page.context['booking_form'].fields['appointment_type'].choices if value],
-                         ['initial', 'follow_up', 'review', 'ad_hoc'])
+    def test_staff_book_only_initial_consultations_and_follow_ups(self):
+        # Six-month reviews and ad-hoc appointments are gone (Dr Czech, 29 Nov 2026).
+        for actor in (self.admin, self.super_admin):
+            self.login(actor)
+            page = self.client.get(self.day_url())
+            self.assertEqual([value for value, _ in page.context['booking_form'].fields['appointment_type'].choices if value],
+                             ['initial', 'follow_up'])
+            for gone in ('Six-month review', 'Ad-hoc'):
+                self.assertNotContains(page, gone)
+            response = self.client.post(reverse('portal:appointment-book'), {'appointment_type': 'review'})
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('appointment_type', response.context['form'].errors)
 
     def test_day_view_moves_and_cancels_a_booking_in_dialogs_and_comes_back(self):
         appointment = self.appointment(appointment_type='follow_up')

@@ -235,14 +235,12 @@ def policy_title(kind):
     return ConsentDocument.Kind(kind).label
 
 
-def publish_policy_version(*, actor, company, kind, body, effective_from, confirmed, request=None):
+def publish_policy_version(*, actor, company, kind, body, effective_from, request=None):
     """Publish the next version of a policy: numbered after the kind's last one (1, 2, 3) and titled as its kind
     (Dr Czech, 26 Nov 2026). Earlier versions are never changed. The same text and date as the latest version
     publishes nothing (returns it, False)."""
     company = Company.objects.select_for_update().get(pk=company.pk)
     require_privacy_admin(actor, company, policies=True)
-    if confirmed is not True:
-        raise ValidationError('Confirm this version is approved for publication.')
     if not isinstance(body, str):
         raise ValidationError('Supply the approved document text.')
     body = body.strip()

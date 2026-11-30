@@ -1,11 +1,11 @@
 {% comment %}Screening Rules in the editor's list (James, 28 Nov 2026): the version's BMI rules at a glance, opening their panel
    (includes/screening_rules_panel.html). Read-only versions show the decline message here too.{% endcomment %}
-<li class="screening-row{% if selected_key == 'rules' %} is-selected{% endif %}{% if not can_edit %} screening-row--plain{% endif %}" data-fixed-key="rules">
+<li class="screening-row screening-row--plain{% if selected_key == 'rules' %} is-selected{% endif %}" data-fixed-key="rules">
   <strong class="screening-row__label">BMI Limits and Decline Message</strong>
   <span class="screening-row__meta">
-    <span class="screening-row__type">Below BMI {{ rules.bmi_minimum|floatformat:"-1" }}: {{ rules.get_bmi_below_outcome_display }}</span>
-    <span class="screening-row__type">BMI {{ rules.bmi_minimum|floatformat:"-1" }} to {{ rules.bmi_condition_below|floatformat:"-1" }} without a weight-related condition: {{ rules.get_bmi_condition_outcome_display }}</span>
-    {% if not can_edit %}<span class="screening-row__type">Decline message: “{{ rules.decline_message|truncatechars:160 }}”</span>{% endif %}
+    <span class="screening-row__type screening-row__rule">Below BMI {{ rules.bmi_minimum|floatformat:"-1" }}: {{ rules.get_bmi_below_outcome_display }}</span>
+    <span class="screening-row__type screening-row__rule">BMI {{ rules.bmi_minimum|floatformat:"-1" }} to {{ rules.bmi_condition_below|floatformat:"-1" }} without a weight-related condition: {{ rules.get_bmi_condition_outcome_display }}</span>
+    {% if not can_edit %}<span class="screening-row__type screening-row__rule">Decline message: “{{ rules.decline_message|truncatechars:160 }}”</span>{% endif %}
   </span>
   {% if can_edit %}<span class="screening-row__actions"><a class="screening-icon-button" href="{% url 'portal:screening-draft' %}?q=rules" data-screening-edit="rules" title="Edit"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.5 2.5 13.5 5.5 6 13H3v-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="sr-only">Edit the screening rules</span></a></span>{% endif %}
 </li>

@@ -65,6 +65,8 @@
 .screening-row__label { -webkit-box-orient: vertical; color: var(--console-ink); display: -webkit-box; font-size: .84rem; font-weight: 650; grid-area: label; letter-spacing: -.005em; line-height: 1.3; -webkit-line-clamp: 2; overflow: hidden; }
 .screening-row__meta { align-items: center; display: flex; flex-wrap: wrap; gap: .3rem .4rem; grid-area: meta; min-width: 0; }
 .screening-row__type { color: var(--console-muted); font-size: .7rem; font-weight: 600; white-space: nowrap; }
+/* Screening Rules: a line a rule, wrapping inside the card. */
+.screening-row__rule { flex-basis: 100%; line-height: 1.4; min-width: 0; white-space: normal; }
 /* Row actions float over the row's lower right on hover or keyboard focus, so labels and tags keep the full width. */
 .screening-row__actions { align-items: center; background: linear-gradient(to right, transparent, var(--sq-row-bg) 1.1rem); border-radius: 0 .7rem .7rem 0; bottom: .3rem; display: flex; gap: .1rem; grid-area: actions; opacity: 0; padding-left: 1.4rem; pointer-events: none; position: absolute; right: .35rem; transition: opacity .15s ease; }
 .screening-row:is(:hover, :focus-within) .screening-row__actions { opacity: 1; pointer-events: auto; }

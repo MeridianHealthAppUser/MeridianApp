@@ -61,18 +61,11 @@ def labelled_slots(slots, *, patient=False):
     return [dict(slot, label=SLOT_LABELS[slot['state']]) for slot in slots]
 
 
-# What a practice administrator books; six-month reviews and ad-hoc appointments are the clinician's (Dr Czech, 4 Nov 2026).
-PRACTICE_ADMIN_TYPES = (Appointment.Type.INITIAL, Appointment.Type.FOLLOW_UP)
-
-
 def staff_booking_form(company, *args, membership, **kwargs):
-    """The booking form as staff see it: no external meeting link, as the native video room is used, and for a
-    practice administrator, only initial consultations and follow-ups."""
+    """The booking form as staff see it: no external meeting link, as the native video room is used. Everyone books
+    initial consultations and follow-ups, the only types since 29 Nov 2026."""
     form = AppointmentForm(*args, company=company, **kwargs)
     form.fields['video_link'].widget = forms.HiddenInput()
-    if membership.role == membership.Role.PRACTICE_ADMIN:
-        field = form.fields['appointment_type']
-        field.choices = [(value, label) for value, label in field.choices if value in ('', *PRACTICE_ADMIN_TYPES)]
     return form
 
 
@@ -132,8 +125,7 @@ def can_record_attendance(membership, user, appointment, now=None):
 class AppointmentTimeForm(forms.Form):
     """Edit appointment (Change time until Nov 2026): the type, the length, and a date with one of the clinician's free
     quarter hours on it, all starting as the appointment is now, so changing only the type or length keeps its time
-    (19 Nov 2026). Same clinician and patient. A practice administrator chooses Initial consultation or Follow-up, as
-    when booking, or keeps the type it has. Without a type or length, as older forms send, they stay as they are."""
+    (19 Nov 2026). Same clinician and patient. Without a type or length, as older forms send, they stay as they are."""
 
     appointment_type = forms.ChoiceField(label='Appointment type', required=False, choices=Appointment.Type.choices)
     date = forms.DateField(label='Date', widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}))
@@ -144,10 +136,6 @@ class AppointmentTimeForm(forms.Form):
     def __init__(self, *args, appointment, membership, **kwargs):
         super().__init__(*args, **kwargs)
         self.appointment = appointment
-        if membership.role == membership.Role.PRACTICE_ADMIN:
-            self.fields['appointment_type'].choices = [
-                (value, label) for value, label in Appointment.Type.choices
-                if value in PRACTICE_ADMIN_TYPES or value == appointment.appointment_type]
         if appointment.duration_minutes not in BOOKING_DURATIONS:
             self.fields['duration_minutes'].choices = sorted(
                 [*self.fields['duration_minutes'].choices, (appointment.duration_minutes, f'{appointment.duration_minutes} minutes')])

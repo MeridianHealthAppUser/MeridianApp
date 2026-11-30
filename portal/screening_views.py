@@ -32,8 +32,9 @@ from .intake_views import QuestionnaireView
 from .views import StaffCompanyRequiredMixin
 
 CORE_NOTE = 'The medical profile uses this answer'
-LOCKED_BLOCKS = (('Who you are', 'The app needs these'), ('Height and weight', 'Used for BMI'),
-                 ('Before you submit', 'Wording comes from Policy versions'))
+# The questionnaire's fixed sections, named as their headings there.
+LOCKED_BLOCKS = (('Who You Are', 'The app needs these'), ('Height and Weight', 'Used for BMI'),
+                 ('Before You Submit', 'Wording comes from Policy Versions'))
 
 
 class CoreWordingForm(forms.Form):

@@ -8,7 +8,7 @@ before the app) uses it in place of the app's own count for that month and measu
 
 Definitions:
 - A booking is an appointment that wasn't cancelled, counted in the month it is for. New is an initial consultation;
-  Follow-up is every other kind (follow-up, six-month review, ad-hoc). A month with a historical figure for new bookings
+  Follow-up is a follow-up. A month with a historical figure for new bookings
   has no follow-ups: the app's bookings then were tests.
 - Sources come from How did you hear about us? on the screening form, for enquiries that went on to book.
 - A signup is a subscription, counted in the month it starts; its medicine is the one it was prescribed for.
