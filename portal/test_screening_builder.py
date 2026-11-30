@@ -182,7 +182,7 @@ class ScreeningBuilderTests(BillingFixture):
         self.assertEqual(page.status_code, 200)
         self.assertEqual(page['X-Frame-Options'], 'SAMEORIGIN')
         self.assertContains(page, 'Preview, not submitted')
-        self.assertRegex(page.content.decode(), r'<button class="questionnaire-button" type="submit" disabled')
+        self.assertRegex(page.content.decode(), r'type="submit" data-step-submit disabled')
         self.assertEqual(self.client.post(url).status_code, 405)
         self.assertEqual(Lead.objects.count(), before)
 
@@ -203,8 +203,12 @@ class ScreeningBuilderTests(BillingFixture):
         self.assertContains(page, 'css/screening_builder.css?v=20261130a')
         self.assertContains(page, 'data-preview-slot')
         self.assertContains(page, 'id="screening-preview-dialog"')
-        for text in ('The app needs these', 'Used for BMI', 'Wording comes from Policy Versions',
-                     'choose what each answer leads to', 'The medical profile uses this answer', '>Core<'):
+        # The locked fields, named as their steps, and each question's step (30 Nov 2026).
+        for text in ('Personal Information', 'Name, email, contact number, ID or passport number, age and gender',
+                     'Weight, height and the BMI worked out from them', 'A Call From Us',
+                     'Wording comes from Policy Versions', 'whether each answer passes or fails',
+                     'The medical profile uses this answer', '>Core<', 'Answered from Age', 'Step 4 · Health Questions',
+                     'Step 3 · Medical History', 'name="step"'):
             self.assertContains(page, text)
 
     def test_every_question_renders_the_remaining_script_hooks(self):
@@ -226,35 +230,42 @@ class ScreeningBuilderTests(BillingFixture):
                 self.assertEqual(html.count(f'data-screening-panel="{question.key}"'), 1)
                 row_attr = 'data-fixed-key' if question.key in FIXED_CORE_KEYS else 'data-question-key'
                 self.assertEqual(html.count(f'{row_attr}="{question.key}"'), 1)
-        # Every question's panel, and Screening Rules (28 Nov 2026). The five core questions show their answers too,
-        # to choose what each leads to.
-        deciding = len(custom) + len(MOVABLE_CORE_KEYS)
+        # Every question's panel, and Screening Rules (28 Nov 2026). The five core yes/no questions show their answers
+        # too, to choose whether each passes; chronic medication is free text.
+        choice_cores = [key for key in MOVABLE_CORE_KEYS if key != 'health_context']
+        deciding = len(custom) + len(choice_cores)
         self.assertEqual(html.count('data-panel-errors'), len(questions) + 1)
         self.assertEqual(html.count('data-panel-for="rules"'), 1)
         self.assertEqual(html.count('data-screening-options'), deciding)
         self.assertEqual(html.count('name="options"'), deciding)
-        self.assertEqual(html.count('data-fixed-answers'), len(MOVABLE_CORE_KEYS))
+        self.assertEqual(html.count('data-fixed-answers'), len(choice_cores))
+        # A step for every question but How did you hear about us? (always last) and Are you 18 or older? (from Age).
+        self.assertEqual(html.count('name="step"'), len(questions) - 2)
         self.assertEqual(html.count('screening-number'), len(custom))
 
     def test_screening_rules_save_from_the_editor_and_carry_into_the_next_version(self):
-        # James, 28 Nov 2026: the BMI rules and the decline message are edited with the questions.
+        # James, 28 Nov 2026: the BMI rules and the fail message are edited with the questions, pass or fail only
+        # (30 Nov 2026).
         self.start()
         draft = draft_version(self.company)
         page = self.client.get(reverse('portal:screening-draft'), {'q': 'rules'})
         self.assertContains(page, 'data-panel-for="rules"')
-        self.assertContains(page, 'BMI Limits and Decline Message')
+        self.assertContains(page, 'BMI Limits and Fail Message')
         # No drag handle, so no space for one, and each rule on its own line that wraps (30 Nov 2026).
         self.assertContains(page, '<li class="screening-row screening-row--plain is-selected" data-fixed-key="rules">')
         self.assertContains(page, '<span class="screening-row__type screening-row__rule">Below BMI 27:', count=1)
         url = reverse('portal:screening-rules-save')
         rules = {'draft_id': draft.pk, 'bmi_minimum': '26.5', 'bmi_below_outcome': 'decline', 'bmi_condition_below': '31',
-                 'bmi_condition_outcome': 'review', 'decline_message': '  Sorry, not this time.  '}
+                 'bmi_condition_outcome': 'continue', 'decline_message': '  Sorry, not this time.  '}
+        review = self.client.post(url, {**rules, 'bmi_condition_outcome': 'review'}, HTTP_ACCEPT='application/json')
+        self.assertEqual(review.status_code, 400)  # no doctor's review any more
+        self.assertIn('bmi_condition_outcome', review.json()['errors'])
         bad = self.client.post(url, {**rules, 'bmi_condition_below': '25', 'decline_message': ''}, HTTP_ACCEPT='application/json')
         self.assertEqual(bad.status_code, 400)
         self.assertEqual(set(bad.json()['errors']), {'bmi_condition_below', 'decline_message'})
         saved = self.client.post(url, rules, HTTP_ACCEPT='application/json')
         self.assertEqual(saved.status_code, 200, saved.content)
-        self.assertIn('Below BMI 26.5: Decline', saved.json()['row_html'])
+        self.assertIn('Below BMI 26.5: Fail', saved.json()['row_html'])
         self.assertIn('rules', saved.json()['summary_html'].lower())
         draft.refresh_from_db()
         self.assertEqual((str(draft.bmi_minimum), draft.bmi_below_outcome, str(draft.bmi_condition_below), draft.decline_message),
@@ -272,7 +283,7 @@ class ScreeningBuilderTests(BillingFixture):
         response = self.client.post(url, {'draft_id': self.number(), 'label': 'Have you ever had pancreatitis?', 'help_text': '',
                                           'options': json.dumps(options)}, HTTP_ACCEPT='application/json')
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertIn('Declines', response.json()['row_html'])
+        self.assertIn('Fails', response.json()['row_html'])
         row = draft_version(self.company).questions.get(key='pancreatitis')
         self.assertEqual([(o['label'], o['outcome'], o['reason']) for o in row.options],
                          [('Yes', 'decline', 'Pancreatitis rules out treatment.'), ('No', 'continue', '')])
@@ -284,9 +295,12 @@ class ScreeningBuilderTests(BillingFixture):
         self.start()
         self.client.post(reverse('portal:screening-question-add'), {'draft_id': self.number()})
         page = self.client.get(reverse('portal:screening-draft'))
-        self.assertContains(page, 'The patient sees this reason.')
-        for text in ('Continue to booking', 'Needs a doctor’s review', '>Decline<'):
+        self.assertContains(page, 'Staff see this reason with the answers; the patient sees the fail message.')
+        # Pass or fail only (Dr Czech, 30 Nov 2026).
+        for text in ('>Pass<', '>Fail<'):
             self.assertContains(page, text)
+        for text in ('Continue to booking', 'Needs a doctor’s review'):
+            self.assertNotContains(page, text)
 
     def test_publish_dialog_text(self):
         self.start()

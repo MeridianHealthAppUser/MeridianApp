@@ -21,19 +21,21 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from care.forms import EligibilityQuestionnaireForm, ScreeningQuestionForm, clean_outcome
 from care.intake import practice_notices
-from care.models import ScreeningFormVersion, ScreeningQuestion
+from care.models import SCREENING_STEPS, ScreeningFormVersion, ScreeningQuestion
 from care.screening import (
-    FIXED_CORE_KEYS, STALE_DRAFT, add_question, change_summary, discard_draft, draft_version, live_version,
-    movable_questions, option_outcome, overall_outcome, publish_draft, reorder, retire_question, save_question,
-    save_rules, start_draft)
+    FIXED_CORE_KEYS, FROM_AGE_KEY, PASS_FAIL, STALE_DRAFT, STEP_TITLES, add_question, change_summary, discard_draft,
+    draft_version, live_version, movable_questions, option_outcome, overall_outcome, pass_fail, publish_draft, reorder,
+    retire_question, save_question, save_rules, start_draft)
 from practices.models import CompanyMembership
 
-from .intake_views import QuestionnaireView
 from .views import StaffCompanyRequiredMixin
 
 CORE_NOTE = 'The medical profile uses this answer'
-# The questionnaire's fixed sections, named as their headings there.
-LOCKED_BLOCKS = (('Who You Are', 'The app needs these'), ('Height and Weight', 'Used for BMI'),
+# The questionnaire's locked fields, named as their steps (30 Nov 2026): the first two open the form, the call-back
+# and the acceptance close it.
+LOCKED_BLOCKS = (('Personal Information', 'Name, email, contact number, ID or passport number, age and gender'),
+                 ('Height and Weight', 'Weight, height and the BMI worked out from them'),
+                 ('A Call From Us', 'Would you like us to call you? Optional; Yes please goes on the Please call list'),
                  ('Before You Submit', 'Wording comes from Policy Versions'))
 
 
@@ -44,6 +46,7 @@ class CoreWordingForm(forms.Form):
     label = forms.CharField(max_length=300)
     help_text = forms.CharField(max_length=500, required=False)
     options = forms.CharField(required=False)
+    step = forms.TypedChoiceField(choices=SCREENING_STEPS, coerce=int, required=False, empty_value=None)
 
     def __init__(self, *args, question, **kwargs):
         super().__init__(*args, **kwargs)
@@ -73,18 +76,25 @@ class CoreWordingForm(forms.Form):
 
 
 class ScreeningRulesForm(forms.ModelForm):
-    """The draft's BMI rules and the message a declined person sees."""
+    """The draft's BMI rules and the fail message, pass or fail only (Dr Czech, 30 Nov 2026)."""
 
     class Meta:
         model = ScreeningFormVersion
         fields = ScreeningFormVersion.RULE_FIELDS
         labels = {'bmi_minimum': 'Lowest BMI', 'bmi_below_outcome': 'Below the lowest BMI',
                   'bmi_condition_below': 'Weight-related condition needed below BMI',
-                  'bmi_condition_outcome': 'Without a weight-related condition', 'decline_message': 'Decline message'}
+                  'bmi_condition_outcome': 'Without a weight-related condition', 'decline_message': 'Fail message'}
         widgets = {'bmi_minimum': forms.NumberInput(attrs={'step': '0.1'}), 'bmi_condition_below': forms.NumberInput(attrs={'step': '0.1'}),
                    'decline_message': forms.Textarea(attrs={'rows': 4})}
         help_texts = {'bmi_condition_below': 'From the lowest BMI up to this, the person needs a weight-related condition.',
-                      'decline_message': 'What someone declined by the screening sees, with the reasons for their answers.'}
+                      'decline_message': 'Shown on the step that fails, and the form stops there. An email address becomes a link.'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ('bmi_below_outcome', 'bmi_condition_outcome'):
+            self.fields[name].choices = PASS_FAIL
+            if self.instance.pk:
+                self.initial[name] = pass_fail(getattr(self.instance, name))
 
     def clean_decline_message(self):
         return self.cleaned_data['decline_message'].strip()
@@ -146,6 +156,9 @@ def decorate(question):
     question.worst = overall_outcome([{'outcome': option_outcome(o)} for o in question.options])
     question.is_core = question.tier == ScreeningQuestion.Tier.CORE
     question.movable = question.key not in FIXED_CORE_KEYS
+    # Are you 18 or older? is answered from Age, so it has no step of its own (30 Nov 2026).
+    question.from_age = question.key == FROM_AGE_KEY
+    question.step_title = STEP_TITLES.get(question.step, '')
     question.decides = question.movable and question.answer_type in ('yes_no', 'yes_no_unsure', 'single', 'multiple')
     question.option_rows = [dict(o, outcome=option_outcome(o)) for o in question.options]
     question.options_json = json.dumps(question.options)
@@ -189,9 +202,10 @@ class ScreeningVersionView(ScreeningStaffView):
 
     def get(self, request, number):
         version = get_object_or_404(ScreeningFormVersion.objects.filter(company=self.company), number=number)
-        questions = [decorate(q) for q in version.questions.all()]
+        movable = [decorate(q) for q in movable_questions(version)]
+        fixed = [decorate(q) for q in version.questions.filter(key__in=FIXED_CORE_KEYS).order_by('position')]
         return self.page(request, 'portal/screening_version.html', version=version, rules=version,
-                         movable=[q for q in questions if q.movable], fixed=[q for q in questions if not q.movable],
+                         movable=movable, fixed=fixed,
                          locked_blocks=LOCKED_BLOCKS, core_note=CORE_NOTE)
 
 
@@ -222,7 +236,7 @@ class DraftEditorView(ScreeningStaffView):
         return self.page(
             request, 'portal/screening_draft.html', draft=draft, live=live, movable=movable, fixed=fixed,
             selected_key=selected, summary=change_summary(draft, live), locked_blocks=LOCKED_BLOCKS, core_note=CORE_NOTE,
-            answer_types=ScreeningQuestionForm.CUSTOM_TYPES, outcomes=ScreeningFormVersion.Outcome.choices,
+            answer_types=ScreeningQuestionForm.CUSTOM_TYPES, outcomes=PASS_FAIL, steps=SCREENING_STEPS,
             rules_form=ScreeningRulesForm(instance=draft), rules=draft)
 
 
@@ -378,7 +392,7 @@ class ScreeningPreviewView(ScreeningStaffView):
             'preview': True, 'form': form, 'editing': False, 'selected_practice_id': str(self.company.pk),
             'consent_documents_by_practice': [{'practice_id': self.company.pk, 'name': self.company.name,
                                                'documents': practice_notices(self.company)}],
-            'screening_total': QuestionnaireView.screening_total(form), 'demo_screening': settings.DEBUG})
+            'demo_screening': settings.DEBUG})
 
 
 class OldScreeningAddressView(View):

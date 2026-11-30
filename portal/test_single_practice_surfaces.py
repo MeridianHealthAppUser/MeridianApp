@@ -42,7 +42,7 @@ class SinglePracticeSurfacesTests(TestCase):
             'practice': self.company.pk, 'submission_token': response.context['form']['submission_token'].value(),
             'first_name': 'Enquiry', 'last_name': 'Example', 'email': 'enquiry@example.test',
             'phone': '0824617730', 'id_number': 'DEMO-INTAKE', 'height_cm': '168', 'weight_kg': '94',
-            'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no',
+            'age': '34', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no',
             'thyroid_history': 'no', 'pancreatitis': 'no', 'service_consent': 'on',
             'health_context': 'No regular medication or known allergies.',
         }

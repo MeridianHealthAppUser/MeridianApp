@@ -6,7 +6,8 @@
   <strong class="screening-row__label">{{ question.label }}</strong>
   <span class="screening-row__meta">
     {% if question.is_core %}<span class="screening-tag screening-tag--core">Core</span>{% else %}<span class="screening-tag screening-tag--custom">Custom</span><span class="screening-row__type">{{ question.get_answer_type_display }}{% if question.required %} · Required{% endif %}</span>{% endif %}
-    {% if question.worst == 'decline' %}<span class="screening-tag screening-tag--decline" title="An answer declines the person">Declines<span class="sr-only"> on an answer</span></span>{% elif question.worst == 'review' %}<span class="screening-tag screening-tag--flag" title="An answer needs a doctor’s review"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 14V2.5m0 .5h7.5l-1.6 3 1.6 3H4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Review<span class="sr-only"> on an answer</span></span>{% endif %}
+    {% if question.from_age %}<span class="screening-row__type">Answered from Age</span>{% elif question.movable %}<span class="screening-row__type">Step {{ question.step }} · {{ question.step_title }}</span>{% endif %}
+    {% if question.worst == 'decline' %}<span class="screening-tag screening-tag--decline" title="An answer fails the screening">Fails<span class="sr-only"> on an answer</span></span>{% elif question.worst == 'review' %}<span class="screening-tag screening-tag--flag" title="An answer needs a doctor’s review"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 14V2.5m0 .5h7.5l-1.6 3 1.6 3H4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Review<span class="sr-only"> on an answer</span></span>{% endif %}
   </span>
   {% if can_edit %}<span class="screening-row__actions">
     {% if question.movable %}

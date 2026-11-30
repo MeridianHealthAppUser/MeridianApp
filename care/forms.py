@@ -13,7 +13,10 @@ from django.utils.text import slugify
 
 from practices.models import Company, CompanyMembership, Patient
 
-from .models import Appointment, ClinicalNote, ClinicalTask, Lead, ScreeningFormVersion, ScreeningQuestion, WeightEntry
+from .models import (
+    SCREENING_STEPS, Appointment, ClinicalNote, ClinicalTask, Lead, ScreeningFormVersion, ScreeningQuestion, WeightEntry,
+)
+from .screening import GENDERS, WANTS_CALL, WANTS_CALL_LABEL
 from .tag_forms import TagFieldsMixin
 from .widgets import QUARTER_HOUR_CHOICES, QuarterHourDateTimeField, quarter_hour_text
 
@@ -318,30 +321,44 @@ def custom_field_name(key):
     return f'custom_{key}'
 
 
+# Free text left blank is saved as None (Dr Czech, 30 Nov 2026), and the box says so.
+TEXT_NONE = 'None'
+TEXT_PLACEHOLDER = 'Type here, or leave blank if none'
+FREE_TEXT_TYPES = (ScreeningQuestion.AnswerType.SHORT_TEXT, ScreeningQuestion.AnswerType.LONG_TEXT)
+CHOICE_TYPES = (ScreeningQuestion.AnswerType.YES_NO, ScreeningQuestion.AnswerType.YES_NO_UNSURE,
+                ScreeningQuestion.AnswerType.SINGLE, ScreeningQuestion.AnswerType.MULTIPLE)
+
+
+def none_if_blank(value):
+    return value if isinstance(value, str) and value.strip() else TEXT_NONE
+
+
 class EligibilityQuestionnaireForm(forms.Form):
     """A practice-linked enquiry. This form never creates a login or patient.
 
-    Built from a ScreeningFormVersion: locked fields stay in code, core questions take their label and help text
-    from the version, and custom questions become `custom_<key>` fields. `version` is keyword-only and may be None
-    only where no practice exists; the form then keeps its code labels, adds no custom fields, and
-    `screening_items` / `fixed_items` are empty.
+    Built from a ScreeningFormVersion: locked fields stay in code, core questions take their label, help text and
+    answers from the version, and custom questions become `custom_<key>` fields. Asked in steps (Dr Czech,
+    30 Nov 2026): `steps` lists each step's number, title and the version's questions on it, and
+    portal/questionnaire.html puts the locked fields in theirs. `version` is keyword-only and may be None only where no
+    practice exists; the form then keeps its code labels, adds no custom fields, and its steps hold no questions.
     """
 
     practice = forms.ModelChoiceField(queryset=Company.objects.none(), label='Practice', empty_label='Choose a practice')
     submission_token = forms.CharField(widget=forms.HiddenInput, max_length=8000)
-    # Printed on blood-test request forms. Optional, so it never stops someone enquiring.
     # Autofill and the right phone keyboard for each answer: most people fill this in on a phone.
-    title = forms.ChoiceField(label='Title', required=False, choices=[('', 'Choose a title'), *Patient.Title.choices],
-                              widget=forms.Select(attrs={'autocomplete': 'honorific-prefix'}))
     first_name = forms.CharField(max_length=150, label='First name', widget=forms.TextInput(attrs={'autocomplete': 'given-name'}))
     last_name = forms.CharField(max_length=150, label='Last name', widget=forms.TextInput(attrs={'autocomplete': 'family-name'}))
-    email = forms.EmailField(label='Email address', widget=forms.EmailInput(attrs={'autocomplete': 'email'}))
-    phone = forms.CharField(max_length=32, label='Mobile number', widget=forms.TextInput(attrs={'type': 'tel', 'autocomplete': 'tel'}))
-    id_number = forms.CharField(max_length=32, label='South African ID or passport number',
+    email = forms.EmailField(label='Email', widget=forms.EmailInput(attrs={'autocomplete': 'email'}))
+    phone = forms.CharField(max_length=32, label='Contact number', widget=forms.TextInput(attrs={'type': 'tel', 'autocomplete': 'tel'}))
+    id_number = forms.CharField(max_length=32, label='ID or passport number',
                                 widget=forms.TextInput(attrs={'autocomplete': 'off', 'autocapitalize': 'characters', 'spellcheck': 'false'}))
+    # Age answers Are you 18 or older? (adult), and Gender took Title's place (Dr Czech, 30 Nov 2026).
+    age = forms.IntegerField(label='Age', min_value=1, max_value=120,
+                             widget=forms.TextInput(attrs={'inputmode': 'numeric', 'autocomplete': 'off', 'maxlength': '3'}))
+    gender = forms.ChoiceField(label='Gender', choices=GENDERS, widget=forms.RadioSelect)
+    weight_kg = DecimalCommaField(label='Current weight (kg)', min_value=25, max_value=400, decimal_places=1, max_digits=6)
     height_cm = DecimalCommaField(label='Height (cm)', min_value=80, max_value=260, decimal_places=1, max_digits=5)
-    weight_kg = DecimalCommaField(label='Weight (kg)', min_value=25, max_value=400, decimal_places=1, max_digits=6)
-    adult = forms.ChoiceField(label='Are you 18 or older?', choices=(('yes', 'Yes'), ('no', 'No')), widget=forms.RadioSelect)
+    adult = forms.ChoiceField(label='Are you 18 or older?', choices=(('yes', 'Yes'), ('no', 'No')), required=False)
     weight_related_condition = forms.ChoiceField(
         label='Do you have a weight-related condition?', choices=(('yes', 'Yes'), ('no', 'No')), widget=forms.RadioSelect,
         help_text='High blood pressure, type 2 diabetes, sleep apnoea, fatty liver, high cholesterol.',
@@ -359,50 +376,88 @@ class EligibilityQuestionnaireForm(forms.Form):
         label='Chronic medication and allergies',
         required=False,
         max_length=2000,
-        widget=forms.Textarea(attrs={'rows': 4}),
-        help_text='Include anything else you would like the clinician to know. Your wording is saved as entered.',
+        widget=forms.Textarea(attrs={'rows': 3}),
         strip=False,
     )
+    # Optional: Yes please puts them on the practice's Please call list (care.followups.request_callback).
+    wants_call = forms.ChoiceField(label=WANTS_CALL_LABEL, required=False, choices=WANTS_CALL, widget=forms.RadioSelect)
     # Optional; Insights counts the sources of bookings from it (Dr Czech, Nov 2026).
     heard_from = forms.MultipleChoiceField(label='How did you hear about us?', required=False, choices=Lead.HEARD_FROM,
                                            widget=forms.CheckboxSelectMultiple)
-    service_consent = forms.BooleanField(label='I accept the terms of service, privacy notice and telehealth consent for my selected practice.')
+    service_consent = forms.BooleanField(label='I accept the Terms and Conditions and the Privacy Policy.')
 
     def __init__(self, data=None, *args, version, bound_practice=None, **kwargs):
         from practices.tenancy import enabled_companies, multi_practice_enabled
 
         self.bound_practice = bound_practice
         self.version = version
+        kwargs.setdefault('label_suffix', '')  # labels without a colon, as the questions read
         super().__init__(data, *args, **kwargs)
         self.screening_items = []
         self.fixed_items = {}
+        self.age_fails = False
+        self.bmi_rules = {}
         if version is not None:
             self._build_from_version(version)
+        self.steps = self._steps()
         self.fields['practice'].queryset = enabled_companies().order_by('name')
         if not multi_practice_enabled():
             self.fields['practice'].widget = forms.HiddenInput()
             self.initial.setdefault('practice', self.fields['practice'].queryset.values_list('pk', flat=True).first())
-            self.fields['service_consent'].label = 'I accept the practice’s terms of service, privacy notice and telehealth consent.'
         if bound_practice:
             self.initial['practice'] = bound_practice.pk
             self.fields['practice'].queryset = self.fields['practice'].queryset.filter(pk=bound_practice.pk)
 
     def _build_from_version(self, version):
-        from .screening import CORE_KEYS, FIXED_CORE_KEYS, movable_questions, questions_by_key
+        from .screening import (
+            CORE_KEYS, FIXED_CORE_KEYS, FROM_AGE_KEY, fail_values, movable_questions, option_outcome, pass_fail,
+            questions_by_key)
 
         questions = questions_by_key(version)
         for key in CORE_KEYS:
             if key in questions:  # self.fields holds per-form copies, so the class-level fields stay untouched
-                self.fields[key].label = questions[key].label
-                self.fields[key].help_text = questions[key].help_text
+                field = self.fields[key]
+                field.label = questions[key].label
+                field.help_text = questions[key].help_text
+                if key in FIXED_CORE_KEYS or not questions[key].options:
+                    continue
+                # A core question's answers come from the version, which may ask fewer of them (Yes or No only).
+                field.choices = [(o['value'], o.get('label', o['value'])) for o in questions[key].options]
         movable = movable_questions(version)
         for question in movable:
             if question.tier == ScreeningQuestion.Tier.CUSTOM:
                 self.fields[custom_field_name(question.key)] = self._custom_field(question)
+            field = self.fields[question.key if question.tier == ScreeningQuestion.Tier.CORE else custom_field_name(question.key)]
+            if question.answer_type in FREE_TEXT_TYPES and not question.required:
+                field.widget.attrs['placeholder'] = TEXT_PLACEHOLDER
+            # The answers that fail: the form stops on the step (static/js/questionnaire.js); the server checks again.
+            question.fail_values = ' '.join(fail_values(question)) if question.answer_type in CHOICE_TYPES else ''
+        if FROM_AGE_KEY in questions:
+            self.age_fails = any(o.get('value') == 'no' and option_outcome(o) != ScreeningFormVersion.Outcome.CONTINUE
+                                 for o in questions[FROM_AGE_KEY].options)
+        # The BMI rules, for the form to stop on the step that fails them (as text: no locale formatting).
+        self.bmi_rules = {
+            'minimum': str(version.bmi_minimum), 'condition_below': str(version.bmi_condition_below),
+            'below_fails': pass_fail(version.bmi_below_outcome) != ScreeningFormVersion.Outcome.CONTINUE,
+            'condition_fails': pass_fail(version.bmi_condition_outcome) != ScreeningFormVersion.Outcome.CONTINUE,
+        }
         self.screening_items = [
             (q, self[q.key if q.tier == ScreeningQuestion.Tier.CORE else custom_field_name(q.key)])
-            for q in movable]
+            for q in movable if q.key != FROM_AGE_KEY]
         self.fixed_items = {key: (questions[key], self[key]) for key in FIXED_CORE_KEYS if key in questions}
+
+    def _steps(self):
+        """Each step with the version's questions on it, in order; How did you hear about us? ends the last one."""
+        from .screening import LAST_STEP
+
+        by_step = {}
+        for question, field in self.screening_items:
+            by_step.setdefault(question.step, []).append((question, field))
+        steps = [{'number': number, 'title': title, 'items': by_step.get(number, []), 'last': number == LAST_STEP}
+                 for number, title in SCREENING_STEPS]
+        for step in steps:
+            step['heading_id'] = f'screening-step-{step["number"]}-heading'
+        return steps
 
     @staticmethod
     def _custom_field(question):
@@ -415,7 +470,7 @@ class EligibilityQuestionnaireForm(forms.Form):
         if kind == Type.MULTIPLE:
             return forms.MultipleChoiceField(choices=choices, widget=forms.CheckboxSelectMultiple, **common)
         if kind == Type.LONG_TEXT:
-            return forms.CharField(max_length=2000, widget=forms.Textarea(attrs={'rows': 4}), strip=False, **common)
+            return forms.CharField(max_length=2000, widget=forms.Textarea(attrs={'rows': 3}), strip=False, **common)
         if kind == Type.NUMBER:
             return DecimalCommaField(min_value=question.number_min, max_value=question.number_max,
                                       max_digits=10, decimal_places=2, **common)
@@ -430,12 +485,20 @@ class EligibilityQuestionnaireForm(forms.Form):
     def clean_email(self):
         return self.cleaned_data['email'].lower()
 
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('age') is not None:
+            cleaned['adult'] = 'yes' if cleaned['age'] >= 18 else 'no'
+        return cleaned
+
     def _custom_answers(self):
         answers = {}
         for question in self.version.questions.filter(tier=ScreeningQuestion.Tier.CUSTOM) if self.version else ():
             value = self.cleaned_data.get(custom_field_name(question.key))
             if question.answer_type == ScreeningQuestion.AnswerType.MULTIPLE:
                 answers[question.key] = list(value or [])
+            elif question.answer_type in FREE_TEXT_TYPES:
+                answers[question.key] = none_if_blank(value)
             else:
                 answers[question.key] = '' if value is None else format(value, 'f') if isinstance(value, Decimal) else str(value)
         return answers
@@ -445,7 +508,8 @@ class EligibilityQuestionnaireForm(forms.Form):
         height_m = data['height_cm'] / 100
         bmi = (data['weight_kg'] / (height_m * height_m)).quantize(Decimal('0.01'))
         return {
-            'title': data.get('title', ''),
+            'gender': data['gender'],
+            'age': data['age'],
             'adult': data['adult'],
             'weight_related_condition': data['weight_related_condition'],
             'pregnancy': data['pregnancy'],
@@ -453,7 +517,8 @@ class EligibilityQuestionnaireForm(forms.Form):
             'pancreatitis': data['pancreatitis'],
             'height_cm': str(data['height_cm']),
             'weight_kg': str(data['weight_kg']),
-            'health_context': data['health_context'],
+            'health_context': none_if_blank(data['health_context']),
+            'wants_call': data.get('wants_call') or '',
             'heard_from': data.get('heard_from') or [],
             'service_consent': True,
             'telehealth_consent': True,
@@ -463,16 +528,19 @@ class EligibilityQuestionnaireForm(forms.Form):
 
 
 def clean_outcome(item, label):
-    """An answer's outcome (continue, review or decline) and the reason the person sees, needed unless it continues.
-    An answer sent with the old flag: true is a review."""
+    """An answer's outcome, pass (continue) or fail (decline), and the reason staff see with the answers, needed when it
+    fails. A review, or the old flag: true, fails (Dr Czech, 30 Nov 2026)."""
+    from .screening import pass_fail
+
     outcome = item.get('outcome')
     if outcome not in ScreeningFormVersion.Outcome.values:
         if outcome not in (None, ''):
             raise ValidationError(f'Choose what “{label}” leads to.')
         outcome = ScreeningFormVersion.Outcome.REVIEW if item.get('flag') else ScreeningFormVersion.Outcome.CONTINUE
+    outcome = pass_fail(outcome)
     reason = str(item.get('reason') or '').strip() if outcome != ScreeningFormVersion.Outcome.CONTINUE else ''
     if outcome != ScreeningFormVersion.Outcome.CONTINUE and not reason:
-        raise ValidationError(f'Give the reason the patient sees for “{label}”.')
+        raise ValidationError(f'Give the reason for “{label}”.')
     if len(reason) > 300:
         raise ValidationError('A reason can be at most 300 characters.')
     return outcome, reason
@@ -491,6 +559,8 @@ class ScreeningQuestionForm(forms.Form):
     options = forms.CharField(required=False)
     number_min = forms.DecimalField(required=False, max_digits=10, decimal_places=2)
     number_max = forms.DecimalField(required=False, max_digits=10, decimal_places=2)
+    # The form step it is asked on; left out, it stays where it is.
+    step = forms.TypedChoiceField(choices=SCREENING_STEPS, coerce=int, required=False, empty_value=None)
 
     def __init__(self, *args, question=None, **kwargs):
         super().__init__(*args, **kwargs)

@@ -52,7 +52,7 @@ class ScreeningIntakeFlagTests(TestCase):
         data = {
             'practice': self.company.pk, 'submission_token': 'x', 'first_name': 'A', 'last_name': 'B',
             'email': 'a@example.com', 'phone': '0821234567', 'id_number': '123', 'height_cm': '168', 'weight_kg': '94',
-            'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
+            'age': '34', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
             'pancreatitis': 'no', 'service_consent': 'on', 'custom_c_surgery': 'no',
         }
         data.update(extra)
@@ -78,23 +78,25 @@ class ScreeningIntakeFlagTests(TestCase):
         self.assertFalse(Lead.objects.exists())
 
     def answers(self, **extra):
-        answers = {'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
+        answers = {'age': '34', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
                    'pancreatitis': 'no', 'height_cm': '168', 'weight_kg': '94', 'custom': {}}
         answers.update(extra)
         return answers
 
-    def test_findings_list_the_answers_that_need_a_review_or_decline(self):
+    def test_findings_list_the_answers_that_fail(self):
+        # Pass or fail only (Dr Czech, 30 Nov 2026): an answer set to a review, or the old flag, fails.
         findings = screening_findings(self.version, self.answers(pregnancy='yes', custom={'c_surgery': 'yes', 'c_meds': ['a', 'b', 'c']}))
         self.assertEqual([(f['key'], f['answer'], f['outcome']) for f in findings], [
-            ('pregnancy', 'yes', 'review'), ('c_surgery', 'yes', 'review'), ('c_meds', 'a', 'review'),
-            ('c_meds', 'b', 'review'), ('c_meds', 'c', 'decline')])
+            ('pregnancy', 'yes', 'decline'), ('c_surgery', 'yes', 'decline'), ('c_meds', 'a', 'decline'),
+            ('c_meds', 'b', 'decline'), ('c_meds', 'c', 'decline')])
         self.assertEqual(screening_findings(self.version, self.answers(custom={'c_surgery': 'no'})), [])
         self.assertEqual(screening_findings(None, self.answers()), [])
 
-    def test_a_review_answer_refers_with_its_reason_after_core_reasons(self):
-        lead = self.save(adult='no', custom_c_surgery='yes')
+    def test_a_review_answer_now_fails_with_its_reason_after_core_reasons(self):
+        lead = self.save(age='16', custom_c_surgery='yes')  # under 18: Are you 18 or older? is No
         answers = self.questionnaire(lead).answers
-        self.assertEqual(lead.screening_status, Lead.ScreeningStatus.REFERRED)
+        self.assertEqual(lead.screening_status, Lead.ScreeningStatus.DECLINED)
+        self.assertEqual(answers['adult'], 'no')
         self.assertEqual(answers['screening_reasons'][-1], SURGERY_REASON)
         self.assertEqual(len(answers['screening_reasons']), 2)
         self.assertTrue(lead.screening_flagged)
@@ -104,7 +106,7 @@ class ScreeningIntakeFlagTests(TestCase):
     def test_the_live_site_decides_the_same_way(self):
         # James, 28 Nov 2026: the rules decide on every site, not only with DEBUG on.
         lead = self.save(custom_c_surgery='yes')
-        self.assertEqual(lead.screening_status, Lead.ScreeningStatus.REFERRED)
+        self.assertEqual(lead.screening_status, Lead.ScreeningStatus.DECLINED)
         self.assertEqual(self.questionnaire(lead).answers['screening_reasons'], [SURGERY_REASON])
         self.assertTrue(lead.screening_flagged)
         lead = self.save()
@@ -122,7 +124,7 @@ class ScreeningIntakeFlagTests(TestCase):
         question = self.version.questions.get(key='adult')
         question.options = [dict(o, outcome='decline', reason='Adults only.') if o['value'] == 'no' else o for o in question.options]
         question.save()
-        lead = self.save(adult='no')
+        lead = self.save(age='17')
         self.assertEqual(lead.screening_status, Lead.ScreeningStatus.DECLINED)
         self.assertEqual(self.questionnaire(lead).answers['screening_reasons'], ['Adults only.'])
 
@@ -130,9 +132,10 @@ class ScreeningIntakeFlagTests(TestCase):
         def status(**answers):
             return screening_outcome(self.version, self.answers(**answers))[0]
         S = Lead.ScreeningStatus
-        # Today's rules: below 27 needs a review; 27 to below 30 needs a weight-related condition.
-        self.assertEqual(status(weight_kg='70'), S.REFERRED)                    # BMI 24.8
-        self.assertEqual(status(weight_kg='80'), S.REFERRED)                    # BMI 28.3, no condition
+        # Version 1's rules: below 27 needed a review, which now fails (30 Nov 2026); 27 to below 30 needs a
+        # weight-related condition.
+        self.assertEqual(status(weight_kg='70'), S.DECLINED)                    # BMI 24.8
+        self.assertEqual(status(weight_kg='80'), S.DECLINED)                    # BMI 28.3, no condition
         self.assertEqual(status(weight_kg='80', weight_related_condition='yes'), S.CLEARED)
         self.assertEqual(status(weight_kg='94'), S.CLEARED)                     # BMI 33.3
         self.assertIn('Your BMI is below 27, the practice’s screening limit.',

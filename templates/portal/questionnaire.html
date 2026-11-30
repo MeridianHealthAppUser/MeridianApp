@@ -1,88 +1,127 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Start Your Questionnaire | Meridian Health{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/questionnaire.css' %}?v=20261126a"><link rel="stylesheet" href="{% static 'css/theme_switch.css' %}?v=20261113b">{% endblock %}
+{% block title %}Online Medical Assessment | Meridian Health{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/questionnaire.css' %}?v=20261130h"><link rel="stylesheet" href="{% static 'css/theme_switch.css' %}?v=20261113b">{% endblock %}
 {% block public_header_actions %}<div class="header-actions">{% include 'includes/theme_switch.html' %}</div>{% endblock %}
 
 {% block content %}
-  <section class="questionnaire-layout" aria-labelledby="questionnaire-title">
-    <header class="questionnaire-heading">
-      <div class="questionnaire-step-row">{% if not request.questionnaire_embed %}<a class="page-breadcrumbs__back page-breadcrumbs__back--large" href="{{ public_website_url }}" aria-label="Back to the Meridian Health website" title="Back to the Meridian Health website"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg></a>{% endif %}<p class="questionnaire-step">Step 1 of 3 · Screening</p></div>
-      <h1 id="questionnaire-title">First, the Questions That Decide It</h1>
-      <p>Start with a few details and the screening questions below. Your answers help the practice understand whether a consultation may be suitable. Your doctor makes the final decision about treatment.</p>
-    </header>
-    <aside class="questionnaire-callout questionnaire-callout--warm">
-      <span class="questionnaire-badge questionnaire-badge--blue">After you book</span>
-      <div><strong>Your doctor takes the rest of your history at your consultation</strong><p>These first questions record your enquiry. At your consultation, your doctor goes through your medication, allergies and medical history with you and records them in your patient portal.</p></div>
-    </aside>
-    {% if preview %}<p class="questionnaire-callout questionnaire-preview-banner" role="status"><strong>Preview, not submitted</strong></p>{% endif %}
-    <form method="post" class="questionnaire-form" id="screening-form" novalidate>
-      {% if not preview %}{% csrf_token %}
-      {{ form.submission_token }}{% endif %}
-      {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-      {% if form.submission_token.errors %}<div class="form-errors" role="alert">{{ form.submission_token.errors }}</div>{% endif %}
-      {% if form.errors %}<p class="form-errors" role="alert">Please check the highlighted fields below. Your questionnaire has not been submitted.</p>{% endif %}
-      {% if multi_practice_enabled %}<section class="questionnaire-card" aria-labelledby="practice-heading">
-        <h2 id="practice-heading">Choose Your Practice</h2>
-        <p>Your enquiry belongs to the practice you select. Its authorised team can follow up with you.</p>
-        <div class="question-field">{{ form.practice.label_tag }}{{ form.practice }}{% for error in form.practice.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-        {% if editing %}<p class="questionnaire-legal">The practice cannot be changed on an existing enquiry.</p>{% endif %}
-      </section>{% else %}{{ form.practice }}{% if form.practice.errors %}<div class="form-errors" role="alert">This questionnaire is not available for that practice. Please reload the page.</div>{% endif %}{% endif %}
-      <section class="questionnaire-card" aria-labelledby="identity-heading">
-        <h2 id="identity-heading">Who You Are</h2>
-        <p>We need this to contact you about your enquiry. Submitting the questionnaire records you as a lead, nothing more. An account with a login is only created after a successful consultation payment. Online payment is not connected yet.</p>
-        <div class="form-grid">
-          <div class="question-field">{{ form.first_name.label_tag }}{{ form.first_name }}{% for error in form.first_name.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-          <div class="question-field">{{ form.last_name.label_tag }}{{ form.last_name }}{% for error in form.last_name.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-          <div class="question-field question-field-own-row">{{ form.title.label_tag }}{{ form.title }}{% for error in form.title.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-          <div class="question-field">{{ form.email.label_tag }}{{ form.email }}{% for error in form.email.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-          <div class="question-field">{{ form.phone.label_tag }}{{ form.phone }}{% for error in form.phone.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-          <div class="question-field question-field-wide">{{ form.id_number.label_tag }}{{ form.id_number }}<small>Use your South African ID number, or your passport number if you do not have a South African ID.</small>{% for error in form.id_number.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-        </div>
-      </section>
-      <section class="questionnaire-card" aria-labelledby="measurements-heading">
-        <h2 id="measurements-heading">Height and Weight</h2>
-        <p>Used to calculate your BMI and give the practice a starting point.</p>
-        <div class="form-grid">
-          <div class="question-field">{{ form.height_cm.label_tag }}{{ form.height_cm }}{% for error in form.height_cm.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-          <div class="question-field">{{ form.weight_kg.label_tag }}{{ form.weight_kg }}{% for error in form.weight_kg.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-        </div>
-        <p class="questionnaire-bmi" id="bmi-summary" aria-live="polite"><span class="questionnaire-badge questionnaire-badge--blue" id="bmi-value">BMI -</span><span>BMI alone does not determine whether treatment is right for you.</span></p>
-      </section>
-      {% for question, field in form.screening_items %}{% include 'portal/includes/screening_question.html' %}{% endfor %}
-      {% with item=form.fixed_items.health_context %}{% if item %}<section class="questionnaire-card" id="screening-q-{{ item.0.key }}" aria-labelledby="medication-heading">
-        <h2 id="medication-heading">{{ item.0.label }}</h2>
-        {% if item.0.help_text %}<p>{{ item.0.help_text }}</p>{% endif %}
-        <div class="question-field"><label class="questionnaire-sr-only" for="{{ item.1.id_for_label }}">Chronic medication, allergies and other information</label>{{ item.1 }}{% for error in item.1.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-      </section>{% endif %}{% endwith %}
-      {% with item=form.fixed_items.heard_from %}{% if item %}<fieldset class="questionnaire-card questionnaire-question" id="screening-q-{{ item.0.key }}">
-        <legend>{{ item.0.label }}</legend>
-        {% if item.0.help_text %}<p>{{ item.0.help_text }}</p>{% endif %}
-        <div class="questionnaire-options">{% for option in item.1 %}<label>{{ option.tag }}<span>{{ option.choice_label }}</span></label>{% endfor %}</div>
-      </fieldset>{% endif %}{% endwith %}
-      {% comment %}The Terms and Conditions and the Privacy Policy (Settings > Policy versions; Dr Czech, 26 Nov 2026), each
-        read in a dialog, then accepted together with one required tick. The acceptance keeps their exact wording
-        (care.intake.save_intake). They are the app's own, not the website's.{% endcomment %}
-      <section class="questionnaire-card questionnaire-card--consent" aria-labelledby="consent-heading">
-        <h2 id="consent-heading">Before You Submit</h2>
-        <p>Please read the Terms and Conditions and the Privacy Policy before accepting them. Accepting them doesn’t sign you up for marketing emails.</p>
-        <div class="questionnaire-consent-documents" id="practice-consent-documents">
-          {% for practice_documents in consent_documents_by_practice %}
-            <div class="questionnaire-practice-consent" data-practice-id="{{ practice_documents.practice_id }}">
-              {% if multi_practice_enabled %}<h3>{{ practice_documents.name }}</h3>{% endif %}
-              {% include 'portal/includes/questionnaire_consent_documents.html' with documents=practice_documents.documents prefix=practice_documents.practice_id %}
+  {% comment %}The screening form in steps under a progress bar, with How It Works above (Dr Czech, 30 Nov 2026). Every step is
+    one form, sent once at the end; static/js/questionnaire.js shows one step at a time and stops on a step that fails
+    the practice's rules (Screening Setup), showing the fail message. Without scripts every step shows, one under the
+    other. Each question in Screening Setup has its step; the locked fields sit in theirs below.{% endcomment %}
+  {% with practice_name=form.version.company.name|default:'the practice' %}
+  <div class="questionnaire-layout questionnaire-layout--wide">
+    {% if not request.questionnaire_embed %}<div class="questionnaire-step-row"><a class="page-breadcrumbs__back page-breadcrumbs__back--large" href="{{ public_website_url }}" aria-label="Back to the Meridian Health website" title="Back to the Meridian Health website"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg></a></div>{% endif %}
+
+    {# On a phone the four steps run down a numbered line and each title opens its text, so the form starts on the #}
+    {# first screen (static/js/questionnaire.js); on a wider screen, and without scripts, all of it shows. #}
+    <section class="questionnaire-how" aria-labelledby="how-it-works-heading" data-how-it-works>
+      <h2 id="how-it-works-heading">How It Works</h2>
+      <ol class="questionnaire-how__steps">
+        <li class="questionnaire-how__step"><span class="questionnaire-how__number" aria-hidden="true">1</span><div><h3>Complete Online Medical Assessment</h3><p id="how-it-works-1">Submit your basic details and answer a few questions to determine if you’re a candidate for expert-guided medical weight management.</p></div></li>
+        <li class="questionnaire-how__step"><span class="questionnaire-how__number" aria-hidden="true">2</span><div><h3>Virtual Appointment</h3><p id="how-it-works-2">Schedule a secure online session with one of our doctors. After payment you will receive login credentials for your {{ practice_name }} profile, where your virtual consult will take place and where you can track your weight, manage your subscription and message your doctor.</p></div></li>
+        <li class="questionnaire-how__step"><span class="questionnaire-how__number" aria-hidden="true">3</span><div><h3>Initiate Subscription</h3><p id="how-it-works-3">Begin receiving your medication couriered to your door, with a monthly cost of R1995 for the first two months and R3295 thereafter. This includes all follow-up consultations and messaging with your doctor.</p></div></li>
+        <li class="questionnaire-how__step"><span class="questionnaire-how__number" aria-hidden="true">4</span><div><h3>Virtual Follow-Ups</h3><p id="how-it-works-4">Book follow-up consultations as needed to support you in getting the most out of your medication, and reaching a weight you’re happy with!</p></div></li>
+      </ol>
+    </section>
+
+    <section class="questionnaire-card questionnaire-assessment" id="questionnaire-assessment" aria-labelledby="questionnaire-title">
+      <header class="questionnaire-assessment__head">
+        <h1 id="questionnaire-title">Online Medical Assessment</h1>
+        <p>Your answers are private and only seen by your {{ practice_name }} doctor and care team.</p>
+      </header>
+      {% if preview %}<p class="questionnaire-callout questionnaire-preview-banner" role="status"><strong>Preview, not submitted</strong></p>{% endif %}
+      <div class="questionnaire-progress" data-step-progress hidden>
+        <div class="questionnaire-progress__track" role="progressbar" aria-labelledby="questionnaire-progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="questionnaire-progress__fill" data-step-bar></span></div>
+        <p class="questionnaire-progress__label" id="questionnaire-progress-label" data-step-label></p>
+      </div>
+      <form method="post" class="questionnaire-form" id="screening-form" novalidate{% if preview %} data-preview{% endif %}
+            {% if form.age_fails %} data-age-fails="1"{% endif %}{% if form.bmi_rules %} data-bmi-minimum="{{ form.bmi_rules.minimum }}" data-bmi-condition-below="{{ form.bmi_rules.condition_below }}"{% if form.bmi_rules.below_fails %} data-bmi-below-fails="1"{% endif %}{% if form.bmi_rules.condition_fails %} data-bmi-condition-fails="1"{% endif %}{% endif %}>
+        {% if not preview %}{% csrf_token %}
+        {{ form.submission_token }}{% endif %}
+        {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% if form.submission_token.errors %}<div class="form-errors" role="alert">{{ form.submission_token.errors }}</div>{% endif %}
+        {% if form.errors %}<p class="form-errors" role="alert">Please check the highlighted answers. Your assessment has not been submitted.</p>{% endif %}
+        {% if not multi_practice_enabled %}{{ form.practice }}{% if form.practice.errors %}<div class="form-errors" role="alert">This questionnaire is not available for that practice. Please reload the page.</div>{% endif %}{% endif %}
+
+        {% for step in form.steps %}
+        <section class="questionnaire-step" data-step="{{ step.number }}" data-step-title="{{ step.title }}" aria-labelledby="{{ step.heading_id }}">
+          <h2 class="questionnaire-step__title" id="{{ step.heading_id }}" tabindex="-1">{{ step.title }}</h2>
+
+          {% if step.number == 1 %}
+            {% if multi_practice_enabled %}<div class="questionnaire-practice" aria-labelledby="practice-heading">
+              <h3 id="practice-heading">Choose Your Practice</h3>
+              <div class="question-field{% if form.practice.errors %} is-invalid{% endif %}"><label for="{{ form.practice.id_for_label }}">{{ form.practice.label }}<span class="questionnaire-required" aria-hidden="true">*</span></label>{{ form.practice }}<small>Your enquiry belongs to the practice you select. Its authorised team can follow up with you.</small>{% for error in form.practice.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                {% if editing %}<small>The practice cannot be changed on an existing enquiry.</small>{% endif %}</div>
+            </div>{% endif %}
+            <div class="form-grid">
+              {% include 'portal/includes/questionnaire_field.html' with field=form.first_name %}
+              {% include 'portal/includes/questionnaire_field.html' with field=form.last_name %}
+              {% include 'portal/includes/questionnaire_field.html' with field=form.email %}
+              {% include 'portal/includes/questionnaire_field.html' with field=form.phone %}
+              {% include 'portal/includes/questionnaire_field.html' with field=form.id_number %}
+              {% include 'portal/includes/questionnaire_field.html' with field=form.age %}
             </div>
-          {% empty %}
-            {% include 'portal/includes/questionnaire_consent_documents.html' with documents=consent_documents prefix='practice' %}
-          {% endfor %}
-        </div>
-        <div class="question-check">{{ form.service_consent }}<div><label for="{{ form.service_consent.id_for_label }}">I accept the Terms and Conditions and the Privacy Policy.</label><p>My acceptance is recorded with this enquiry, with the wording I accepted and when. A consultation does not guarantee a prescription.</p></div></div>
-        {% for error in form.service_consent.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
-      </section>
-      <footer class="questionnaire-submit-row"><span class="questionnaire-progress" id="screening-progress" aria-live="polite">0 of {{ screening_total }} answered</span><button class="questionnaire-button" type="submit"{% if preview %} disabled{% endif %}>{% if editing %}Update My Answers{% else %}Check My Eligibility{% endif %}</button></footer>
-      <p class="questionnaire-legal">This is an enquiry, not an account registration or a treatment decision. No payment is taken when you submit.</p>
-    </form>
-  </section>
-  <script src="{% static 'js/questionnaire.js' %}?v=20261127a" defer></script>
+            <fieldset class="questionnaire-question questionnaire-question--inline{% if form.gender.errors %} is-invalid{% endif %}" id="screening-q-gender">
+              <legend>{{ form.gender.label }}<span class="questionnaire-required" aria-hidden="true">*</span></legend>
+              <div class="questionnaire-options">{% for option in form.gender %}<label>{{ option.tag }}<span>{{ option.choice_label }}</span></label>{% endfor %}</div>
+              {% for error in form.gender.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </fieldset>
+          {% elif step.number == 2 %}
+            <div class="form-grid">
+              {% include 'portal/includes/questionnaire_field.html' with field=form.weight_kg %}
+              {% include 'portal/includes/questionnaire_field.html' with field=form.height_cm %}
+              <div class="question-field question-field-wide"><label for="bmi-result">BMI result (calculated for you)</label><output class="questionnaire-bmi-result" id="bmi-result" for="{{ form.weight_kg.id_for_label }} {{ form.height_cm.id_for_label }}" aria-live="polite">–</output></div>
+            </div>
+          {% elif step.number == 5 %}
+            <fieldset class="questionnaire-question" id="screening-q-wants_call">
+              <legend>Would you like us to call you to answer any questions about medical weight loss with {{ practice_name }}?</legend>
+              <div class="questionnaire-options">{% for option in form.wants_call %}<label>{{ option.tag }}<span>{{ option.choice_label }}</span></label>{% endfor %}</div>
+              {% for error in form.wants_call.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </fieldset>
+          {% endif %}
+
+          {% for question, field in step.items %}{% include 'portal/includes/screening_question.html' %}{% endfor %}
+
+          {% if step.last %}
+            {% with item=form.fixed_items.heard_from %}{% if item %}<fieldset class="questionnaire-question" id="screening-q-{{ item.0.key }}">
+              <legend>{{ item.0.label }}</legend>
+              {% if item.0.help_text %}<p>{{ item.0.help_text }}</p>{% endif %}
+              <div class="questionnaire-options">{% for option in item.1 %}<label>{{ option.tag }}<span>{{ option.choice_label }}</span></label>{% endfor %}</div>
+            </fieldset>{% endif %}{% endwith %}
+            {% comment %}The Terms and Conditions and the Privacy Policy (Settings > Policy versions), each read in a dialog, then
+              accepted with one required tick in Dr Czech's wording (30 Nov 2026). The acceptance keeps the documents' exact
+              wording (care.intake.save_intake). They are the app's own, not the website's.{% endcomment %}
+            <div class="questionnaire-consent">
+              <div class="questionnaire-consent-documents" id="practice-consent-documents">
+                {% for practice_documents in consent_documents_by_practice %}
+                  <div class="questionnaire-practice-consent" data-practice-id="{{ practice_documents.practice_id }}">
+                    {% if multi_practice_enabled %}<h3>{{ practice_documents.name }}</h3>{% endif %}
+                    {% include 'portal/includes/questionnaire_consent_documents.html' with documents=practice_documents.documents prefix=practice_documents.practice_id %}
+                  </div>
+                {% empty %}
+                  {% include 'portal/includes/questionnaire_consent_documents.html' with documents=consent_documents prefix='practice' %}
+                {% endfor %}
+              </div>
+              <div class="question-check{% if form.service_consent.errors %} is-invalid{% endif %}">{{ form.service_consent }}<label for="{{ form.service_consent.id_for_label }}">I confirm that I will be within the borders of South Africa at the time of the consultation. I agree to the {{ practice_name }} Terms and Conditions and consent to my personal medical information being used by {{ practice_name }} as outlined in the Privacy Policy.<span class="questionnaire-required" aria-hidden="true">*</span></label></div>
+              {% for error in form.service_consent.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </div>
+          {% endif %}
+
+          {% if form.version %}<div class="questionnaire-fail ops-notice ops-notice--warning" data-step-fail role="alert" hidden><p>{{ form.version.decline_message|urlize|linebreaksbr }}</p></div>{% endif %}
+        </section>
+        {% endfor %}
+
+        <footer class="questionnaire-step-nav">
+          <button class="questionnaire-button questionnaire-button--secondary" type="button" data-step-back hidden><span aria-hidden="true">←</span> Back</button>
+          <button class="questionnaire-button questionnaire-step-nav__next" type="button" data-step-next hidden>Next Step <span aria-hidden="true">→</span></button>
+          <button class="questionnaire-button questionnaire-step-nav__next" type="submit" data-step-submit{% if preview %} disabled{% endif %}>{% if editing %}Update My Answers{% else %}Submit{% endif %}</button>
+        </footer>
+      </form>
+    </section>
+    <p class="questionnaire-legal">This is an enquiry, not an account registration or a treatment decision. No payment is taken when you submit.</p>
+  </div>
+  {% endwith %}
+  <script src="{% static 'js/questionnaire.js' %}?v=20261130d" defer></script>
 {% endblock %}

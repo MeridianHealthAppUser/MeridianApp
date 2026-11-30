@@ -7,7 +7,7 @@
       <span class="screening-panel__eyebrow">{% if question.is_core %}Core Question{% else %}Custom Question{% endif %}</span>
       <h3>{{ question.label }}</h3>
     </header>
-    {% if question.is_core %}<p class="screening-note"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.25v4M8 4.9v.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>{% if question.decides %}You can reword the question and its help text, and choose what each answer leads to; the answers themselves stay the same.{% else %}{{ core_note }}. You can reword the question and its help text; the answers stay the same.{% endif %}</span></p>{% endif %}
+    {% if question.is_core %}<p class="screening-note"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.25v4M8 4.9v.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>{% if question.from_age %}Not asked on the form: Age on Personal Information answers it, Yes from 18. Choose whether No passes or fails.{% elif question.decides %}You can reword the question and its help text, choose its step, and whether each answer passes or fails; the answers themselves stay the same.{% else %}{{ core_note }}. You can reword the question and its help text; the answers stay the same.{% endif %}</span></p>{% endif %}
     {% if not question.is_core %}
     <div class="console-form__field"><label for="sq-type-{{ question.key }}">Answer type</label>
       <select id="sq-type-{{ question.key }}" name="answer_type">{% for value, label in answer_types %}<option value="{{ value }}"{% if value == question.answer_type %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
@@ -17,6 +17,12 @@
     <div class="console-form__field"><label for="sq-help-{{ question.key }}">Help text</label>
       <input id="sq-help-{{ question.key }}" name="help_text" type="text" maxlength="500" value="{{ question.help_text }}" aria-describedby="sq-help-hint-{{ question.key }}">
       <small class="screening-field-hint" id="sq-help-hint-{{ question.key }}">Optional. Shown under the question.</small></div>
+    {% if question.movable and not question.from_age %}
+    {# The form step it is asked on (Dr Czech, 30 Nov 2026). #}
+    <div class="console-form__field"><label for="sq-step-{{ question.key }}">Step</label>
+      <select id="sq-step-{{ question.key }}" name="step" aria-describedby="sq-step-hint-{{ question.key }}">{% for value, label in steps %}<option value="{{ value }}"{% if value == question.step %} selected{% endif %}>{{ value }}. {{ label }}</option>{% endfor %}</select>
+      <small class="screening-field-hint" id="sq-step-hint-{{ question.key }}">The step of the form it is asked on; within a step, questions follow the list’s order.</small></div>
+    {% endif %}
     {% if not question.is_core %}
     <label class="screening-switch" for="sq-required-{{ question.key }}"><span class="screening-switch__text"><strong>Required</strong><small>Patients must answer it before they can send the form.</small></span><input id="sq-required-{{ question.key }}" type="checkbox" name="required" role="switch"{% if question.required %} checked{% endif %}></label>
     {% endif %}
@@ -32,8 +38,8 @@
         </div>
         <label class="screening-option__outcome"><select data-option-outcome aria-label="What answer {{ forloop.counter }} leads to">{% for value, text in outcomes %}<option value="{{ value }}"{% if value == option.outcome %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
         <div class="screening-option__reason">
-          <input type="text" aria-label="The reason for answer {{ forloop.counter }}" data-option-reason value="{{ option.reason }}" maxlength="300" placeholder="Reason, for example: needs a clinician’s review">
-          <small class="helptext">The patient sees this reason.</small>
+          <input type="text" aria-label="The reason for answer {{ forloop.counter }}" data-option-reason value="{{ option.reason }}" maxlength="300" placeholder="Reason, for example: pregnant or breastfeeding">
+          <small class="helptext">Staff see this reason with the answers; the patient sees the fail message.</small>
         </div>
       </div>
       {% endfor %}
@@ -47,8 +53,8 @@
           </div>
           <label class="screening-option__outcome"><select data-option-outcome aria-label="What the new answer leads to">{% for value, text in outcomes %}<option value="{{ value }}"{% if value == 'continue' %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
           <div class="screening-option__reason">
-            <input type="text" aria-label="The reason for the new answer" data-option-reason value="" maxlength="300" placeholder="Reason, for example: needs a clinician’s review">
-            <small class="helptext">The patient sees this reason.</small>
+            <input type="text" aria-label="The reason for the new answer" data-option-reason value="" maxlength="300" placeholder="Reason, for example: pregnant or breastfeeding">
+            <small class="helptext">Staff see this reason with the answers; the patient sees the fail message.</small>
           </div>
         </div>
       </template>{% endif %}

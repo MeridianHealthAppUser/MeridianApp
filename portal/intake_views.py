@@ -24,10 +24,10 @@ from care.checkout import (
     CONSULT_MINUTES, can_check_out, checkout_identity, complete_checkout, consultation_slots,
     is_test_code, quote_for,
 )
-from care.forms import EligibilityQuestionnaireForm, custom_field_name
+from care.forms import TEXT_NONE, EligibilityQuestionnaireForm, custom_field_name
 from care.intake import notice_fingerprint, practice_notices, save_intake
 from care.followups import request_callback
-from care.models import CallbackRequest, Lead, PracticeSettings, ScreeningFormVersion, ScreeningQuestion, ScreeningQuestionnaire
+from care.models import CallbackRequest, Lead, PracticeSettings, ScreeningFormVersion, ScreeningQuestionnaire
 from care.screening import answered_version, live_version, questions_by_key
 from practices.services import ACTIVE_PATIENT_COMPANY_SESSION_KEY
 from practices.tenancy import enabled_companies, multi_practice_enabled, scope_queryset
@@ -148,19 +148,11 @@ class QuestionnaireView(PrivateIntakeView):
             raise signing.BadSignature('Unknown screening version.')
         return version
 
-    @staticmethod
-    def screening_total(form):
-        """Required choice questions: the ones the progress counter counts (data-screening-question)."""
-        choices = (ScreeningQuestion.AnswerType.YES_NO, ScreeningQuestion.AnswerType.YES_NO_UNSURE,
-                   ScreeningQuestion.AnswerType.SINGLE, ScreeningQuestion.AnswerType.MULTIPLE)
-        return sum(1 for question, _field in form.screening_items if question.required and question.answer_type in choices)
-
     def render_form(self, form, *, editing, notices):
         selected = form['practice'].value()
         return render(self.request, 'portal/questionnaire.html', {
             'form': form, 'editing': editing, 'selected_practice_id': str(selected or ''),
             'consent_documents_by_practice': notices,
-            'screening_total': self.screening_total(form),
         })
 
     @staticmethod
@@ -188,9 +180,12 @@ class QuestionnaireView(PrivateIntakeView):
             initial.update({field: getattr(lead, field) for field in ('first_name', 'last_name', 'email', 'phone', 'id_number')})
             questionnaire = ScreeningQuestionnaire.objects.for_company(lead.company).filter(lead=lead, stage=1).first()
             if questionnaire:
-                initial.update({key: value for key, value in questionnaire.answers.items() if key in EligibilityQuestionnaireForm.base_fields})
+                # Free text saved as None, because it was left blank, is blank again to change.
+                blank = lambda value: '' if value == TEXT_NONE else value  # noqa: E731
+                initial.update({key: blank(value) for key, value in questionnaire.answers.items()
+                                if key in EligibilityQuestionnaireForm.base_fields})
                 current = questions_by_key(version)
-                initial.update({custom_field_name(key): value for key, value in questionnaire.answers.get('custom', {}).items()
+                initial.update({custom_field_name(key): blank(value) for key, value in questionnaire.answers.get('custom', {}).items()
                                 if key in current})
             initial.update(practice=lead.company_id, service_consent=False)
         else:

@@ -1,8 +1,11 @@
 :root { background: var(--c-f4f8f9); }
 .questionnaire-layout { margin: 0 auto; max-width: 51rem; }
+/* The assessment page is wider, for How It Works' four tiles in a row (30 Nov 2026). */
+.questionnaire-layout--wide { max-width: 60rem; }
 .questionnaire-heading { margin-bottom: 1.2rem; }
 /* The round back-to-home button beside the step. */
 .questionnaire-step-row { align-items: center; display: flex; gap: .75rem; }
+.questionnaire-layout > .questionnaire-step-row { margin-bottom: 1rem; }
 .questionnaire-step-row .questionnaire-step { margin: 0; }
 .questionnaire-heading h1, .questionnaire-result-heading h1 { color: var(--c-153340); font-family: inherit; font-size: clamp(1.9rem, 3.6vw, 2.55rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.18; margin: .7rem 0 .55rem; }
 .questionnaire-heading > p, .questionnaire-result-heading > p { color: var(--c-567580); font-size: 1rem; line-height: 1.65; margin: 0; }
@@ -30,9 +33,65 @@
 .question-field textarea { min-height: 7rem; resize: vertical; }
 .question-field input:focus, .question-field select:focus, .question-field textarea:focus { border-color: var(--c-24556c); box-shadow: 0 0 0 3px var(--c-215065-130); outline: 0; }
 .question-field small { color: var(--c-839da7); display: block; font-size: .8rem; line-height: 1.5; margin-top: .5rem; }
-.questionnaire-card .questionnaire-bmi { align-items: center; display: flex; flex-wrap: wrap; font-size: .82rem; gap: .7rem; margin: 1rem 0 0; }
-.questionnaire-question { padding-top: 1.35rem; position: relative; }
-.questionnaire-question legend { color: var(--c-173941); float: left; font-size: 1.05rem; font-weight: 700; line-height: 1.5; margin: 0 0 .65rem; padding: 0; width: 100%; }
+/* How It Works, above the assessment (Dr Czech, 30 Nov 2026): four tiles in a row, two by two on a tablet, and on a
+   phone a numbered line (below). */
+.questionnaire-how { margin: 0 0 1.4rem; }
+.questionnaire-how h2 { color: var(--c-153340); font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.3; margin: 0 0 .85rem; }
+.questionnaire-how__steps { display: grid; gap: .75rem; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.questionnaire-how__step { align-items: flex-start; background: var(--c-ffffff); border: 1px solid var(--c-e1ebee); border-radius: 1rem; display: flex; flex-direction: column; gap: .7rem; min-width: 0; padding: 1.1rem 1.15rem 1.2rem; }
+.questionnaire-how__number { align-items: center; background: var(--c-225369); border-radius: 50%; color: var(--c-ffffff); display: inline-flex; flex: 0 0 auto; font-size: .9rem; font-weight: 700; height: 2rem; justify-content: center; width: 2rem; }
+.questionnaire-how__step h3 { color: var(--c-1b3d46); font-size: .98rem; font-weight: 700; line-height: 1.35; margin: 0 0 .35rem; }
+@media (max-width: 56rem) { .questionnaire-how__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.questionnaire-how__step p { color: var(--c-6b8791); font-size: .88rem; line-height: 1.55; margin: 0; }
+/* The assessment: one card with its progress bar, one step at a time (static/js/questionnaire.js). */
+.questionnaire-card.questionnaire-assessment { padding: 1.75rem; }
+.questionnaire-assessment__head h1 { color: var(--c-153340); font-family: inherit; font-size: clamp(1.45rem, 3vw, 1.85rem); font-weight: 650; letter-spacing: -.015em; line-height: 1.2; margin: 0 0 .4rem; }
+.questionnaire-assessment__head p { color: var(--c-567580); font-size: .95rem; line-height: 1.55; margin: 0; }
+.questionnaire-assessment .questionnaire-preview-banner { margin: 1rem 0 0; }
+.questionnaire-progress { margin: 1.3rem 0 1.6rem; }
+.questionnaire-progress[hidden] { display: none; }
+.questionnaire-progress__track { background: var(--c-e7f4fa); border-radius: 100px; height: 1.9rem; overflow: hidden; }
+.questionnaire-progress__fill { align-items: center; background: var(--c-225369); border-radius: 100px; box-sizing: border-box; color: var(--c-ffffff); display: flex; font-size: .82rem; font-weight: 650; height: 100%; min-width: 3.4rem; padding: 0 .9rem; transition: width .3s ease; }
+.questionnaire-progress__label { color: var(--c-6b8791); font-size: .85rem; margin: .55rem 0 0; }
+.questionnaire-step + .questionnaire-step { border-top: 1px solid var(--c-e5edf0); margin-top: 1.6rem; padding-top: 1.4rem; }
+.questionnaire-form.is-stepped .questionnaire-step { border-top: 0; margin-top: 0; padding-top: 0; }
+.questionnaire-step[hidden] { display: none; }
+.questionnaire-step .questionnaire-step__title { color: var(--c-193b43); font-family: inherit; font-size: 1.1rem; font-weight: 700; line-height: 1.4; margin: 0 0 1.1rem; }
+.questionnaire-step__title:focus { outline: none; }
+/* One step at a time, the progress label above names it: its heading stays for screen readers only. */
+.questionnaire-form.is-stepped .questionnaire-step .questionnaire-step__title { clip: rect(0, 0, 0, 0); height: 1px; margin: 0; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+.questionnaire-question { border: 0; margin: 1.5rem 0 0; min-width: 0; padding: 0; position: relative; }
+.questionnaire-step__title + .questionnaire-question { margin-top: 0; }
+.questionnaire-question legend { color: var(--c-173941); float: left; font-size: 1.02rem; font-weight: 650; line-height: 1.5; margin: 0 0 .65rem; padding: 0; width: 100%; }
+.questionnaire-question .question-field > label { color: var(--c-173941); font-size: 1.02rem; font-weight: 650; line-height: 1.5; margin-bottom: .6rem; }
+.question-field .question-field__help { margin: -.35rem 0 .6rem; }
+/* Gender sits with the other details, labelled like them. */
+.questionnaire-question--inline { margin-top: 1.1rem; }
+.questionnaire-question--inline legend { color: var(--c-54717a); font-size: .85rem; font-weight: 650; margin-bottom: .45rem; }
+.questionnaire-bmi-result { align-items: center; background: var(--c-f3f7f8); border: 1px solid var(--c-e0eaee); border-radius: .7rem; box-sizing: border-box; color: var(--c-183a43); display: flex; font-weight: 650; min-height: 3rem; padding: .75rem .85rem; }
+/* The fail message (Screening Setup), on the step that failed; Next stays off until the answer changes. It is the
+   app's standard warning notice (.ops-notice--warning in operations.css, which this page doesn't load), same look. */
+.questionnaire-fail { background: var(--c-fff6e4); border: 1px solid var(--c-f0d9a8); border-radius: .9rem; color: var(--c-395968); font-size: .875rem; line-height: 1.6; margin-top: 1.4rem; padding: 1rem 1.25rem; }
+.questionnaire-fail[hidden] { display: none; }
+.questionnaire-fail p { margin: 0; }
+.questionnaire-fail a { color: inherit; font-weight: 650; }
+.questionnaire-step-nav { align-items: center; display: flex; gap: .75rem; justify-content: space-between; margin-top: 1.75rem; }
+.questionnaire-step-nav [hidden] { display: none; }
+.questionnaire-step-nav__next { margin-left: auto; }
+.questionnaire-practice { margin-bottom: 1.2rem; }
+/* A required answer's red star, and the red outline on one missing or wrong (Next Step, or sent back by the server). */
+.questionnaire-required { color: var(--c-a3322b); font-weight: 700; margin-left: .2rem; }
+.question-field.is-invalid input:not([type='checkbox']):not([type='radio']), .question-field.is-invalid select, .question-field.is-invalid textarea,
+.question-field.is-invalid input:not([type='checkbox']):not([type='radio']):focus, .question-field.is-invalid select:focus, .question-field.is-invalid textarea:focus { border-color: var(--c-a3322b); box-shadow: 0 0 0 1px var(--c-a3322b); }
+.questionnaire-question.is-invalid .questionnaire-options span { border-color: var(--c-a3322b); box-shadow: inset 0 0 0 1px var(--c-a3322b); }
+/* The consent row keeps a hidden border, so outlining it red doesn't move anything. */
+.questionnaire-consent .question-check { border: 1px solid transparent; border-radius: .75rem; margin: 0 -.85rem; padding: .75rem .85rem; }
+.questionnaire-consent .question-check.is-invalid { border-color: var(--c-a3322b); box-shadow: 0 0 0 1px var(--c-a3322b); }
+.questionnaire-question.is-invalid > .field-error { clear: both; padding-top: .2rem; }
+.questionnaire-practice h3 { color: var(--c-193b43); font-size: 1rem; font-weight: 700; margin: 0 0 .6rem; }
+.questionnaire-consent { margin-top: 1.5rem; }
+.questionnaire-layout > .questionnaire-legal { margin-top: .75rem; }
+.questionnaire-consent .question-check label { font-weight: 500; }
 .questionnaire-question > p { clear: both; margin-bottom: 1.1rem; }
 .questionnaire-options { clear: both; display: flex; flex-wrap: wrap; gap: .65rem; }
 .questionnaire-options label { cursor: pointer; position: relative; }
@@ -41,7 +100,7 @@
 .questionnaire-options input:checked + span { background: var(--c-e4f3f9); border-color: var(--c-23556b); box-shadow: inset 0 0 0 1px var(--c-23556b); color: var(--c-153a4b); }
 .questionnaire-options input:focus-visible + span { outline: 3px solid var(--c-183f50); outline-offset: 3px; }
 .questionnaire-card--consent { background: transparent; border-color: var(--c-bee4ed); margin-top: .1rem; }
-.questionnaire-consent-documents { margin: 1.1rem 0 1.5rem; }
+.questionnaire-consent-documents { margin: 0 0 1.2rem; }
 .questionnaire-practice-consent h3 { color: var(--c-52747d); font-size: .9rem; margin: 0 0 .75rem; }
 .questionnaire-practice-consent[hidden] { display: none; }
 /* Each document opens in a dialog (Dr Czech, 26 Nov 2026); without scripts it opens in place. */
@@ -74,9 +133,9 @@ html.questionnaire-embed .questionnaire-dialog, html.questionnaire-embed .questi
 .question-check label { color: var(--c-1e3b49); font-size: .97rem; font-weight: 700; line-height: 1.5; }
 .question-check p { color: var(--c-587680); font-size: .88rem; line-height: 1.6; margin: .35rem 0 0; }
 .questionnaire-form .field-error, .questionnaire-form .form-errors { color: var(--c-a3322b); display: block; font-size: .85rem; line-height: 1.5; margin-top: .35rem; }
+/* A field's message, small in capitals: This field is required (James, 30 Nov 2026). */
+.questionnaire-form .field-error { font-size: .72rem; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
 .questionnaire-form .errorlist { list-style: none; margin: .25rem 0; padding: 0; }
-.questionnaire-submit-row { align-items: center; display: flex; gap: 1rem; justify-content: space-between; margin-top: 1rem; }
-.questionnaire-progress { color: var(--c-819ba5); font-size: .88rem; }
 .questionnaire-button { background: var(--c-225369); border: 1px solid var(--c-225369); border-radius: .65rem; color: var(--c-ffffff); cursor: pointer; display: inline-block; font: inherit; font-size: .95rem; font-weight: 650; line-height: 1.4; padding: .8rem 1.2rem; text-align: center; text-decoration: none; }
 .questionnaire-button:hover { background: var(--c-1a4356); border-color: var(--c-1a4356); color: var(--c-ffffff); }
 .questionnaire-button:focus-visible { outline: 3px solid var(--c-0f2834); outline-offset: 3px; }
@@ -145,4 +204,25 @@ html.questionnaire-embed .questionnaire-dialog, html.questionnaire-embed .questi
 .questionnaire-payment:has(input[value='eft']:checked) .questionnaire-eft-note { display: block; }
 .questionnaire-payment:has(input[value='eft']:checked) .questionnaire-card-fields { display: none; }
 @media (max-width: 760px) { .questionnaire-result-grid { grid-template-columns: 1fr; } .questionnaire-result-heading { margin-bottom: 1.2rem; } }
-@media (max-width: 480px) { .form-grid { grid-template-columns: 1fr; } .question-field-own-row { max-width: none; } .questionnaire-card { padding: 1.15rem; } .questionnaire-callout { flex-direction: column; padding: 1rem; } .questionnaire-submit-row { align-items: stretch; flex-direction: column; } .questionnaire-progress { text-align: center; } .questionnaire-price-row { align-items: flex-start; } .questionnaire-price-row dd { font-size: 1.05rem; } .questionnaire-price-row dd small { display: block; } .questionnaire-checkout-actions { flex-direction: column; } .questionnaire-date-row .questionnaire-button, .questionnaire-code-row .questionnaire-button { width: 100%; } }
+/* On a phone, How It Works is one card with the steps down a numbered line; each step's title opens its text
+   (static/js/questionnaire.js), so the form starts on the first screen. */
+@media (max-width: 40rem) {
+  .questionnaire-how { margin-bottom: 1rem; }
+  .questionnaire-how h2 { font-size: 1.1rem; margin-bottom: .6rem; }
+  .questionnaire-how__steps { background: var(--c-ffffff); border: 1px solid var(--c-e1ebee); border-radius: 1rem; display: block; padding: .65rem 1rem; }
+  .questionnaire-how__step { background: transparent; border: 0; border-radius: 0; flex-direction: row; gap: .75rem; padding: 0 0 .35rem; position: relative; }
+  .questionnaire-how__step:last-child { padding-bottom: 0; }
+  .questionnaire-how__step:not(:last-child)::before { background: var(--c-c2e6ef); bottom: -.05rem; content: ''; left: calc(.9rem - 1px); position: absolute; top: 2.45rem; width: 2px; }
+  .questionnaire-how__number { font-size: .82rem; height: 1.8rem; margin-top: .35rem; width: 1.8rem; }
+  .questionnaire-how__step > div { flex: 1 1 auto; min-width: 0; }
+  .questionnaire-how__step h3 { font-size: .95rem; margin: 0; }
+  .questionnaire-how__toggle { align-items: center; background: none; border: 0; color: inherit; cursor: pointer; display: flex; font: inherit; gap: .6rem; justify-content: space-between; line-height: 1.35; min-height: 2.5rem; padding: 0; text-align: left; width: 100%; }
+  .questionnaire-how__toggle:focus-visible { border-radius: .4rem; outline: 3px solid var(--c-183f50); outline-offset: 2px; }
+  .questionnaire-how__toggle svg { color: var(--c-6b8791); fill: none; flex: 0 0 auto; height: 1.1rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; transition: transform .2s ease; width: 1.1rem; }
+  .questionnaire-how__toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+  .questionnaire-how__step p { font-size: .86rem; padding-bottom: .45rem; }
+  .questionnaire-how__step p[hidden] { display: none; }
+  .questionnaire-card.questionnaire-assessment { padding: 1.25rem 1.1rem; }
+}
+@media (max-width: 40rem) and (prefers-reduced-motion: reduce) { .questionnaire-how__toggle svg { transition: none; } }
+@media (max-width: 480px) { .form-grid { grid-template-columns: 1fr; } .question-field-own-row { max-width: none; } .questionnaire-card { padding: 1.15rem; } .questionnaire-callout { flex-direction: column; padding: 1rem; } .questionnaire-price-row { align-items: flex-start; } .questionnaire-price-row dd { font-size: 1.05rem; } .questionnaire-price-row dd small { display: block; } .questionnaire-checkout-actions { flex-direction: column; } .questionnaire-date-row .questionnaire-button, .questionnaire-code-row .questionnaire-button { width: 100%; } }

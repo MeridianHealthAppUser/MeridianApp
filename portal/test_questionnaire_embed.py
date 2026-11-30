@@ -46,7 +46,7 @@ class QuestionnaireEmbedTests(TestCase):
         response = self.client.post(reverse('portal:questionnaire'), {
             'practice': self.company.pk, 'submission_token': page.context['form']['submission_token'].value(),
             'first_name': 'Lindiwe', 'last_name': 'Embed', 'email': EMAIL, 'phone': '082 000 0000',
-            'id_number': '9001015009087', 'height_cm': '168', 'weight_kg': '94', 'adult': 'yes',
+            'id_number': '9001015009087', 'height_cm': '168', 'weight_kg': '94', 'age': '34', 'gender': 'female', 'adult': 'yes',
             'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no', 'pancreatitis': 'no',
             'health_context': 'None', 'service_consent': 'on',
         }, **headers)

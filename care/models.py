@@ -226,7 +226,7 @@ class Lead(CompanyScopedModel):
     # How did you hear about us? on the screening form (answers['heard_from']), for Insights' sources of bookings.
     # Google (Search Results) added, and every label in Title Case, 29 Nov 2026 (migration 0075 brings the live and draft
     # screening forms' copy up to date).
-    HEARD_FROM = (('google', 'Google (Sponsored Link)'), ('google_search', 'Google (Search Results)'),
+    HEARD_FROM = (('google_search', 'Google (Search Results)'), ('google', 'Google (Sponsored Link)'),
                   ('ai_overview', 'AI Overview'), ('word_of_mouth', 'Word of Mouth'), ('facebook', 'Facebook'),
                   ('instagram', 'Instagram'))
     # From the unsubscribe link at the foot of a journey email (care.journeys); the enquiry itself is kept.
@@ -246,10 +246,17 @@ class Lead(CompanyScopedModel):
             raise ValidationError({'converted_patient': 'The patient must belong to the same company as this lead.'})
 
 
+# The fail message (Dr Czech, 30 Nov 2026), shown on the step that failed; each version keeps its own, editable in
+# Screening Setup.
 DEFAULT_DECLINE_MESSAGE = (
-    'Thank you for completing the screening. Based on your answers, treatment through our practice isn’t suitable for '
-    'you at the moment, so we can’t offer you a consultation. This isn’t a diagnosis: please speak to your own doctor '
-    'about other options.')
+    'Our Medical Assessment has identified one or more factors that mean medical weight loss may not be safe or suitable '
+    'for you right now. However, you are welcome to contact us at support@meridianhealth.co.za with a short summary of '
+    'your medical history and your goals, and one of our team will be in touch.')
+
+# The screening form's steps, in order (Dr Czech, 30 Nov 2026). Each question in Screening Setup belongs to one; the
+# fixed fields sit in theirs (portal/questionnaire.html).
+SCREENING_STEPS = ((1, 'Personal Information'), (2, 'Height and Weight'), (3, 'Medical History'),
+                   (4, 'Health Questions'), (5, 'A Call From Us'), (6, 'Last Step'))
 
 
 class ScreeningFormVersion(CompanyScopedModel):
@@ -259,11 +266,12 @@ class ScreeningFormVersion(CompanyScopedModel):
         SUPERSEDED = 'superseded', 'Superseded'
 
     class Outcome(models.TextChoices):
-        """What an answer, or a BMI rule, leads to (James, 28 Nov 2026). The worst one decides: a decline, else a doctor's
-        review, else the person carries on to book. Each answer option keeps its own in ScreeningQuestion.options."""
-        CONTINUE = 'continue', 'Continue to booking'
+        """What an answer, or a BMI rule, leads to: pass or fail (Dr Czech, 30 Nov 2026). Any fail stops the form. Each
+        answer option keeps its own in ScreeningQuestion.options. A doctor's review (28–30 Nov 2026) now counts as a
+        fail; older versions keep it as they had it."""
+        CONTINUE = 'continue', 'Pass'
         REVIEW = 'review', 'Needs a doctor’s review'
-        DECLINE = 'decline', 'Decline'
+        DECLINE = 'decline', 'Fail'
 
     number = models.PositiveIntegerField()
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
@@ -272,13 +280,13 @@ class ScreeningFormVersion(CompanyScopedModel):
     published_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     published_at = models.DateTimeField(null=True, blank=True)
     note = models.CharField(max_length=200, blank=True)
-    # The BMI rules and the decline message, edited with the questions in Screening Setup. The defaults are the rules
-    # the form had before they could be edited: below 27, or from 27 to below 30 without a weight-related condition,
-    # needs a doctor's review.
+    # The BMI rules and the fail (decline) message, edited with the questions in Screening Setup. The defaults are the
+    # rules the form had before they could be edited: below 27, or from 27 to below 30 without a weight-related
+    # condition, fails (a doctor's review until 30 Nov 2026).
     bmi_minimum = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('27.0'))
-    bmi_below_outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.REVIEW)
+    bmi_below_outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.DECLINE)
     bmi_condition_below = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('30.0'))
-    bmi_condition_outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.REVIEW)
+    bmi_condition_outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.DECLINE)
     decline_message = models.TextField(max_length=1500, default=DEFAULT_DECLINE_MESSAGE)
 
     RULE_FIELDS = ('bmi_minimum', 'bmi_below_outcome', 'bmi_condition_below', 'bmi_condition_outcome', 'decline_message')
@@ -320,6 +328,8 @@ class ScreeningQuestion(CompanyScopedModel):
     number_min = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     number_max = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     position = models.PositiveSmallIntegerField()
+    # The form step it is asked on (SCREENING_STEPS); within a step, questions follow their position.
+    step = models.PositiveSmallIntegerField(choices=SCREENING_STEPS, default=4)
 
     class Meta:
         ordering = ('position', 'pk')

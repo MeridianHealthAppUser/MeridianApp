@@ -64,7 +64,7 @@ class QuestionnaireVersionTests(TestCase):
         data = {
             'practice': self.company.pk, 'first_name': 'Nadia', 'last_name': 'Intake', 'email': 'n@example.test',
             'phone': '082 461 7730', 'id_number': 'P-DEMO-001', 'height_cm': '168', 'weight_kg': '94',
-            'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
+            'age': '34', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
             'pancreatitis': 'no', 'health_context': 'None', 'service_consent': 'on',
             'submission_token': response.context['form']['submission_token'].value(),
         }
@@ -72,20 +72,20 @@ class QuestionnaireVersionTests(TestCase):
         return data
 
     def test_version_1_page_shows_todays_questions_in_order(self):
+        # In steps since 30 Nov 2026: chronic medication on Medical History, before the yes/no questions; Are you 18
+        # or older? is answered from Age, so it isn't asked.
         html = self.page().content.decode()
-        positions = [html.index(label) for label in CORE_ORDER]
-        positions += [html.index('Chronic medication and allergies'), html.index('How did you hear about us?')]
+        positions = [html.index('Chronic medication and allergies')] + [html.index(label) for label in CORE_ORDER[1:]]
+        positions += [html.index('How did you hear about us?')]
         self.assertEqual(positions, sorted(positions))
-        self.assertContains(self.page(), '0 of 5 answered')
-        self.assertContains(self.page(), 'id="screening-q-adult"')
-        self.assertContains(self.page(), 'data-screening-question="pancreatitis"')
+        self.assertNotContains(self.page(), 'id="screening-q-adult"')
+        self.assertContains(self.page(), 'data-question-key="pancreatitis" data-fail-values="yes"')
 
     def test_custom_question_appears_and_is_saved(self):
         publish_next(self.company, custom=[('c_surgery', 'Any weight-loss surgery?', 6, True)])
         response = self.page()
         html = response.content.decode()
         self.assertGreater(html.index('Any weight-loss surgery?'), html.index('Have you ever had pancreatitis?'))
-        self.assertContains(response, '0 of 6 answered')
         post = self.client.post(reverse('portal:questionnaire'), self.post_data(response, custom_c_surgery='yes'))
         self.assertRedirects(post, reverse('portal:questionnaire-result'), fetch_redirect_response=False)
         self.assertEqual(ScreeningQuestionnaire.objects.get().answers['custom']['c_surgery'], 'yes')
@@ -188,5 +188,5 @@ class QuestionnaireVersionTests(TestCase):
         form = EligibilityQuestionnaireForm(version=live_version(self.company))
         html = render_to_string('portal/questionnaire.html', {'form': form, 'preview': True, 'consent_documents_by_practice': []})
         self.assertIn('Preview, not submitted', html)
-        self.assertIn('disabled', html.split('questionnaire-button')[1].split('>')[0])
+        self.assertIn('data-step-submit disabled', html)
         self.assertNotIn('csrfmiddlewaretoken', html)

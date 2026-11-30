@@ -132,4 +132,8 @@ def save_intake(*, form, submission_key, expected_notices, request=None):
             )
         record_audit(company=company, actor=None, action='lead.created' if created else 'lead.updated',
                      target=lead, request=request, metadata={'screening_status': status, 'stage': lead.stage})
+        if answers.get('wants_call') == 'yes':
+            # Would you like us to call you? Yes please: on the Please call list, as Please Call Me was (30 Nov 2026).
+            from .followups import request_callback
+            request_callback(lead=lead, phone=lead.phone)
         return lead

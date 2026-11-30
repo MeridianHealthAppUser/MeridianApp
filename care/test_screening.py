@@ -8,7 +8,7 @@ from django.test.utils import CaptureQueriesContext
 
 from care.forms import EligibilityQuestionnaireForm
 from care.models import Lead, ScreeningFormVersion, ScreeningQuestion, ScreeningQuestionnaire
-from care.screening import MOVABLE_CORE_KEYS, live_version
+from care.screening import FROM_AGE_KEY, MOVABLE_CORE_KEYS, live_version
 from care.screening_v1 import VERSION_1_NOTE, VERSION_1_QUESTIONS
 from practices.models import Company
 
@@ -67,13 +67,17 @@ class VersionOneTests(TestCase):
         by_key = {q['key']: q for q in VERSION_1_QUESTIONS}
         for key in MOVABLE_CORE_KEYS:
             field = EligibilityQuestionnaireForm.base_fields[key]
+            if not hasattr(field, 'choices'):
+                continue  # chronic medication: free text
             self.assertEqual([o['value'] for o in by_key[key]['options']], [v for v, _ in field.choices])
-            self.assertEqual(by_key[key]['required'], field.required)
+            # Are you 18 or older? is answered from Age since 30 Nov 2026, so the form never asks it.
+            self.assertEqual(by_key[key]['required'], field.required or key == FROM_AGE_KEY)
         # Version 1 has today's sources but Google (Search Results), in their wording before Title Case (29 Nov 2026,
         # migration 0075).
         sources = importlib.import_module('care.migrations.0075_heard_from_google_search')
         self.assertEqual([(o['value'], o['label']) for o in by_key['heard_from']['options']], list(sources.OLD_SOURCES))
-        self.assertEqual(list(sources.SOURCES), list(Lead.HEARD_FROM))
+        # The same sources as the form; Google (Search Results) moved first on 30 Nov 2026 (migration 0076).
+        self.assertEqual(sorted(sources.SOURCES), sorted(Lead.HEARD_FROM))
 
     def test_migration_copy_matches_module(self):
         # Version 1 as 0071 froze it, with 0073's outcomes in place of flags (28 Nov 2026), is the module's Version 1.
@@ -107,9 +111,10 @@ class GoogleSearchSourceTests(TestCase):
     def sources(self, version):
         return [(option['value'], option['label']) for option in version.questions.get(key='heard_from').options]
 
-    def test_the_form_offers_it_after_the_sponsored_link_all_in_title_case(self):
+    def test_the_form_offers_it_first_all_in_title_case(self):
+        # First, as Dr Czech listed them (30 Nov 2026).
         field = EligibilityQuestionnaireForm(version=self.live).fields['heard_from']
-        self.assertEqual([label for _, label in field.choices], ['Google (Sponsored Link)', 'Google (Search Results)',
+        self.assertEqual([label for _, label in field.choices], ['Google (Search Results)', 'Google (Sponsored Link)',
                                                                   'AI Overview', 'Word of Mouth', 'Facebook', 'Instagram'])
 
     def test_migration_brings_the_live_and_draft_forms_up_to_date_once_and_leaves_superseded_ones(self):
@@ -129,7 +134,7 @@ class GoogleSearchSourceTests(TestCase):
         question.save()
         migration.add_option(django_apps, None)
         migration.add_option(django_apps, None)
-        expected = list(Lead.HEARD_FROM)
+        expected = list(migration.SOURCES)  # 0076 then puts Google (Search Results) first (StepsMigrationTests)
         self.assertEqual((self.sources(self.live), self.sources(draft), self.sources(old)),
                          (expected, expected, [('google', 'Google (sponsored link)')]))
         # Each answer keeps its outcome.
@@ -242,16 +247,20 @@ class BuilderServiceTests(TestCase):
         text = ScreeningQuestionForm({'answer_type': 'short_text', 'label': 'Q?', 'options': opts(3, flag=True)})
         self.assertTrue(text.is_valid())
         self.assertEqual(text.cleaned_data['options'], [])
-        # An answer sent with the old flag: true is a review (28 Nov 2026).
+        # An answer sent with the old flag: true, or as a review, fails: pass or fail only (30 Nov 2026).
         yes_no = ScreeningQuestionForm({'answer_type': 'yes_no', 'label': 'Q?', 'options': json.dumps(
             [{'value': 'yes', 'label': 'Yep', 'flag': True, 'reason': 'Check'}])})
         self.assertTrue(yes_no.is_valid(), yes_no.errors)
         self.assertEqual([(o['value'], o['label'], o['outcome']) for o in yes_no.cleaned_data['options']],
-                         [('yes', 'Yep', 'review'), ('no', 'No', 'continue')])
+                         [('yes', 'Yep', 'decline'), ('no', 'No', 'continue')])
+        review = ScreeningQuestionForm({'answer_type': 'yes_no', 'label': 'Q?', 'options': json.dumps(
+            [{'value': 'yes', 'label': 'Yes', 'outcome': 'review', 'reason': 'Check'}])})
+        self.assertTrue(review.is_valid(), review.errors)
+        self.assertEqual(review.cleaned_data['options'][0]['outcome'], 'decline')
         declines = ScreeningQuestionForm({'answer_type': 'yes_no', 'label': 'Q?', 'options': json.dumps(
             [{'value': 'yes', 'label': 'Yes', 'outcome': 'decline', 'reason': ''}])})
         self.assertFalse(declines.is_valid())
-        self.assertIn('Give the reason the patient sees for “Yes”.', declines.errors['options'])
+        self.assertIn('Give the reason for “Yes”.', declines.errors['options'])
         self.assertFalse(ScreeningQuestionForm({'answer_type': 'yes_no', 'label': 'Q?', 'options': json.dumps(
             [{'value': 'yes', 'label': 'Yes', 'outcome': 'maybe', 'reason': 'x'}])}).is_valid())
 
@@ -288,12 +297,13 @@ class BuilderServiceTests(TestCase):
         with self.assertRaises(ValidationError):
             reorder(company=self.company, actor=self.actor, keys=keys[:-1])
         with self.assertRaises(ValidationError):
-            reorder(company=self.company, actor=self.actor, keys=keys + ['health_context'])
+            reorder(company=self.company, actor=self.actor, keys=keys + ['heard_from'])
         with self.assertRaises(ValidationError):
             reorder(company=self.company, actor=self.actor, keys=keys + [keys[0]])
         reorder(company=self.company, actor=self.actor, keys=list(reversed(keys)))
-        self.assertEqual([q.key for q in movable_questions(draft)], list(reversed(keys)))
-        self.assertEqual([q.position for q in movable_questions(draft)], [1, 2, 3, 4, 5])
+        # Positions follow the order sent; the form still asks each question on its own step.
+        self.assertEqual({q.key: q.position for q in movable_questions(draft)},
+                         {key: n for n, key in enumerate(reversed(keys), start=1)})
 
     def test_publish_supersedes_and_records_changes(self):
         from care.screening import publish_draft, start_draft
@@ -361,3 +371,64 @@ class BuilderServiceTests(TestCase):
             {'label': 'A', 'flag': False, 'reason': ''}, {'label': 'B', 'flag': False, 'reason': ''}])
         with self.assertRaisesMessage(ValidationError, 'Which?'):
             publish_draft(company=self.company, actor=self.actor)
+
+
+class StepsMigrationTests(TestCase):
+    """Migration 0076: the form in steps, pass or fail only, and Dr Czech's questions in a new live version
+    (30 Nov 2026)."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from care.screening import start_draft
+        self.migration = importlib.import_module('care.migrations.0076_screening_steps_pass_fail')
+        self.company = Company.objects.create(name='Steps Practice', slug='steps-practice')
+        self.v1 = live_version(self.company)
+        self.actor = get_user_model().objects.create_user(email='steps-admin@example.com')
+        self.draft = start_draft(company=self.company, actor=self.actor)  # Version 2, in progress
+        ScreeningQuestion.objects.filter(version__company=self.company).update(step=4)  # as before steps existed
+        ScreeningFormVersion.objects.filter(company=self.company).update(bmi_below_outcome='review',
+                                                                         bmi_condition_outcome='review')
+        # The sources as migration 0075 left them: Google (Search Results) after the sponsored link.
+        sources = importlib.import_module('care.migrations.0075_heard_from_google_search').SOURCES
+        ScreeningQuestion.objects.filter(version__company=self.company, key='heard_from').update(
+            options=[{'value': v, 'label': l, 'outcome': 'continue', 'reason': ''} for v, l in sources])
+        self.migration.forwards(django_apps, None)
+
+    def test_a_new_live_version_asks_dr_czechs_questions_on_their_steps(self):
+        live = live_version(self.company)
+        self.assertEqual((live.number, live.based_on_id, live.note), (3, self.v1.pk, self.migration.NOTE))
+        steps = {q.key: (q.step, q.label) for q in live.questions.all()}
+        self.assertEqual(steps['adult'][0], 1)
+        self.assertEqual([key for key, _ in sorted(((q.key, (q.step, q.position)) for q in live.questions.exclude(key='heard_from')),
+                                                    key=lambda item: item[1])],
+                         ['adult', 'c_conditions-and-surgeries', 'health_context', 'c_planned-surgeries', 'c_allergies',
+                          'thyroid_history', 'pregnancy', 'pancreatitis', 'weight_related_condition'])
+        self.assertEqual(steps['health_context'], (3, 'Please list all medications that you are on'))
+        self.assertEqual(steps['heard_from'][0], 6)
+        self.assertEqual([o['value'] for o in live.questions.get(key='heard_from').options],
+                         [value for value, _ in Lead.HEARD_FROM])  # Google (Search Results) first, as the form
+        conditions = live.questions.get(key='thyroid_history')
+        self.assertEqual((conditions.label, conditions.answer_type), ('Do you have any of the following?', 'yes_no'))
+        self.assertIn('Multiple Endocrine Neoplasia syndrome type 2 (MEN 2)?', conditions.help_text)
+        self.assertEqual([(o['value'], o['outcome']) for o in conditions.options], [('yes', 'decline'), ('no', 'continue')])
+        self.assertFalse(live.questions.get(key='c_allergies').required)
+        # Pass or fail only, with the new fail message.
+        self.assertEqual((live.bmi_below_outcome, live.bmi_condition_outcome), ('decline', 'decline'))
+        self.assertTrue(live.decline_message.startswith('Our Medical Assessment has identified one or more factors'))
+        self.assertFalse(any(o.get('outcome') == 'review' for q in live.questions.all() for o in q.options))
+
+    def test_version_1_keeps_its_wording_for_the_leads_that_answered_it(self):
+        self.v1.refresh_from_db()
+        self.assertEqual(self.v1.status, ScreeningFormVersion.Status.SUPERSEDED)
+        old = self.v1.questions.get(key='thyroid_history')
+        self.assertEqual((old.label, old.answer_type), ('Any personal or family history of medullary thyroid cancer or MEN2?',
+                                                        'yes_no_unsure'))
+        self.assertEqual(self.v1.questions.get(key='health_context').step, 3)
+        self.assertFalse(self.v1.questions.filter(key='c_allergies').exists())
+
+    def test_a_draft_in_progress_gets_the_same_changes_and_comes_after(self):
+        self.draft.refresh_from_db()
+        self.assertEqual((self.draft.status, self.draft.number), (ScreeningFormVersion.Status.DRAFT, 4))
+        self.assertEqual(self.draft.based_on, live_version(self.company))
+        self.assertEqual(self.draft.questions.get(key='thyroid_history').label, 'Do you have any of the following?')
+        self.assertTrue(self.draft.questions.filter(key='c_planned-surgeries', step=3).exists())
