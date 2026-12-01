@@ -12,7 +12,6 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -34,7 +33,6 @@ from .services import record_audit
 
 CONSULT_MINUTES = 30
 BOOKING_DAYS = 90
-PAYMENT_METHODS = (('card', 'Card'), ('eft', 'Instant EFT'))
 PAYMENT_UNAVAILABLE = 'Online payment is not connected yet, so no payment was taken. Your enquiry is still saved.'
 ACCOUNT_EXISTS = 'An account already uses this email address. Sign in with it, then return to this checkout.'
 
@@ -96,6 +94,20 @@ def consultation_slots(company, day, limit=100):
     return open_slots_for_day(company=company, clinicians=doctors, day=day, duration_minutes=CONSULT_MINUTES, limit=limit)
 
 
+def open_days(company, first, last):
+    """The days from first to last (inclusive, within the booking window) with a free consultation time, for the
+    booking calendar (1 Dec 2026)."""
+    today = timezone.localdate()
+    first, last = max(first, today), min(last, today + timedelta(days=BOOKING_DAYS))
+    days = []
+    day = first
+    while day <= last:
+        if consultation_slots(company, day, limit=1):
+            days.append(day)
+        day += timedelta(days=1)
+    return days
+
+
 @dataclass(frozen=True)
 class CheckoutResult:
     user: object
@@ -105,15 +117,14 @@ class CheckoutResult:
     account_created: bool
 
 
-def _create_login(lead, password):
+def _create_login(lead):
+    """A new login with no password yet: they choose one straight after paying, already signed in (Dr Czech, 1 Dec
+    2026; accounts.views.AccountPasswordSetView), and the welcome email links there too."""
     User = get_user_model()
     if User.objects.filter(email__iexact=lead.email).exists():
         raise ValidationError(ACCOUNT_EXISTS)
-    if not isinstance(password, str) or not password:
-        raise ValidationError('Choose a password for your new login.')
     user = User(email=User.objects.normalize_email(lead.email), first_name=lead.first_name, last_name=lead.last_name)
-    validate_password(password, user=user)
-    user.set_password(password)
+    user.set_unusable_password()
     try:
         with transaction.atomic():
             user.save()
@@ -143,7 +154,7 @@ def _create_patient(company, lead, user, clinician):
 
 
 @transaction.atomic
-def complete_checkout(*, lead, user, password, clinician_id, starts_at, code, request=None):
+def complete_checkout(*, lead, user, clinician_id, starts_at, code, request=None):
     """Convert a cleared lead. A zero total is only reachable with the test code.
 
     Every write happens here or not at all: a failed booking leaves no login,
@@ -196,7 +207,7 @@ def complete_checkout(*, lead, user, password, clinician_id, starts_at, code, re
             raise ValidationError('You are signed in with a different email address from this enquiry. Sign out, then return to this checkout.')
         account_created = False
     else:
-        account = _create_login(lead, password)
+        account = _create_login(lead)
         account_created = True
     patient = _create_patient(company, lead, account, clinician)
     from .patient_assignment import record_clinician_history

@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.conf import settings
 from django.contrib.auth.views import (
@@ -20,7 +20,7 @@ from django.views import View
 
 from practices.tenancy import enabled_companies, scope_queryset
 
-from .forms import AccountPasswordResetForm, AccountProfileForm, EmailAuthenticationForm
+from .forms import AccountPasswordResetForm, AccountProfileForm, EmailAuthenticationForm, FirstPasswordForm
 from .profile import make_profile_context, save_own_profile
 
 
@@ -286,3 +286,43 @@ class AccountPasswordResetConfirmView(PasswordResetConfirmView):
 
 class AccountPasswordResetCompleteView(PasswordResetCompleteView):
     template_name = 'accounts/password_reset_complete.html'
+
+
+# Set by the booking that made the login (portal.intake_views.QuestionnaireCheckoutView): until it has a password,
+# every page leads to choosing one (accounts.middleware.FirstPasswordMiddleware).
+FIRST_PASSWORD_SESSION_KEY = 'first_password_pending'
+
+
+@method_decorator(never_cache, name='dispatch')
+class AccountPasswordSetView(LoginRequiredMixin, View):
+    """Choose a password straight after booking the first consultation, already signed in, so there's no emailed link
+    to follow (Dr Czech, 1 Dec 2026). A login that already has one goes on to the portal."""
+
+    template_name = 'accounts/password_set.html'
+
+    def done(self, request):
+        request.session.pop(FIRST_PASSWORD_SESSION_KEY, None)
+        return redirect('portal:patient-dashboard')
+
+    def get(self, request):
+        if request.user.has_usable_password():
+            return self.done(request)
+        return render(request, self.template_name, {'form': FirstPasswordForm(request.user)})
+
+    @transaction.atomic
+    def post(self, request):
+        from care.services import record_audit
+
+        user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        if user.has_usable_password():
+            return self.done(request)
+        form = FirstPasswordForm(user, request.POST)
+        if not form.is_valid():
+            return render(request, self.template_name, {'form': form}, status=400)
+        form.save()
+        update_session_auth_hash(request, form.user)  # still signed in here
+        companies = enabled_companies().filter(practices_patient_records__user=user, practices_patient_records__is_active=True).distinct()
+        for company in companies:
+            record_audit(company=company, actor=user, action='account.password_set', target=user, request=request)
+        messages.success(request, f'Your password is saved. Next time, sign in with {user.email} and this password.')
+        return self.done(request)

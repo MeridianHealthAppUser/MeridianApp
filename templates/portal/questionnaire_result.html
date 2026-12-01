@@ -2,95 +2,23 @@
 {% load static %}
 
 {% block title %}Your Enquiry | {{ lead.company.name }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/questionnaire.css' %}?v=20261130h"><link rel="stylesheet" href="{% static 'css/theme_switch.css' %}?v=20261113b">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/questionnaire.css' %}?v=20261201f"><link rel="stylesheet" href="{% static 'css/theme_switch.css' %}?v=20261113b">{% endblock %}
 {% block public_header_actions %}<div class="header-actions">{% include 'includes/theme_switch.html' %}</div>{% endblock %}
 
 {% block content %}
-  <section class="questionnaire-result-layout" aria-labelledby="result-title">
+  {% comment %}After the form, for anyone not cleared to book (those cleared go straight to booking, Dr Czech, 1 Dec 2026).
+    Failed the practice's screening rules (Screening Setup): the fail message only, as on the form's step, and no
+    booking; the reasons stay with the answers for staff. Otherwise the practice has the enquiry.{% endcomment %}
+  <section class="questionnaire-checkout-layout" aria-labelledby="result-title">
     <header class="questionnaire-result-heading">
-      <span class="questionnaire-badge {% if can_continue %}questionnaire-badge--success{% else %}questionnaire-badge--review{% endif %}">{{ lead.get_screening_status_display }}</span>
-      <h1 id="result-title">{% if can_continue %}You look like a candidate.{% elif declined %}We Can’t Offer You a Consultation{% else %}Your enquiry has been received.{% endif %}</h1>
-      <p>Thank you, {{ lead.first_name }}. Your answers are saved as an enquiry with {{ lead.company.name }}. You are still a lead: No patient account, login or medical record has been created.</p>
+      <h1 id="result-title">{% if declined %}We Can’t Offer You a Consultation{% else %}Thank You, {{ lead.first_name }}{% endif %}</h1>
     </header>
-
-    {# Failed the practice's screening rules (Screening Setup): the fail message only, as on the form's step (Dr Czech, #}
-    {# 30 Nov 2026), and no booking. The reasons stay with the answers for staff. #}
     {% if declined %}
-      <section class="questionnaire-card questionnaire-checkout-summary" aria-labelledby="decline-heading">
-        <h2 id="decline-heading">Why We Can’t Book a Consultation</h2>
-        <p>{{ decline_message|urlize|linebreaksbr }}</p>
-      </section>
-    {% elif not can_continue %}
-      <section class="questionnaire-card questionnaire-checkout-summary" aria-labelledby="review-heading">
-        <h2 id="review-heading">A Practice Review Is Needed Before Proceeding</h2>
-        <p>Your submitted information is available to the practice’s authorised team. This questionnaire is not a diagnosis or a prescribing decision.</p>
-        {% if screening_reasons %}<ul class="questionnaire-reasons">{% for reason in screening_reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
+      <div class="questionnaire-fail ops-notice ops-notice--warning" role="alert"><p>{{ decline_message|urlize|linebreaksbr }}</p></div>
+    {% else %}
+      <section class="questionnaire-card">
+        <p>Your enquiry has been received. {{ lead.company.name }} will be in touch with you.</p>
       </section>
     {% endif %}
-
-    <div class="questionnaire-result-grid">
-      {% if not declined %}<div class="questionnaire-result-column">
-        <section class="questionnaire-card" aria-labelledby="pricing-heading">
-          <h2 class="questionnaire-kicker" id="pricing-heading">What You Pay for the Initial Consult</h2>
-          <dl class="questionnaire-price-list">
-            <div class="questionnaire-price-row"><dt>Initial consultation<span>30 minutes with a doctor, by video call in the app</span></dt><dd>{% if pricing %}R{{ pricing.initial_consult_fee|floatformat:"-2" }}{% else %}<small>Price not configured</small>{% endif %}</dd></div>
-          </dl>
-          <div class="questionnaire-price-divider">
-            <h2 class="questionnaire-kicker">If Your Doctor Prescribes Treatment</h2>
-            {% for medicine in treatment_prices %}
-              <h3 class="questionnaire-price-medicine">{{ medicine.medicine }}</h3>
-              <dl class="questionnaire-price-list">
-                {% for row in medicine.rows %}<div class="questionnaire-price-row"><dt>{{ row.when }}<span>{{ row.dose.label }}{% if forloop.last %}, cancel any time{% endif %}</span></dt><dd>R{{ row.dose.price|floatformat:"-2" }} <small>{{ row.dose.billing_text }}</small></dd></div>{% endfor %}
-              </dl>
-            {% empty %}
-              <dl class="questionnaire-price-list">
-                <div class="questionnaire-price-row"><dt>Treatment<span>Your doctor confirms the medicine and its price</span></dt><dd><small>Price not configured</small></dd></div>
-              </dl>
-            {% endfor %}
-          </div>
-          <aside class="questionnaire-callout questionnaire-pricing-included"><span class="questionnaire-badge">Included</span><p>Medication couriered to your door, <strong>all follow-up consultations at no additional charge</strong>, and dose adjustments whenever your doctor considers them appropriate.</p></aside>
-        </section>
-        <section class="questionnaire-card" aria-labelledby="before-booking-heading">
-          <h2 class="questionnaire-kicker" id="before-booking-heading">Before You Book</h2>
-          <p>Nothing beyond the initial consultation is charged unless a doctor prescribes treatment and you choose to subscribe.</p>
-          <p>A prescription is not guaranteed. Your doctor makes that decision at the consultation.</p>
-          <p>We do not claim from medical aid directly. An invoice for the consultation can be requested for you to submit yourself.</p>
-        </section>
-      </div>{% endif %}
-      <aside class="questionnaire-result-column">
-        <section class="questionnaire-card" aria-labelledby="next-step-heading">
-          <h2 class="questionnaire-kicker" id="next-step-heading">Next Step</h2>
-          <p>{% if can_continue %}Choose a consultation time and create your login. Online payment is not connected yet, so card and EFT payments cannot be completed.{% elif declined %}If one of your answers was wrong, you can change it below.{% else %}Your enquiry remains with {{ lead.company.name }} for review. You can correct your answers below.{% endif %}</p>
-          <div class="questionnaire-next-step">
-            {% if can_continue %}<a class="questionnaire-button" href="{% url 'portal:questionnaire-checkout' %}">Book Your Consultation{% if pricing %} · R{{ pricing.initial_consult_fee|floatformat:"-2" }}{% endif %}</a>{% endif %}
-            <a class="questionnaire-button questionnaire-button--secondary" href="{% url 'portal:questionnaire' %}?edit=1">Change an Answer</a>
-          </div>
-        </section>
-        {# Please call me first: the practice calls before they book, from Administration > Dropouts (Please call). #}
-        <section class="questionnaire-card" aria-labelledby="call-me-heading">
-          <h2 class="questionnaire-kicker" id="call-me-heading">Rather Talk to Us First?</h2>
-          {% if callback and not callback_form.errors %}
-            <p>Thank you. {{ lead.company.name }} will call you on {{ callback.phone }}{% if callback.note %} about “{{ callback.note|truncatechars:120 }}”{% endif %}. You can still book your consultation at any time.</p>
-          {% else %}
-            <p>Leave your number and we’ll call you with more information before you book.</p>
-            <form method="post" class="questionnaire-form" action="{% url 'portal:questionnaire-call-me' %}">{% csrf_token %}
-              {% if callback_form.non_field_errors %}<div class="form-errors" role="alert">{{ callback_form.non_field_errors }}</div>{% endif %}
-              <div class="question-field"><label for="{{ callback_form.phone.id_for_label }}">{{ callback_form.phone.label }}</label>{{ callback_form.phone }}{% if callback_form.phone.errors %}<span class="field-error">{{ callback_form.phone.errors|join:' ' }}</span>{% endif %}</div>
-              <div class="question-field"><label for="{{ callback_form.note.id_for_label }}">{{ callback_form.note.label }}</label>{{ callback_form.note }}{% if callback_form.note.errors %}<span class="field-error">{{ callback_form.note.errors|join:' ' }}</span>{% endif %}</div>
-              <div><button class="questionnaire-button questionnaire-button--secondary" type="submit">Please Call Me</button></div>
-            </form>
-          {% endif %}
-        </section>
-        {% if not declined %}<section class="questionnaire-card" aria-labelledby="review-cycle-heading">
-          <h2 class="questionnaire-kicker" id="review-cycle-heading">Your Review Cycle</h2>
-          <dl class="questionnaire-review-list">
-            <div><dt>Medication ships</dt><dd>{{ treatment_ships|default:'Confirmed by the practice' }}</dd></div>
-            <div><dt>Doctor review</dt><dd>{% if pricing %}Every {{ pricing.review_interval_days }} days{% else %}Confirmed by the practice{% endif %}</dd></div>
-            <div><dt>Follow-up cost</dt><dd>Included</dd></div>
-          </dl>
-          <p>If treatment is prescribed, ongoing reviews keep your authorisation current. The practice confirms your treatment and delivery plan with you.</p>
-        </section>{% endif %}
-      </aside>
-    </div>
   </section>
 {% endblock %}

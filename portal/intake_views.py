@@ -1,10 +1,10 @@
+import calendar
 import secrets
 import uuid
 
-from datetime import timedelta
+from datetime import date, timedelta
 from urllib.parse import urlencode
 
-from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
@@ -19,15 +19,15 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.cache import never_cache
 
+from accounts.views import FIRST_PASSWORD_SESSION_KEY
 from care.availability import SAST
 from care.checkout import (
-    CONSULT_MINUTES, can_check_out, checkout_identity, complete_checkout, consultation_slots,
-    is_test_code, quote_for,
+    BOOKING_DAYS, CONSULT_MINUTES, can_check_out, checkout_identity, complete_checkout, consultation_slots, is_test_code,
+    open_days, quote_for,
 )
 from care.forms import TEXT_NONE, EligibilityQuestionnaireForm, custom_field_name
 from care.intake import notice_fingerprint, practice_notices, save_intake
-from care.followups import request_callback
-from care.models import CallbackRequest, Lead, PracticeSettings, ScreeningFormVersion, ScreeningQuestionnaire
+from care.models import Lead, PracticeSettings, ScreeningFormVersion, ScreeningQuestionnaire
 from care.screening import answered_version, live_version, questions_by_key
 from practices.services import ACTIVE_PATIENT_COMPANY_SESSION_KEY
 from practices.tenancy import enabled_companies, multi_practice_enabled, scope_queryset
@@ -249,20 +249,18 @@ def treatment_pricing(company):
 
 
 class QuestionnaireResultView(PrivateIntakeView):
+    """After the form. Cleared for a consultation: straight on to booking, the message and the calendar (Dr Czech, 1 Dec
+    2026). Otherwise the fail message, or that the practice has the enquiry."""
+
     http_method_names = ('get', 'head', 'options')
     template_name = 'portal/questionnaire_result.html'
 
-    def get_context(self, callback_form=None):
+    def get_context(self):
         lead = self.owned_lead()
         questionnaire = ScreeningQuestionnaire.objects.for_company(lead.company).filter(lead=lead, stage=1).first()
         return {
             'lead': lead, 'company': lead.company, 'questionnaire': questionnaire,
-            # Please call me first: a call before booking, on the practice's Please call list.
-            'callback': CallbackRequest.objects.for_company(lead.company).filter(lead=lead, status=CallbackRequest.Status.OPEN).first(),
-            'callback_form': callback_form or CallbackForm(initial={'phone': lead.phone}),
-            'screening_reasons': questionnaire.answers.get('screening_reasons', []) if questionnaire else [],
             'pricing': PracticeSettings.objects.for_company(lead.company).first(),
-            **treatment_pricing(lead.company),
             'can_continue': can_check_out(lead, questionnaire),
             'declined': lead.screening_status == Lead.ScreeningStatus.DECLINED,
             'decline_message': answered_version(questionnaire).decline_message if questionnaire else '',
@@ -272,38 +270,23 @@ class QuestionnaireResultView(PrivateIntakeView):
         context = self.get_context()
         if context['lead'].converted_patient_id:
             return self.leave_for('portal:patient-dashboard')
+        if context['can_continue']:
+            return redirect('portal:questionnaire-checkout')
         return render(request, self.template_name, context)
 
 
-class CallbackForm(forms.Form):
-    phone = forms.CharField(label='Your phone number', max_length=32, widget=forms.TextInput(attrs={'type': 'tel', 'autocomplete': 'tel'}))
-    note = forms.CharField(label='What would you like to know? (optional)', max_length=1000, required=False,
-                           widget=forms.Textarea(attrs={'rows': 3}))
-
-
-class QuestionnaireCallbackView(QuestionnaireResultView):
-    """Please call me first, from the end of the questionnaire."""
-
-    http_method_names = ('post',)
-
-    def post(self, request, *args, **kwargs):
-        lead = self.owned_lead()
-        if lead.converted_patient_id:
-            return self.leave_for('portal:patient-dashboard')
-        form = CallbackForm(request.POST)
-        if form.is_valid():
-            try:
-                request_callback(lead=lead, **form.cleaned_data)
-            except ValidationError as error:
-                form.add_error(None, error)
-            else:
-                messages.success(request, f'Thank you. {lead.company.name} will call you on {form.cleaned_data["phone"]}.')
-                return redirect(f"{reverse('portal:questionnaire-result')}#call-me-heading")
-        return render(request, self.template_name, self.get_context(callback_form=form), status=400)
+def month_start(value):
+    """The first of the month a ?month=YYYY-MM names, or None."""
+    try:
+        year, month = (int(part) for part in str(value or '').split('-'))
+        return date(year, month, 1)
+    except (TypeError, ValueError):
+        return None
 
 
 class QuestionnaireCheckoutView(QuestionnaireResultView):
-    """Book and pay for the initial consultation.
+    """Book and pay for the initial consultation: the message, a month calendar of the days with free times, the times
+    of the chosen day, then payment (Dr Czech, 1 Dec 2026). A new login chooses its password after paying.
 
     No payment provider is connected: card and EFT cannot be submitted. Only the
     configured test code brings the total to R0 and runs the full conversion.
@@ -311,28 +294,46 @@ class QuestionnaireCheckoutView(QuestionnaireResultView):
 
     http_method_names = ('get', 'post', 'head', 'options')
     template_name = 'portal/questionnaire_checkout.html'
-    FIRST_OPEN_DAY_SEARCH = 14
+    calendar_template = 'portal/includes/booking_calendar.html'
 
-    def checkout_day(self, source):
-        """The requested diary day, or the first of the next two weeks with a free time."""
+    def calendar(self, source):
+        """The month on show, its days with free times, and the chosen day. With no day or month asked for, the first
+        day with free times this month, or next month."""
+        company = self.lead.company
+        today = timezone.localdate()
+        first_month, last_month = today.replace(day=1), (today + timedelta(days=BOOKING_DAYS)).replace(day=1)
+        day = None
         if source.get('date'):
             date_form = CheckoutDateForm({'date': source.get('date')})
-            return date_form, (date_form.cleaned_data['date'] if date_form.is_valid() else None)
-        today = timezone.localdate()
-        company = self.lead.company
-        for offset in range(self.FIRST_OPEN_DAY_SEARCH):
-            day = today + timedelta(days=offset)
-            if consultation_slots(company, day, limit=1):
-                break
-        else:
-            day = today
-        return CheckoutDateForm(initial={'date': day}), day
+            day = date_form.cleaned_data['date'] if date_form.is_valid() else None
+        month = day.replace(day=1) if day else month_start(source.get('month'))
+        month = min(max(month or first_month, first_month), last_month)
+
+        def free_days(start):
+            return open_days(company, start, start.replace(day=calendar.monthrange(start.year, start.month)[1]))
+
+        free = free_days(month)
+        if day is None and not source.get('month'):
+            if not free and month < last_month:
+                month = (month + timedelta(days=32)).replace(day=1)
+                free = free_days(month)
+            day = free[0] if free else None
+        free = set(free)
+        weeks = [[{'date': cell, 'in_month': cell.month == month.month, 'open': cell in free and cell.month == month.month,
+                   'selected': cell == day} for cell in week]
+                 for week in calendar.Calendar(firstweekday=0).monthdatescalendar(month.year, month.month)]
+        return {
+            'month': month, 'weeks': weeks, 'day': day, 'month_has_times': bool(free),
+            'prev_month': (month - timedelta(days=1)).replace(day=1) if month > first_month else None,
+            'next_month': (month + timedelta(days=32)).replace(day=1) if month < last_month else None,
+        }
 
     def render_checkout(self, context, form):
         request = self.request
         lead = self.lead
         source = request.POST if request.method == 'POST' else request.GET
-        date_form, day = self.checkout_day(source)
+        context.update(self.calendar(source))
+        day = context['day']
         owner = request.session.get(OWNER_KEY)
         selected = None
         if form.is_bound and form.data.get('slot'):
@@ -347,17 +348,24 @@ class QuestionnaireCheckoutView(QuestionnaireResultView):
                     'token': make_checkout_slot(lead, owner, slot), 'starts_at': slot.starts_at, 'clinician': slot.clinician,
                     'selected': selected == (slot.clinician_id, slot.starts_at),
                 })
+        # Each doctor's free times together, as the staff Calendar's Available Time shows them (James, 1 Dec 2026).
+        groups = {}
+        for slot in slots:
+            groups.setdefault(slot['clinician'].pk, {'clinician': slot['clinician'], 'slots': []})['slots'].append(slot)
         code = form.data.get('discount_code', '') if form.is_bound else ''
         quote = quote_for(context['pricing'], code)
         identity = checkout_identity(lead, request.user)
         context.update(
-            form=form, date_form=date_form, day=day, slots=slots, quote=quote, identity=identity,
+            form=form, slots=slots, slot_groups=list(groups.values()), quote=quote, identity=identity,
             code_applied=bool(code.strip()) and is_test_code(code),
             pay_enabled=bool(quote and quote.total == 0 and slots and identity in ('new_account', 'signed_in')),
             consult_minutes=CONSULT_MINUTES,
             slot_expiry_minutes=CHECKOUT_SLOT_MAX_AGE // 60,
             login_url=f'{reverse("accounts:login")}?{urlencode({"next": request.get_full_path()})}',
         )
+        # Another month or day from the calendar: only the calendar, swapped in place (static/js/questionnaire_booking.js).
+        if request.method == 'GET' and request.GET.get('partial') == 'calendar':
+            return render(request, self.calendar_template, context)
         return render(request, self.template_name, context)
 
     def checkout_context(self):
@@ -380,8 +388,7 @@ class QuestionnaireCheckoutView(QuestionnaireResultView):
         if response:
             return response
         paying = request.POST.get('action') == 'pay'
-        identity = checkout_identity(self.lead, request.user)
-        form = CheckoutForm(request.POST, lead=self.lead, paying=paying, needs_password=identity == 'new_account')
+        form = CheckoutForm(request.POST, lead=self.lead, paying=paying)
         if not form.is_valid():
             return self.render_checkout(context, form)
         code = form.cleaned_data['discount_code']
@@ -393,8 +400,8 @@ class QuestionnaireCheckoutView(QuestionnaireResultView):
         try:
             clinician_id, starts_at = read_checkout_slot(form.cleaned_data['slot'], self.lead, request.session.get(OWNER_KEY))
             result = complete_checkout(
-                lead=self.lead, user=request.user, password=form.cleaned_data['password1'],
-                clinician_id=clinician_id, starts_at=starts_at, code=code, request=request,
+                lead=self.lead, user=request.user, clinician_id=clinician_id, starts_at=starts_at, code=code,
+                request=request,
             )
         except ValidationError as error:
             if Lead.objects.filter(pk=self.lead.pk, converted_patient__isnull=False).exists():
@@ -405,9 +412,12 @@ class QuestionnaireCheckoutView(QuestionnaireResultView):
         if not request.user.is_authenticated:
             login(request, result.user)
         request.session[ACTIVE_PATIENT_COMPANY_SESSION_KEY] = result.patient.company_id
+        if result.account_created:
+            request.session[FIRST_PASSWORD_SESSION_KEY] = True
         when = timezone.localtime(result.appointment.starts_at, SAST)
         messages.success(request, (
             f'Your initial consultation with {result.appointment.clinician.full_name} is booked for '
             f'{when:%d %B %Y at %H:%M}. The test code covered the fee, so no money was taken.'
         ))
-        return self.leave_for('portal:patient-dashboard')
+        # A new login chooses its password next, already signed in: no email link to follow (1 Dec 2026).
+        return self.leave_for('accounts:password-set' if result.account_created else 'portal:patient-dashboard')

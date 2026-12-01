@@ -34,7 +34,7 @@ class ScreeningFormTests(TestCase):
         data = {
             'practice': self.company.pk, 'submission_token': 'x', 'first_name': 'A', 'last_name': 'B',
             'email': 'a@example.com', 'phone': '0821234567', 'id_number': '123', 'height_cm': '170', 'weight_kg': '90',
-            'age': '34', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
+            'age': '34', 'goal_weight_kg': '75', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
             'pancreatitis': 'no', 'service_consent': 'on',
         }
         data.update(extra)
@@ -81,11 +81,12 @@ class ScreeningFormTests(TestCase):
         self.custom(version, 'c_extra', AT.YES_NO, 50, step=5)
         form = EligibilityQuestionnaireForm(version=version)
         by_step = {step['number']: [q.key for q, _ in step['items']] for step in form.steps}
+        # Five steps since 1 Dec 2026, as on the Meridian website: the call-back shares the last one.
         self.assertEqual([step['title'] for step in form.steps], ['Personal Information', 'Height and Weight', 'Medical History',
-                                                                 'Health Questions', 'A Call From Us', 'Last Step'])
+                                                                 'Health Questions', 'Last Step'])
         self.assertEqual(by_step, {1: ['c_goal'], 2: [], 3: ['health_context'],
                                    4: ['weight_related_condition', 'pregnancy', 'thyroid_history', 'pancreatitis'],
-                                   5: ['c_extra'], 6: []})
+                                   5: ['c_extra']})
         self.assertTrue(form.steps[-1]['last'])
 
     def test_age_answers_whether_they_are_an_adult(self):

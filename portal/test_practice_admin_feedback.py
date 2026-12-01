@@ -451,14 +451,10 @@ class DropoutsTests(SessionMixin, OperationsFixture):
     def test_please_call_from_the_questionnaire_until_called_or_booked(self):
         lead = Lead.objects.create(company=self.company, first_name='Thandi', last_name='Caller', email='thandi@example.test',
                                    submission_key='8d3b5a6e-6f63-4b1c-9b21-0d1c7c3f4a10')
-        session = self.client.session
-        session['public_intake_lead_id'] = lead.pk
-        session.save()
-        result = self.client.get(reverse('portal:questionnaire-result'))
-        self.assertContains(result, 'Rather Talk to Us First?')
-        response = self.client.post(reverse('portal:questionnaire-call-me'), {'phone': '083 382 7292', 'note': 'What does it cost?'})
-        self.assertRedirects(response, f"{reverse('portal:questionnaire-result')}#call-me-heading", fetch_redirect_response=False)
-        self.assertContains(self.client.get(reverse('portal:questionnaire-result')), 'will call you on 083 382 7292')
+        # Asked on the form's last step since 30 Nov 2026 (Would you like us to call you?); the result page's own Please
+        # Call Me went on 1 Dec 2026.
+        from care.followups import request_callback
+        request_callback(lead=lead, phone='083 382 7292', note='What does it cost?')
         callback = CallbackRequest.objects.get()
         self.assertEqual((callback.name, callback.phone, callback.note, callback.email),
                          ('Thandi Caller', '083 382 7292', 'What does it cost?', 'thandi@example.test'))

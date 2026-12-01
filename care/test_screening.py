@@ -167,6 +167,16 @@ class BuilderServiceTests(TestCase):
         from care.screening import add_question
         return add_question(company=self.company, actor=self.actor, label=label)
 
+    def test_built_in_questions_can_be_retired_but_age_and_the_source(self):
+        # Dr Czech, 1 Dec 2026: pancreatitis and the weight-related condition went from the form.
+        from care.screening import retire_question, start_draft
+        draft = start_draft(company=self.company, actor=self.actor)
+        retire_question(question=draft.questions.get(key='pancreatitis'), actor=self.actor)
+        self.assertFalse(draft.questions.filter(key='pancreatitis').exists())
+        for key in ('adult', 'heard_from'):
+            with self.subTest(key=key), self.assertRaisesMessage(ValidationError, 'This question stays on the form.'):
+                retire_question(question=draft.questions.get(key=key), actor=self.actor)
+
     def test_start_draft_copies_live_and_returns_existing_draft(self):
         from care.screening import start_draft
         draft = start_draft(company=self.company, actor=self.actor)
@@ -432,3 +442,73 @@ class StepsMigrationTests(TestCase):
         self.assertEqual(self.draft.based_on, live_version(self.company))
         self.assertEqual(self.draft.questions.get(key='thyroid_history').label, 'Do you have any of the following?')
         self.assertTrue(self.draft.questions.filter(key='c_planned-surgeries', step=3).exists())
+
+
+class WebsiteQuestionsMigrationTests(TestCase):
+    """Migration 0077: the form as on the Meridian website, five steps, its health questions and BMI from 25 (Dr Czech,
+    1 Dec 2026)."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from care.screening import start_draft
+        self.migration = importlib.import_module('care.migrations.0077_screening_as_meridian_website')
+        self.company = Company.objects.create(name='Website Practice', slug='website-practice')
+        self.v1 = live_version(self.company)
+        actor = get_user_model().objects.create_user(email='website-admin@example.com')
+        importlib.import_module('care.migrations.0076_screening_steps_pass_fail').forwards(django_apps, None)  # Version 2
+        self.v2 = live_version(self.company)
+        self.draft = start_draft(company=self.company, actor=actor)  # Version 3, in progress
+        self.migration.forwards(django_apps, None)
+
+    def test_a_new_live_version_asks_the_websites_health_questions(self):
+        live = live_version(self.company)
+        self.assertEqual((live.number, live.based_on_id, live.note), (4, self.v2.pk, self.migration.NOTE))
+        order = [(q.step, q.key) for q in live.questions.order_by('step', 'position')]
+        self.assertEqual(order, [(1, 'adult'), (3, 'c_conditions-and-surgeries'), (3, 'health_context'),
+                                 (3, 'c_planned-surgeries'), (3, 'c_allergies'), (4, 'thyroid_history'), (4, 'pregnancy'),
+                                 (4, 'c_bulimia-or-anorexia'), (5, 'heard_from')])
+        by_key = {q.key: q for q in live.questions.all()}
+        self.assertTrue(by_key['thyroid_history'].label.startswith('Type 1 Diabetes, a known allergy to GLP-1 agonists, a personal '
+                                                                    'or family history'))
+        self.assertEqual(by_key['pregnancy'].label, 'Pregnant, or planning to become pregnant in the next 6 months?')
+        eating = by_key['c_bulimia-or-anorexia']
+        self.assertEqual((eating.label, eating.answer_type, eating.required, eating.tier),
+                         ('Current or prior history of bulimia or anorexia?', 'yes_no', True, 'custom'))
+        self.assertEqual([(o['value'], o['outcome']) for o in eating.options], [('yes', 'decline'), ('no', 'continue')])
+        self.assertEqual(by_key['health_context'].label, 'Please list all medications, including contraceptives, that you are on')
+        heard = by_key['heard_from']
+        self.assertEqual((heard.label, heard.required), ('And lastly, how did you hear about us?', True))
+        # Below 25 fails; the weight-related condition band closes with its question.
+        self.assertEqual((live.bmi_minimum, live.bmi_condition_below, live.bmi_below_outcome), (25, 25, 'decline'))
+
+    def test_the_eating_question_is_one_screening_setup_would_save(self):
+        from care.forms import ScreeningQuestionForm
+        from care.screening import _question_form
+        row = live_version(self.company).questions.get(key='c_bulimia-or-anorexia')
+        form = _question_form(row)
+        self.assertIsInstance(form, ScreeningQuestionForm)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['options'], row.options)
+
+    def test_older_versions_keep_their_questions_on_five_steps(self):
+        self.v2.refresh_from_db()
+        self.assertEqual(self.v2.status, ScreeningFormVersion.Status.SUPERSEDED)
+        self.assertTrue(self.v2.questions.filter(key='pancreatitis').exists())
+        self.assertEqual(self.v2.questions.get(key='heard_from').step, 5)  # was 6
+        self.assertFalse(ScreeningQuestion.objects.filter(step__gt=5).exists())
+
+    def test_a_draft_in_progress_gets_the_same_changes_and_comes_after(self):
+        self.draft.refresh_from_db()
+        self.assertEqual((self.draft.status, self.draft.number), (ScreeningFormVersion.Status.DRAFT, 5))
+        self.assertEqual(self.draft.based_on, live_version(self.company))
+        self.assertFalse(self.draft.questions.filter(key__in=('pancreatitis', 'weight_related_condition')).exists())
+        self.assertTrue(self.draft.questions.filter(key='c_bulimia-or-anorexia', step=4).exists())
+        self.assertEqual(self.draft.bmi_minimum, 25)
+
+    def test_the_form_drops_the_removed_questions_and_needs_a_source(self):
+        form = EligibilityQuestionnaireForm(version=live_version(self.company))
+        self.assertNotIn('pancreatitis', form.fields)
+        self.assertNotIn('weight_related_condition', form.fields)
+        self.assertTrue(form.fields['heard_from'].required)
+        self.assertEqual([step['title'] for step in form.steps], ['Personal Information', 'Height and Weight', 'Medical History',
+                                                                 'Health Questions', 'Last Step'])

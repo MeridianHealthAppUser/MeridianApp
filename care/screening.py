@@ -15,6 +15,11 @@ FIXED_CORE_KEYS = ('heard_from',)
 CORE_KEYS = MOVABLE_CORE_KEYS + FIXED_CORE_KEYS
 # Are you 18 or older? is answered from Age on the first step, so the form never asks it (30 Nov 2026).
 FROM_AGE_KEY = 'adult'
+# Built-in questions Screening Setup can remove from a draft (1 Dec 2026), all but these two. A removed one is simply
+# not asked: the form drops its field and the answers leave it out.
+KEPT_CORE_KEYS = (FROM_AGE_KEY,) + FIXED_CORE_KEYS
+# The BMI band that needs a weight-related condition only applies while the form asks about one.
+CONDITION_KEY = 'weight_related_condition'
 STEP_TITLES = dict(SCREENING_STEPS)
 LAST_STEP = SCREENING_STEPS[-1][0]
 # Where each built-in question sits; any other question starts on Health Questions.
@@ -58,6 +63,19 @@ def movable_questions(version):
 
 def questions_by_key(version):
     return {q.key: q for q in version.questions.all()}
+
+
+def asks_condition(version):
+    """Whether the version asks about a weight-related condition, which its second BMI rule depends on."""
+    return version is not None and version.questions.filter(key=CONDITION_KEY).exists()
+
+
+def shown_bmi(weight_kg, height_cm):
+    """The BMI as the form shows it, to one decimal: the rules compare this, so a BMI shown as 25.0 passes a limit of
+    25 (Dr Czech, 1 Dec 2026). The saved answer keeps two decimals."""
+    from decimal import ROUND_HALF_UP
+    bmi = Decimal(str(weight_kg)) / (Decimal(str(height_cm)) / 100) ** 2
+    return bmi.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
 
 
 Outcome = ScreeningFormVersion.Outcome
@@ -112,9 +130,9 @@ def _bmi_text(value):
 
 def bmi_findings(version, answers):
     """The BMI rules: below the minimum, or from the minimum to below the condition limit without a weight-related
-    condition. Unrounded BMI at the limits, so a shown 27.00 can't round a lower value up."""
+    condition (only while the form asks about one). The BMI is compared as shown, to one decimal (shown_bmi)."""
     try:
-        bmi = Decimal(str(answers['weight_kg'])) / (Decimal(str(answers['height_cm'])) / 100) ** 2
+        bmi = shown_bmi(answers['weight_kg'], answers['height_cm'])
     except (KeyError, ArithmeticError, ValueError):
         return []
     low, limit = version.bmi_minimum, version.bmi_condition_below
@@ -163,8 +181,10 @@ def answered_version(questionnaire):
 
 
 GENDERS = (('female', 'Female'), ('male', 'Male'))
+# Asked as Sex since 1 Dec 2026 (Dr Czech); the answer keeps its key, gender.
+SEX_LABEL = 'Sex'
 WANTS_CALL = (('yes', 'Yes please'), ('no', 'No thank you'))
-WANTS_CALL_LABEL = 'Would you like us to call you to answer any questions about medical weight loss?'
+WANTS_CALL_LABEL = 'Would you like us to call you to answer any questions you may have about medical weight loss?'
 
 
 def display_answers(questionnaire):
@@ -172,7 +192,8 @@ def display_answers(questionnaire):
 
     Locked details first, then that version's questions step by step, then the call-back and heard-from. A flag shows
     when it was flagged at submission (answers['flags']), whatever the version's options say now. Title went from the
-    form on 30 Nov 2026, Gender and Age came; each shows when the lead answered it."""
+    form on 30 Nov 2026, Sex (first asked as Gender) and Age came, and Goal weight on 1 Dec 2026; each shows when the
+    lead answered it."""
     from practices.models import Patient
 
     answers = questionnaire.answers or {}
@@ -190,9 +211,11 @@ def display_answers(questionnaire):
     if answers.get('title'):
         add('Title', dict(Patient.Title.choices).get(answers.get('title'), ''))
     if 'gender' in answers:
-        add('Gender', dict(GENDERS).get(answers.get('gender'), ''))
+        add(SEX_LABEL, dict(GENDERS).get(answers.get('gender'), ''))
     if 'age' in answers:
         add('Age', answers.get('age') and str(answers['age']))
+    if 'goal_weight_kg' in answers:
+        add('Goal weight (kg)', answers.get('goal_weight_kg') and str(answers['goal_weight_kg']))
     add('Height (cm)', answers.get('height_cm') and str(answers['height_cm']))
     add('Weight (kg)', answers.get('weight_kg') and str(answers['weight_kg']))
     add('BMI at submission', answers.get('bmi') and str(answers['bmi']), 'bmi')
@@ -331,8 +354,8 @@ def save_question(*, question, actor, cleaned, request=None):
 @transaction.atomic
 def retire_question(*, question, actor, request=None):
     row = _locked_draft_row(question)
-    if row.tier != ScreeningQuestion.Tier.CUSTOM:
-        raise ValidationError('Built-in questions cannot be retired.')
+    if row.key in KEPT_CORE_KEYS:
+        raise ValidationError('This question stays on the form.')
     key, label = row.key, row.label
     company = row.company
     row.delete()

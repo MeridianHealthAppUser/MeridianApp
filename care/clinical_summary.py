@@ -34,7 +34,8 @@ FIELDS = {
     'allergies': 'Allergies',
     'pancreatitis': 'History of pancreatitis',
     'thyroid_cancer': 'Medullary thyroid cancer / MEN2',
-    'pregnancy': 'Pregnant or breastfeeding',
+    # Asked as pregnant or planning a pregnancy in the next 6 months since 1 Dec 2026.
+    'pregnancy': 'Pregnant or planning a pregnancy',
 }
 TEXT_FIELDS = ('medical_history', 'surgical_history', 'chronic_medication', 'allergies')
 # The medical profile's answer for each summary field the two share.
@@ -87,15 +88,19 @@ def seed_values(company, patient):
         value = answers.get(key)
         return value if value in allowed else ''
 
+    # The screening's Medical History boxes (30 Nov 2026), saved with the custom answers.
+    custom = answers.get('custom') if isinstance(answers.get('custom'), dict) else {}
     first_weight = WeightEntry.objects.for_company(company).filter(patient=patient).order_by('recorded_on', 'pk').first()
     return {
         'height_cm': _decimal(answers.get('height_cm')),
         'start_weight_kg': _decimal(answers.get('weight_kg')) or (_decimal(first_weight.weight_kg) if first_weight else None),
-        'medical_history': text(own, 'medical_history') or (
+        # Asked on the screening's first step since 1 Dec 2026, as on the Meridian website.
+        'goal_weight_kg': _decimal(answers.get('goal_weight_kg')),
+        'medical_history': text(own, 'medical_history') or text(custom, 'c_conditions-and-surgeries') or (
             'Weight-related condition reported at screening' if answers.get('weight_related_condition') == 'yes' else ''),
         'surgical_history': text(own, 'surgical_history'),
         'chronic_medication': text(own, 'medications') or text(answers, 'health_context'),
-        'allergies': text(own, 'allergies'),
+        'allergies': text(own, 'allergies') or text(custom, 'c_allergies'),
         'pancreatitis': answer('pancreatitis', FLAG_CHOICES['pancreatitis']),
         'thyroid_cancer': answer('thyroid_history', FLAG_CHOICES['thyroid_cancer']),
         'pregnancy': answer('pregnancy', FLAG_CHOICES['pregnancy']),

@@ -158,6 +158,27 @@ class ScreeningBuilderTests(BillingFixture):
         self.assertRedirects(response, reverse('portal:screening-setup'))
         self.assertContains(response, 'This draft was published or discarded')
 
+    def test_removing_the_weight_related_condition_closes_its_bmi_rule(self):
+        # Dr Czech, 1 Dec 2026: built-in questions can be removed; without the condition question its BMI band goes.
+        self.start()
+        draft = draft_version(self.company)
+        page = self.client.get(reverse('portal:screening-draft'))
+        self.assertContains(page, 'without a weight-related condition')
+        for key in ('pancreatitis', 'weight_related_condition'):
+            self.assertRedirects(self.client.post(reverse('portal:screening-question-retire', args=[key]), {'draft_id': draft.pk}),
+                                 reverse('portal:screening-draft'), fetch_redirect_response=False)
+        page = self.client.get(reverse('portal:screening-draft'))
+        self.assertNotContains(page, 'without a weight-related condition')
+        self.assertNotContains(page, 'Weight-related condition needed below BMI')
+        response = self.client.post(reverse('portal:screening-rules-save'), {
+            'draft_id': draft.pk, 'bmi_minimum': '25', 'bmi_below_outcome': 'decline', 'decline_message': 'Not for you.'})
+        self.assertRedirects(response, reverse('portal:screening-draft') + '?q=rules', fetch_redirect_response=False)
+        draft.refresh_from_db()
+        self.assertEqual((draft.bmi_minimum, draft.bmi_condition_below), (25, 25))
+        # Age and How did you hear about us? stay.
+        self.client.post(reverse('portal:screening-question-retire', args=['heard_from']), {'draft_id': draft.pk})
+        self.assertTrue(draft.questions.filter(key='heard_from').exists())
+
     def test_retire_discard_and_read_only_version(self):
         self.start()
         self.client.post(reverse('portal:screening-question-add'), {'draft_id': self.number()})
@@ -204,7 +225,7 @@ class ScreeningBuilderTests(BillingFixture):
         self.assertContains(page, 'data-preview-slot')
         self.assertContains(page, 'id="screening-preview-dialog"')
         # The locked fields, named as their steps, and each question's step (30 Nov 2026).
-        for text in ('Personal Information', 'Name, email, contact number, ID or passport number, age and gender',
+        for text in ('Personal Information', 'Name, email, contact number, ID or passport number, age, goal weight and sex',
                      'Weight, height and the BMI worked out from them', 'A Call From Us',
                      'Wording comes from Policy Versions', 'whether each answer passes or fails',
                      'The medical profile uses this answer', '>Core<', 'Answered from Age', 'Step 4 · Health Questions',

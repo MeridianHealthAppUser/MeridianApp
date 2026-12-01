@@ -119,6 +119,8 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # A login made at booking chooses its password before anything else (1 Dec 2026).
+    'accounts.middleware.FirstPasswordMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'portal.page_navigation.PageNavigationMiddleware',

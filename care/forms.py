@@ -16,7 +16,7 @@ from practices.models import Company, CompanyMembership, Patient
 from .models import (
     SCREENING_STEPS, Appointment, ClinicalNote, ClinicalTask, Lead, ScreeningFormVersion, ScreeningQuestion, WeightEntry,
 )
-from .screening import GENDERS, WANTS_CALL, WANTS_CALL_LABEL
+from .screening import GENDERS, SEX_LABEL, WANTS_CALL, WANTS_CALL_LABEL
 from .tag_forms import TagFieldsMixin
 from .widgets import QUARTER_HOUR_CHOICES, QuarterHourDateTimeField, quarter_hour_text
 
@@ -352,12 +352,19 @@ class EligibilityQuestionnaireForm(forms.Form):
     phone = forms.CharField(max_length=32, label='Contact number', widget=forms.TextInput(attrs={'type': 'tel', 'autocomplete': 'tel'}))
     id_number = forms.CharField(max_length=32, label='ID or passport number',
                                 widget=forms.TextInput(attrs={'autocomplete': 'off', 'autocapitalize': 'characters', 'spellcheck': 'false'}))
-    # Age answers Are you 18 or older? (adult), and Gender took Title's place (Dr Czech, 30 Nov 2026).
+    # Age answers Are you 18 or older? (adult), and Sex took Title's place (Dr Czech, 30 Nov 2026; asked as Gender until
+    # 1 Dec 2026, so the answer keeps that key).
     age = forms.IntegerField(label='Age', min_value=1, max_value=120,
                              widget=forms.TextInput(attrs={'inputmode': 'numeric', 'autocomplete': 'off', 'maxlength': '3'}))
-    gender = forms.ChoiceField(label='Gender', choices=GENDERS, widget=forms.RadioSelect)
-    weight_kg = DecimalCommaField(label='Current weight (kg)', min_value=25, max_value=400, decimal_places=1, max_digits=6)
-    height_cm = DecimalCommaField(label='Height (cm)', min_value=80, max_value=260, decimal_places=1, max_digits=5)
+    # As on the Meridian website (1 Dec 2026). The patient's clinical summary starts with it (care.clinical_summary),
+    # within the summary's own limits.
+    goal_weight_kg = DecimalCommaField(label='Goal weight (kg)', min_value=40, max_value=250, decimal_places=1, max_digits=5,
+                                       widget=forms.TextInput(attrs={'inputmode': 'decimal', 'autocomplete': 'off', 'placeholder': 'e.g. 75'}))
+    gender = forms.ChoiceField(label=SEX_LABEL, choices=GENDERS, widget=forms.RadioSelect)
+    weight_kg = DecimalCommaField(label='Current weight (kg)', min_value=25, max_value=400, decimal_places=1, max_digits=6,
+                                  widget=forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': 'Insert digits only'}))
+    height_cm = DecimalCommaField(label='Height (cm)', min_value=80, max_value=260, decimal_places=1, max_digits=5,
+                                  widget=forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': 'e.g. 174'}))
     adult = forms.ChoiceField(label='Are you 18 or older?', choices=(('yes', 'Yes'), ('no', 'No')), required=False)
     weight_related_condition = forms.ChoiceField(
         label='Do you have a weight-related condition?', choices=(('yes', 'Yes'), ('no', 'No')), widget=forms.RadioSelect,
@@ -410,16 +417,22 @@ class EligibilityQuestionnaireForm(forms.Form):
 
     def _build_from_version(self, version):
         from .screening import (
-            CORE_KEYS, FIXED_CORE_KEYS, FROM_AGE_KEY, fail_values, movable_questions, option_outcome, pass_fail,
-            questions_by_key)
+            CORE_KEYS, FIXED_CORE_KEYS, FROM_AGE_KEY, KEPT_CORE_KEYS, fail_values, movable_questions, option_outcome,
+            pass_fail, questions_by_key)
 
         questions = questions_by_key(version)
         for key in CORE_KEYS:
-            if key in questions:  # self.fields holds per-form copies, so the class-level fields stay untouched
+            if key not in questions and key not in KEPT_CORE_KEYS:
+                del self.fields[key]  # removed in Screening Setup (1 Dec 2026): not asked, not answered
+            elif key in questions:  # self.fields holds per-form copies, so the class-level fields stay untouched
                 field = self.fields[key]
                 field.label = questions[key].label
                 field.help_text = questions[key].help_text
-                if key in FIXED_CORE_KEYS or not questions[key].options:
+                if key in FIXED_CORE_KEYS:
+                    # How did you hear about us? is required when the version says so (1 Dec 2026, as on the website).
+                    field.required = questions[key].required
+                    continue
+                if not questions[key].options:
                     continue
                 # A core question's answers come from the version, which may ask fewer of them (Yes or No only).
                 field.choices = [(o['value'], o.get('label', o['value'])) for o in questions[key].options]
@@ -507,17 +520,24 @@ class EligibilityQuestionnaireForm(forms.Form):
         data = self.cleaned_data
         height_m = data['height_cm'] / 100
         bmi = (data['weight_kg'] / (height_m * height_m)).quantize(Decimal('0.01'))
-        return {
+        answers = {
             'gender': data['gender'],
             'age': data['age'],
+            'goal_weight_kg': str(data['goal_weight_kg']),
             'adult': data['adult'],
-            'weight_related_condition': data['weight_related_condition'],
-            'pregnancy': data['pregnancy'],
-            'thyroid_history': data['thyroid_history'],
-            'pancreatitis': data['pancreatitis'],
+        }
+        # The built-in questions this version asks: one removed in Screening Setup has no field and no answer.
+        for key in ('weight_related_condition', 'pregnancy', 'thyroid_history', 'pancreatitis'):
+            if key in self.fields:
+                answers[key] = data[key]
+        answers.update({
             'height_cm': str(data['height_cm']),
             'weight_kg': str(data['weight_kg']),
-            'health_context': none_if_blank(data['health_context']),
+        })
+        if 'health_context' in self.fields:
+            answers['health_context'] = none_if_blank(data['health_context'])
+        return {
+            **answers,
             'wants_call': data.get('wants_call') or '',
             'heard_from': data.get('heard_from') or [],
             'service_consent': True,

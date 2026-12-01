@@ -52,7 +52,7 @@ class ScreeningIntakeFlagTests(TestCase):
         data = {
             'practice': self.company.pk, 'submission_token': 'x', 'first_name': 'A', 'last_name': 'B',
             'email': 'a@example.com', 'phone': '0821234567', 'id_number': '123', 'height_cm': '168', 'weight_kg': '94',
-            'age': '34', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
+            'age': '34', 'goal_weight_kg': '75', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
             'pancreatitis': 'no', 'service_consent': 'on', 'custom_c_surgery': 'no',
         }
         data.update(extra)
@@ -78,7 +78,7 @@ class ScreeningIntakeFlagTests(TestCase):
         self.assertFalse(Lead.objects.exists())
 
     def answers(self, **extra):
-        answers = {'age': '34', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
+        answers = {'age': '34', 'goal_weight_kg': '75', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
                    'pancreatitis': 'no', 'height_cm': '168', 'weight_kg': '94', 'custom': {}}
         answers.update(extra)
         return answers

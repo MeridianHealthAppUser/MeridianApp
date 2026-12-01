@@ -46,7 +46,7 @@ class QuestionnaireEmbedTests(TestCase):
         response = self.client.post(reverse('portal:questionnaire'), {
             'practice': self.company.pk, 'submission_token': page.context['form']['submission_token'].value(),
             'first_name': 'Lindiwe', 'last_name': 'Embed', 'email': EMAIL, 'phone': '082 000 0000',
-            'id_number': '9001015009087', 'height_cm': '168', 'weight_kg': '94', 'age': '34', 'gender': 'female', 'adult': 'yes',
+            'id_number': '9001015009087', 'height_cm': '168', 'weight_kg': '94', 'age': '34', 'goal_weight_kg': '75', 'gender': 'female', 'adult': 'yes',
             'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no', 'pancreatitis': 'no',
             'health_context': 'None', 'service_consent': 'on',
         }, **headers)
@@ -71,12 +71,12 @@ class QuestionnaireEmbedTests(TestCase):
 
     def test_only_the_questionnaire_pages_may_be_framed_and_only_by_wordpress(self):
         self.submit_enquiry()
-        for name in ('questionnaire', 'questionnaire-result', 'questionnaire-checkout'):
+        # Cleared, the result goes straight on to booking (1 Dec 2026), inside the frame too.
+        for name, status in (('questionnaire', 200), ('questionnaire-result', 302), ('questionnaire-checkout', 200)):
             with self.subTest(name):
                 response = self.client.get(reverse(f'portal:{name}'))
-                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.status_code, status)
                 self.assertFrameableByWordPress(response)
-        self.assertFrameableByWordPress(self.client.post(reverse('portal:questionnaire-call-me'), {'phone': ''}))
         for url in (reverse('accounts:login'), reverse('accounts:password-reset'), reverse('portal:patient-dashboard')):
             with self.subTest(url):
                 response = self.client.get(url, **IN_FRAME)
@@ -105,28 +105,29 @@ class QuestionnaireEmbedTests(TestCase):
         self.assertNotContains(first, 'aria-label="Back to the Meridian Health website"')
         # Later steps don't carry ?embed=1: the browser's frame header keeps them embedded.
         self.submit_enquiry(**IN_FRAME)
-        self.assertEmbedded(self.client.get(reverse('portal:questionnaire-result'), **IN_FRAME))
+        self.assertEmbedded(self.client.get(reverse('portal:questionnaire-result'), follow=True, **IN_FRAME))
         self.assertEmbedded(self.client.get(self.checkout_url, {'date': self.day.isoformat()}, **IN_FRAME))
-        self.assertContains(self.client.get(reverse('portal:questionnaire-result')), 'class="site-header')
+        self.assertContains(self.client.get(self.checkout_url), 'class="site-header')
 
     def test_booking_inside_the_frame_moves_the_whole_tab_to_the_portal(self):
         lead = self.submit_enquiry(**IN_FRAME)
         page = self.client.get(self.checkout_url, {'date': self.day.isoformat()}, **IN_FRAME)
         response = self.client.post(self.checkout_url, {
             'action': 'pay', 'date': self.day.isoformat(), 'slot': page.context['slots'][0]['token'],
-            'discount_code': 'devtest', 'password1': PASSWORD, 'password2': PASSWORD,
+            'discount_code': 'devtest',
         }, **IN_FRAME)
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'portal/questionnaire_embed_exit.html')
         self.assertFrameableByWordPress(response)
-        portal = f'http://testserver{reverse("portal:patient-dashboard")}'
-        self.assertContains(response, f'href="{portal}" target="_top" data-questionnaire-exit')
+        # A new login chooses its password first, in the whole tab (1 Dec 2026).
+        create = f'http://testserver{reverse("accounts:password-set")}'
+        self.assertContains(response, f'href="{create}" target="_top" data-questionnaire-exit')
         lead.refresh_from_db()
         self.assertIsNotNone(lead.converted_patient_id)
-        # The booking confirmation waits for the portal instead of flashing inside the frame.
+        # The booking confirmation waits for the whole tab instead of flashing inside the frame.
         self.assertNotContains(response, 'is booked for')
-        self.assertContains(self.client.get(reverse('portal:patient-dashboard')), 'is booked for')
+        self.assertContains(self.client.get(reverse('accounts:password-set')), 'is booked for')
         # Back on a questionnaire step inside the frame, the tab goes to the portal the same way.
         again = self.client.get(reverse('portal:questionnaire-result'), **IN_FRAME)
         self.assertTemplateUsed(again, 'portal/questionnaire_embed_exit.html')

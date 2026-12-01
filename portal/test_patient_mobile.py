@@ -17,7 +17,6 @@ from care.models import MessageThread, WeightEntry
 from practices.models import Company, CompanyMembership, Patient
 from practices.services import ACTIVE_PATIENT_COMPANY_SESSION_KEY
 
-from .intake_views import CallbackForm
 from .operations_forms import DeliveryAddressForm
 
 
@@ -108,7 +107,7 @@ class PhoneKeyboardAndAutofillTests(SimpleTestCase):
         self.assertEqual(attrs['id_number']['autocomplete'], 'off')
         self.assertEqual(attrs['height_cm']['inputmode'], 'decimal')
         self.assertEqual(attrs['weight_kg']['inputmode'], 'decimal')
-        self.assertEqual(CallbackForm().fields['phone'].widget.input_type, 'tel')
+        self.assertEqual(attrs['goal_weight_kg']['inputmode'], 'decimal')
         self.assertEqual(WeightEntryForm.base_fields['weight_kg'].widget.attrs['inputmode'], 'decimal')
 
     def test_weights_and_heights_take_a_comma_or_a_point(self):

@@ -1,6 +1,11 @@
 {% extends 'emails/base.txt' %}{% block content %}Hello{% if greeting %} {{ greeting }}{% endif %},
 
 Welcome to Meridian Health. Your account is ready.
+{% if set_password_url %}
+Sign in with this email address, {{ email }}. If you haven't chosen your password yet, choose it here (the link works once, for one hour; after that, use Forgot password on the sign-in page):
+{{ set_password_url }}
 
+In the app you can see your appointments, message your care team and keep track of your progress:
+{{ url }}{% else %}
 Sign in with this email address, {{ email }}, and the password you chose. In the app you can see your appointments, message your care team and keep track of your progress:
-{{ url }}{% endblock %}
+{{ url }}{% endif %}{% endblock %}

@@ -19,8 +19,14 @@
     const value = weight / ((height / 100) ** 2);
     return height > 0 && weight > 0 && Number.isFinite(value) && value < 1000 ? value : null;
   }
-  function updateBmi() {
+  // The rules compare the BMI as shown, to one decimal, so a BMI shown as 25.0 passes a limit of 25 (Dr Czech, 1 Dec
+  // 2026; care.screening.shown_bmi on the server).
+  function shownBmi() {
     const value = bmi();
+    return value === null ? null : Math.round(value * 10) / 10;
+  }
+  function updateBmi() {
+    const value = shownBmi();
     if (bmiOutput) bmiOutput.textContent = value === null ? '–' : value.toFixed(1);
   }
   function updatePracticeDocuments() {
@@ -66,14 +72,14 @@
   const minimum = Number(rules.bmiMinimum);
   const conditionBelow = Number(rules.bmiConditionBelow);
   if (rules.bmiBelowFails && heightInput) {
-    checks.push({ step: stepOf(heightInput), fails: () => { const value = bmi(); return value !== null && value < minimum; } });
+    checks.push({ step: stepOf(heightInput), fails: () => { const value = shownBmi(); return value !== null && value < minimum; } });
   }
   const condition = form.querySelector('[data-question-key="weight_related_condition"]');
   if (rules.bmiConditionFails && heightInput && condition) {
     checks.push({
       step: Math.max(stepOf(heightInput), stepOf(condition)),
       fails: () => {
-        const value = bmi();
+        const value = shownBmi();
         return value !== null && value >= minimum && value < conditionBelow && condition.querySelector('input:checked')?.value === 'no';
       },
     });
@@ -293,26 +299,34 @@
   arrangeHowItWorks();
   listen(phone, 'change', arrangeHowItWorks);
 
-  // The Terms and Conditions and the Privacy Policy, each read in a dialog (Dr Czech, 26 Nov 2026). Inside the
-  // practice's WordPress page the frame is as tall as the form, so a centred dialog could open out of sight: it opens
-  // by its button instead, and the page scrolls to it (static/js/questionnaire_embed.js).
-  form.querySelectorAll('[data-consent-open]').forEach((button) => {
-    const dialog = document.getElementById(button.dataset.consentOpen);
-    if (!dialog || typeof dialog.showModal !== 'function') return;
-    button.hidden = false;
-    listen(button, 'click', () => {
+  // The Terms and Conditions and the Privacy Policy, each read in a dialog (Dr Czech, 26 Nov 2026), opened by their
+  // names in the acceptance and, for the Privacy Policy, under the heading (1 Dec 2026). The chosen practice's own.
+  // Inside the practice's WordPress page the frame is as tall as the form, so a centred dialog could open out of sight:
+  // it opens by the words that opened it instead, and the page scrolls to it (static/js/questionnaire_embed.js).
+  function consentDialog(kind) {
+    const shown = documents.find(section => !section.hidden) || document;
+    return shown.querySelector(`dialog[data-consent-dialog="${kind}"]`);
+  }
+  document.querySelectorAll('[data-consent-kind]').forEach((button) => {
+    listen(button, 'click', (event) => {
+      const dialog = consentDialog(button.dataset.consentKind);
+      if (!dialog || typeof dialog.showModal !== 'function') return;
+      event.preventDefault(); // inside the acceptance's label: open the document, leave the tick as it is
       if (embedded) {
         const top = Math.max(12, Math.round(button.getBoundingClientRect().top + window.pageYOffset) - 160);
         dialog.style.marginTop = `${top}px`;
         document.dispatchEvent(new CustomEvent('questionnaire:scroll-to', { detail: top }));
       }
+      dialog.opener = button;
       dialog.showModal();
     });
+  });
+  form.querySelectorAll('dialog[data-consent-dialog]').forEach((dialog) => {
     listen(dialog, 'click', (event) => {
       // The close button, or a click on the shade around the dialog.
       if (event.target.closest('[data-consent-close]') || event.target === dialog) dialog.close();
     });
-    listen(dialog, 'close', () => button.focus());
+    listen(dialog, 'close', () => dialog.opener?.focus());
   });
 })();
 

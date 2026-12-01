@@ -423,9 +423,16 @@ def _welcome_recipients(user, actor_id):
 
 
 def _welcome_email(user, recipient, actor_id):
-    return build_email(to=recipient.email, subject='Welcome to Meridian Health', template='welcome', context={
-        'greeting': recipient.first_name, 'email': recipient.email, 'url': site_link('portal:patient-dashboard'),
-    })
+    context = {'greeting': recipient.first_name, 'email': recipient.email, 'url': site_link('portal:patient-dashboard')}
+    if not recipient.has_usable_password():
+        # Made at booking, they choose a password straight after paying (1 Dec 2026); if they left before doing so,
+        # the email's link lets them, as a password reset does.
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        context['set_password_url'] = site_link('accounts:password-reset-confirm', urlsafe_base64_encode(force_bytes(recipient.pk)),
+                                                default_token_generator.make_token(recipient))
+    return build_email(to=recipient.email, subject='Welcome to Meridian Health', template='welcome', context=context)
 
 
 # Win-back, once, after a patient cancels their subscription

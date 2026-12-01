@@ -23,17 +23,17 @@ from care.forms import EligibilityQuestionnaireForm, ScreeningQuestionForm, clea
 from care.intake import practice_notices
 from care.models import SCREENING_STEPS, ScreeningFormVersion, ScreeningQuestion
 from care.screening import (
-    FIXED_CORE_KEYS, FROM_AGE_KEY, PASS_FAIL, STALE_DRAFT, STEP_TITLES, add_question, change_summary, discard_draft,
-    draft_version, live_version, movable_questions, option_outcome, overall_outcome, pass_fail, publish_draft, reorder,
-    retire_question, save_question, save_rules, start_draft)
+    FIXED_CORE_KEYS, FROM_AGE_KEY, KEPT_CORE_KEYS, PASS_FAIL, STALE_DRAFT, STEP_TITLES, add_question, asks_condition,
+    change_summary, discard_draft, draft_version, live_version, movable_questions, option_outcome, overall_outcome,
+    pass_fail, publish_draft, reorder, retire_question, save_question, save_rules, start_draft)
 from practices.models import CompanyMembership
 
 from .views import StaffCompanyRequiredMixin
 
 CORE_NOTE = 'The medical profile uses this answer'
 # The questionnaire's locked fields, named as their steps (30 Nov 2026): the first two open the form, the call-back
-# and the acceptance close it.
-LOCKED_BLOCKS = (('Personal Information', 'Name, email, contact number, ID or passport number, age and gender'),
+# and the acceptance close it, on the last step with How did you hear about us? (1 Dec 2026).
+LOCKED_BLOCKS = (('Personal Information', 'Name, email, contact number, ID or passport number, age, goal weight and sex'),
                  ('Height and Weight', 'Weight, height and the BMI worked out from them'),
                  ('A Call From Us', 'Would you like us to call you? Optional; Yes please goes on the Please call list'),
                  ('Before You Submit', 'Wording comes from Policy Versions'))
@@ -86,21 +86,34 @@ class ScreeningRulesForm(forms.ModelForm):
                   'bmi_condition_outcome': 'Without a weight-related condition', 'decline_message': 'Fail message'}
         widgets = {'bmi_minimum': forms.NumberInput(attrs={'step': '0.1'}), 'bmi_condition_below': forms.NumberInput(attrs={'step': '0.1'}),
                    'decline_message': forms.Textarea(attrs={'rows': 4})}
-        help_texts = {'bmi_condition_below': 'From the lowest BMI up to this, the person needs a weight-related condition.',
+        help_texts = {'bmi_minimum': 'Compared with the BMI as the form shows it, to one decimal.',
+                      'bmi_condition_below': 'From the lowest BMI up to this, the person needs a weight-related condition.',
                       'decline_message': 'Shown on the step that fails, and the form stops there. An email address becomes a link.'}
 
-    def __init__(self, *args, **kwargs):
+    CONDITION_FIELDS = ('bmi_condition_below', 'bmi_condition_outcome')
+
+    def __init__(self, *args, condition=True, **kwargs):
         super().__init__(*args, **kwargs)
         for name in ('bmi_below_outcome', 'bmi_condition_outcome'):
             self.fields[name].choices = PASS_FAIL
             if self.instance.pk:
                 self.initial[name] = pass_fail(getattr(self.instance, name))
+        # The weight-related condition band only while the form asks about one (1 Dec 2026): otherwise it closes, from
+        # the lowest BMI to the lowest BMI, and isn't shown.
+        self.condition = condition
+        if not condition:
+            for name in self.CONDITION_FIELDS:
+                self.fields[name].required = False
+                self.fields[name].widget = forms.HiddenInput()
 
     def clean_decline_message(self):
         return self.cleaned_data['decline_message'].strip()
 
     def clean(self):
         cleaned = super().clean()
+        if not self.condition:
+            cleaned['bmi_condition_below'] = cleaned.get('bmi_minimum')
+            cleaned['bmi_condition_outcome'] = cleaned.get('bmi_condition_outcome') or self.instance.bmi_condition_outcome
         low, limit = cleaned.get('bmi_minimum'), cleaned.get('bmi_condition_below')
         for name, value in (('bmi_minimum', low), ('bmi_condition_below', limit)):
             if value is not None and not Decimal('10') <= value <= Decimal('60'):
@@ -156,6 +169,8 @@ def decorate(question):
     question.worst = overall_outcome([{'outcome': option_outcome(o)} for o in question.options])
     question.is_core = question.tier == ScreeningQuestion.Tier.CORE
     question.movable = question.key not in FIXED_CORE_KEYS
+    # Built-in questions can be removed too, but Are you 18 or older? and How did you hear about us? (1 Dec 2026).
+    question.removable = question.key not in KEPT_CORE_KEYS
     # Are you 18 or older? is answered from Age, so it has no step of its own (30 Nov 2026).
     question.from_age = question.key == FROM_AGE_KEY
     question.step_title = STEP_TITLES.get(question.step, '')
@@ -205,7 +220,7 @@ class ScreeningVersionView(ScreeningStaffView):
         movable = [decorate(q) for q in movable_questions(version)]
         fixed = [decorate(q) for q in version.questions.filter(key__in=FIXED_CORE_KEYS).order_by('position')]
         return self.page(request, 'portal/screening_version.html', version=version, rules=version,
-                         movable=movable, fixed=fixed,
+                         rules_condition=asks_condition(version), movable=movable, fixed=fixed,
                          locked_blocks=LOCKED_BLOCKS, core_note=CORE_NOTE)
 
 
@@ -237,7 +252,8 @@ class DraftEditorView(ScreeningStaffView):
             request, 'portal/screening_draft.html', draft=draft, live=live, movable=movable, fixed=fixed,
             selected_key=selected, summary=change_summary(draft, live), locked_blocks=LOCKED_BLOCKS, core_note=CORE_NOTE,
             answer_types=ScreeningQuestionForm.CUSTOM_TYPES, outcomes=PASS_FAIL, steps=SCREENING_STEPS,
-            rules_form=ScreeningRulesForm(instance=draft), rules=draft)
+            rules_form=ScreeningRulesForm(instance=draft, condition=asks_condition(draft)), rules=draft,
+            rules_condition=asks_condition(draft))
 
 
 @method_decorator(never_cache, name='dispatch')
@@ -313,7 +329,8 @@ class RulesSaveView(QuestionSaveView):
             self.check_draft(request)
         except ValidationError as error:
             return self.fail(request, RULES_KEY, 409, {'__all__': list(error.messages)})
-        form = ScreeningRulesForm(request.POST, instance=ScreeningFormVersion.objects.get(pk=draft.pk))
+        form = ScreeningRulesForm(request.POST, instance=ScreeningFormVersion.objects.get(pk=draft.pk),
+                                  condition=asks_condition(draft))
         if not form.is_valid():
             return self.fail(request, RULES_KEY, 400, {f: [str(m) for m in errs] for f, errs in form.errors.items()})
         try:
@@ -323,7 +340,8 @@ class RulesSaveView(QuestionSaveView):
         if self.wants_json(request):
             saved = ScreeningFormVersion.objects.get(pk=draft.pk)
             row = render_to_string('portal/includes/screening_rules_row.html',
-                                   {'rules': saved, 'selected_key': RULES_KEY, 'can_edit': True}, request=request)
+                                   {'rules': saved, 'rules_condition': asks_condition(saved), 'selected_key': RULES_KEY,
+                                    'can_edit': True}, request=request)
             return JsonResponse({'ok': True, 'row_html': row, 'summary_html': summary_html(request, saved, live_version(self.company))})
         messages.success(request, 'Screening rules saved in the draft.')
         return redirect(draft_url(RULES_KEY))

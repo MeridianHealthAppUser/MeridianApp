@@ -254,9 +254,10 @@ DEFAULT_DECLINE_MESSAGE = (
     'your medical history and your goals, and one of our team will be in touch.')
 
 # The screening form's steps, in order (Dr Czech, 30 Nov 2026). Each question in Screening Setup belongs to one; the
-# fixed fields sit in theirs (portal/questionnaire.html).
+# fixed fields sit in theirs (portal/questionnaire.html). Five since 1 Dec 2026, as on the Meridian website: the
+# call-back question shares the last step with How did you hear about us? and the acceptance.
 SCREENING_STEPS = ((1, 'Personal Information'), (2, 'Height and Weight'), (3, 'Medical History'),
-                   (4, 'Health Questions'), (5, 'A Call From Us'), (6, 'Last Step'))
+                   (4, 'Health Questions'), (5, 'Last Step'))
 
 
 class ScreeningFormVersion(CompanyScopedModel):

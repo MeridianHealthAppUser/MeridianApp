@@ -64,7 +64,7 @@ class QuestionnaireVersionTests(TestCase):
         data = {
             'practice': self.company.pk, 'first_name': 'Nadia', 'last_name': 'Intake', 'email': 'n@example.test',
             'phone': '082 461 7730', 'id_number': 'P-DEMO-001', 'height_cm': '168', 'weight_kg': '94',
-            'age': '34', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
+            'age': '34', 'goal_weight_kg': '75', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
             'pancreatitis': 'no', 'health_context': 'None', 'service_consent': 'on',
             'submission_token': response.context['form']['submission_token'].value(),
         }

@@ -3,7 +3,7 @@ from datetime import timedelta
 from django import forms
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
-from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
@@ -103,9 +103,27 @@ class AccountPasswordResetForm(PasswordResetForm):
         widget=forms.EmailInput(attrs={'autocomplete': 'email', 'autofocus': True, 'placeholder': 'Enter your email'}),
     )
 
+    def get_users(self, email):
+        """Every active login with this email, including one made when its owner booked their first consultation and
+        that has no password yet (1 Dec 2026, care.checkout): the link is how they choose one if they left before
+        doing so. Django leaves those out by default."""
+        email_field = get_user_model().get_email_field_name()
+        users = get_user_model()._default_manager.filter(**{f'{email_field}__iexact': email, 'is_active': True})
+        return (user for user in users if getattr(user, email_field, '').casefold() == email.casefold())
+
     def send_mail(self, subject_template_name, email_template_name, context, *args, **kwargs):
         """The email says when its link stops working, and where to ask for help, as replies aren't read."""
         context = {**context, 'support_email': settings.SUPPORT_EMAIL, 'site_url': f"{context['protocol']}://{context['domain']}",
                    'greeting': greeting_name(context['user']),
                    'valid_until': timezone.now() + timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT)}
         super().send_mail(subject_template_name, email_template_name, context, *args, **kwargs)
+
+
+class FirstPasswordForm(SetPasswordForm):
+    """A new login's first password, chosen straight after booking (Dr Czech, 1 Dec 2026)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['new_password1'].label = 'Password'
+        self.fields['new_password2'].label = 'Confirm password'
+        self.fields['new_password1'].widget.attrs['autofocus'] = True
