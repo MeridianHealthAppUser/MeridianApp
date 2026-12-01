@@ -248,7 +248,15 @@ html.questionnaire-embed .questionnaire-dialog, html.questionnaire-embed .questi
 .booking-calendar__times { min-width: 0; }
 .booking-calendar__times:focus { outline: none; }
 .booking-calendar__times .questionnaire-note { margin-top: 0; }
-[data-booking-calendar][aria-busy='true'] .booking-calendar { opacity: .55; transition: opacity .15s ease; }
+/* Loading another day or month (James, 1 Dec 2026): what is changing fades and a spinner turns over it, the times for a
+   day or the month for a month. It appears after a beat, so a quick answer doesn't flash it. */
+.booking-calendar__month, .booking-calendar__times { position: relative; }
+[data-booking-calendar][data-loading='day'] .booking-calendar__times { min-height: 7rem; }
+[data-booking-calendar][data-loading='day'] .booking-calendar__times > *, [data-booking-calendar][data-loading='month'] .booking-calendar > * > * { opacity: .3; transition: opacity .15s ease; }
+[data-booking-calendar][data-loading='day'] .booking-calendar__times::after, [data-booking-calendar][data-loading='month'] .booking-calendar__month::after { animation: booking-spin .75s linear infinite, booking-spinner-in .2s ease .12s backwards; background: var(--c-ffffff); border: 4px solid var(--booking-open-hover); border-radius: 50%; border-top-color: var(--c-225369); box-shadow: 0 0 0 .5rem var(--c-ffffff); content: ""; height: 2.75rem; inset: 0; margin: auto; pointer-events: none; position: absolute; width: 2.75rem; }
+@keyframes booking-spin { to { transform: rotate(360deg); } }
+@keyframes booking-spinner-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-booking-calendar][data-loading] :is(.booking-calendar__times, .booking-calendar__month)::after { animation-duration: 1.6s, .2s; } }
 /* Payment: room under its heading, and a sign-in notice set apart from the prices (James, 1 Dec 2026). */
 .questionnaire-payment h2 + .questionnaire-price-list, .questionnaire-booking-identity + .questionnaire-price-list { margin-top: 1.25rem; }
 .questionnaire-booking-identity { background: var(--c-f6fafb); border: 1px solid var(--c-e1ebee); border-radius: .9rem; margin-top: 1rem; padding: 1rem 1.15rem; }

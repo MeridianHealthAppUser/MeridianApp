@@ -37,28 +37,50 @@
     url.hash = '';
     const partial = new URL(url);
     partial.searchParams.set('partial', 'calendar');
+    const month = link.classList.contains('booking-calendar__nav');
     loading?.abort();
-    loading = new AbortController();
+    const request = new AbortController();
+    loading = request;
+    let leaving = false;
+    // While it loads (James, 1 Dec 2026): a spinner over what is changing, the times for a day or the month for a
+    // month, and a tapped day is chosen at once.
+    if (!month) {
+      calendar.querySelectorAll('.booking-calendar__day.is-selected').forEach((day) => {
+        day.classList.remove('is-selected');
+        day.removeAttribute('aria-current');
+      });
+      link.classList.add('is-selected');
+      link.setAttribute('aria-current', 'date');
+      if (window.matchMedia?.('(max-width: 40rem)').matches) scrollToElement(calendar.querySelector('#booking-times'));
+    }
     calendar.setAttribute('aria-busy', 'true');
+    calendar.dataset.loading = month ? 'month' : 'day';
     try {
-      const response = await fetch(partial, { credentials: 'same-origin', headers: { Accept: 'text/html' }, signal: loading.signal });
+      const response = await fetch(partial, { credentials: 'same-origin', headers: { Accept: 'text/html' }, signal: request.signal });
       // Anything but the calendar (the session ended, or the enquiry was booked elsewhere): load the page itself.
       if (!response.ok || response.redirected) {
+        leaving = true;
         window.location.assign(url);
         return;
       }
-      calendar.innerHTML = await response.text();
+      const html = await response.text();
+      calendar.innerHTML = html;
       try { window.history.replaceState(null, '', url); } catch (error) { /* history unavailable */ }
       if (payment && !chosen()) payment.hidden = true;
       // A month: its heading takes the focus. A day: its first time, or the message that it has none.
-      const month = link.classList.contains('booking-calendar__nav');
       const target = month ? calendar.querySelector('#booking-month') : (calendar.querySelector('[data-booking-slot]') || calendar.querySelector('#booking-times'));
       target?.focus?.({ preventScroll: true });
-      if (!month && window.matchMedia?.('(max-width: 40rem)').matches) scrollToElement(calendar.querySelector('#booking-times'));
     } catch (error) {
-      if (error.name !== 'AbortError') window.location.assign(url);
+      if (error.name !== 'AbortError') {
+        leaving = true;
+        window.location.assign(url);
+      }
     } finally {
-      calendar.removeAttribute('aria-busy');
+      // A later click has taken over, or the page itself is loading: the spinner stays.
+      if (loading === request && !leaving) {
+        calendar.removeAttribute('aria-busy');
+        delete calendar.dataset.loading;
+      }
     }
   });
 });

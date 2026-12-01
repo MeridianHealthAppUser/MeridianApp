@@ -332,7 +332,7 @@ class PublicLeadIntakeTests(TestCase):
         page = self.client.get(reverse('portal:questionnaire-result'), follow=True)
         self.assertEqual(page.redirect_chain, [(reverse('portal:questionnaire-checkout'), 302)])
         self.assertContains(page, 'Thank You, Joshua')
-        self.assertContains(page, 'Our assessment indicates you may be a good candidate for medical weight loss – please book '
+        self.assertContains(page, 'Our assessment indicates you may be a good candidate for medical weight loss. Please book '
                                   'your online consult below. We look forward to meeting you.')
         self.assertContains(page, 'Choose a Time')
         for text in ('What You Pay for the Initial Consult', 'If Your Doctor Prescribes Treatment', 'Before You Book',
