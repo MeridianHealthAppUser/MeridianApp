@@ -31,7 +31,7 @@ from care.models import Lead, PracticeSettings, ScreeningFormVersion, ScreeningQ
 from care.screening import answered_version, live_version, questions_by_key
 from practices.services import ACTIVE_PATIENT_COMPANY_SESSION_KEY
 from practices.tenancy import enabled_companies, multi_practice_enabled, scope_queryset
-from .checkout_forms import CHECKOUT_SLOT_MAX_AGE, CheckoutDateForm, CheckoutForm, make_checkout_slot, read_checkout_slot
+from .checkout_forms import CheckoutDateForm, CheckoutForm, make_checkout_slot, read_checkout_slot
 
 
 TOKEN_SALT = 'meridian.public-intake.v1'
@@ -360,7 +360,6 @@ class QuestionnaireCheckoutView(QuestionnaireResultView):
             code_applied=bool(code.strip()) and is_test_code(code),
             pay_enabled=bool(quote and quote.total == 0 and slots and identity in ('new_account', 'signed_in')),
             consult_minutes=CONSULT_MINUTES,
-            slot_expiry_minutes=CHECKOUT_SLOT_MAX_AGE // 60,
             login_url=f'{reverse("accounts:login")}?{urlencode({"next": request.get_full_path()})}',
         )
         # Another month or day from the calendar: only the calendar, swapped in place (static/js/questionnaire_booking.js).

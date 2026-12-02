@@ -34,7 +34,6 @@
           <p class="questionnaire-note">No times are free on this day. Choose a marked day.</p>
         {% endif %}
       </fieldset>
-      {% if slots %}<p class="questionnaire-legal">Your time is held once you pay. Choose again if this page is open for more than {{ slot_expiry_minutes }} minutes.</p>{% endif %}
     {% elif month_has_times %}
       <p class="questionnaire-note">Choose a marked day to see its times.</p>
     {% else %}

@@ -50,6 +50,12 @@ DARK_OVERRIDES = {
     'f8fcfa': '#1f3541', 'f8fafb': '#1f3541', 'f6fafb': '#1f3541',
     # Light catching the edge of glass and buttons (fluid.css): still white in the dark, only fainter.
     'ffffff-600': 'rgba(255, 255, 255, 0.08)', 'ffffff-220': 'rgba(255, 255, 255, 0.18)',
+    # The screening's Meridian-website colours (questionnaire.css, 2 Dec 2026): its steel-blue accent turns the website's
+    # turquoise in the dark, lighter on hover, and the turquoise washes stay turquoise. The light wash keeps the dark
+    # value the app's wash had (#e7f4fa), so dark tiles stand off the card as before.
+    '29698b': '#48c1c9', '225873': '#7fd4da', '48c1c9': '#48c1c9', 'e8f7f8': '#1b2e3a',
+    '29698b-120': 'rgba(72, 193, 201, 0.12)', '29698b-130': 'rgba(72, 193, 201, 0.13)',
+    '48c1c9-180': 'rgba(72, 193, 201, 0.18)', '48c1c9-300': 'rgba(72, 193, 201, 0.3)',
 }
 
 # Patient pages choose their own light/dark semantic roles in patient_theme.css, and the
