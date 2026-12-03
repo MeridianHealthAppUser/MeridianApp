@@ -15,6 +15,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from practices.models import CompanyMembership, CompanyScopedModel, CompanyScopedQuerySet, Patient
+from .emails import validate_email_list
 
 
 # South Africa's provinces, as delivery and collection addresses give them.
@@ -138,9 +139,11 @@ class PracticeSettings(CompanyScopedModel):
     po_delivery_instructions = models.CharField('Delivery instructions for suppliers', max_length=300, blank=True)
     # The monthly doctor activity report (care.activity_reports, Dr Czech, Nov 2026): on the 25th, each doctor's
     # consults, messages and blood results reviewed from the 25th of the month before to the 24th, at these rates.
-    activity_report_email = models.EmailField(
-        'Send the monthly activity report to', blank=True,
-        help_text='Each doctor’s activity and payout from the 25th of last month to the 24th, emailed on the 25th. Leave blank to stop it.',
+    # One address or several, separated by commas (James, 3 Dec 2026): the report goes to them all in one email.
+    activity_report_email = models.CharField(
+        'Send the monthly activity report to', max_length=1000, blank=True, validators=[validate_email_list],
+        help_text='Each doctor’s activity and payout from the 25th of last month to the 24th, emailed on the 25th to every '
+                  'address given (separate them with commas). Leave blank to stop it.',
     )
     activity_rate_initial = models.DecimalField('Per new consult (R)', max_digits=10, decimal_places=2, default=Decimal('300.00'),
                                                 validators=[MinValueValidator(Decimal('0'))])
@@ -856,6 +859,30 @@ class Appointment(PatientCompanyScopedModel):
             is_active=True,
         ).exists():
             raise ValidationError({'clinician': 'The clinician must be active in this practice.'})
+
+
+class LateFollowUpChange(PatientCompanyScopedModel):
+    """A follow-up the patient cancelled, or asked to move, less than 24 hours before it (James, 3 Dec 2026). It counts
+    as that calendar month's follow-up, as a no-show does: the patient can't book another one themselves that month,
+    and another one is charged; staff can still book it, with a warning. Made when a patient cancels on My Appointments,
+    or when staff moving the follow-up say the patient asked for it. Cancelling or moving it for the practice doesn't
+    count (care/patient_care.py)."""
+
+    class Kind(models.TextChoices):
+        CANCELLED = 'cancelled', 'Cancelled by the patient'
+        MOVED = 'moved', 'Moved at the patient’s request'
+
+    appointment = models.ForeignKey(Appointment, on_delete=models.CASCADE, related_name='late_changes')
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    # When the follow-up was before the change: the month it uses up.
+    starts_at = models.DateTimeField()
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+
+    class Meta:
+        indexes = [models.Index(fields=('company', 'patient', 'starts_at'))]
+
+    def __str__(self):
+        return f'{self.get_kind_display()} under 24 hours: {self.starts_at:%Y-%m-%d %H:%M}'
 
 
 class AppointmentStartReminder(CompanyScopedModel):
@@ -2258,7 +2285,7 @@ class ActivityReport(CompanyScopedModel):
     rows = models.JSONField(default=list)
     rates = models.JSONField(default=dict)
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    sent_to = models.CharField(max_length=254, blank=True)
+    sent_to = models.CharField(max_length=1000, blank=True)  # Every address it went to, separated by commas.
     sent_at = models.DateTimeField(null=True, blank=True)
     # None when the monthly job made it; else who pressed Send now.
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')

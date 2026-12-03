@@ -78,7 +78,7 @@
       <div class="app-dialog__body">
         <h2 id="change-appointment-{{ appointment.pk }}-title">Request a Change</h2>
         <p class="app-dialog__sub">{{ appointment.get_appointment_type_display }}{% if appointment.clinician %} with {{ appointment.clinician.titled_name }}{% endif %} on {{ appointment.starts_at|date:'D j M Y, H:i' }}.</p>
-        {% if appointment.late_notice %}<p class="app-dialog__alert">Your appointment is in less than 24 hours, so changing it now means a new consultation fee.</p>{% endif %}
+        {% if appointment.late_notice %}{% if appointment.appointment_type == 'follow_up' %}<p class="app-dialog__alert">Your follow-up is in less than 24 hours, so if you change it now it counts as your {{ appointment.starts_at|date:'F' }} follow-up, and another follow-up in {{ appointment.starts_at|date:'F' }} is charged.</p>{% else %}<p class="app-dialog__alert">Your appointment is in less than 24 hours, so changing it now means a new consultation fee.</p>{% endif %}{% endif %}
         <p class="app-dialog__text">To change the time, message the practice and they'll move your appointment.</p>
         {% include 'portal/includes/appointment_cancellation_policy.html' %}
         <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Close</button><a class="console-button console-button--primary" href="{{ appointment.change_request_url }}">{% include 'portal/includes/message_icon.html' %}Message the Practice</a></div>
@@ -91,7 +91,7 @@
       <div class="app-dialog__body">
         <h2 id="cancel-appointment-{{ appointment.pk }}-title">Cancel Appointment</h2>
         <p class="app-dialog__sub">{{ appointment.get_appointment_type_display }}{% if appointment.clinician %} with {{ appointment.clinician.titled_name }}{% endif %} on {{ appointment.starts_at|date:'D j M Y, H:i' }}.</p>
-        {% if appointment.late_notice %}<p class="app-dialog__alert">Your appointment is in less than 24 hours, so if you cancel now it will be billed in full and not refunded.</p>{% endif %}
+        {% if appointment.late_notice %}{% if appointment.appointment_type == 'follow_up' %}<p class="app-dialog__alert">Your follow-up is in less than 24 hours, so if you cancel now it counts as your {{ appointment.starts_at|date:'F' }} follow-up, and another follow-up in {{ appointment.starts_at|date:'F' }} is charged.</p>{% else %}<p class="app-dialog__alert">Your appointment is in less than 24 hours, so if you cancel now it will be billed in full and not refunded.</p>{% endif %}{% endif %}
         <form class="console-form" method="post" action="{% url 'portal:patient-appointment-cancel' appointment.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ appointment.cancel_context }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">{% include 'portal/includes/form_field.html' with field=appointment.cancel_form.reason %}
           {% include 'portal/includes/appointment_cancellation_policy.html' %}
           <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Keep Appointment</button><button class="console-button console-button--primary" type="submit">Confirm Cancellation</button></div>

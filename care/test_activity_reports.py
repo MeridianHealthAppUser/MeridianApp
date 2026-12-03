@@ -203,6 +203,14 @@ class ActivityReportTests(ActivityReportFixture):
         event = AuditEvent.objects.get(action='activity_report.sent')
         self.assertEqual((event.company, event.actor, event.target_id), (self.company, None, str(report.pk)))
 
+    def test_several_addresses_all_get_the_one_email_and_the_log_names_them_all(self):
+        PracticeSettings.objects.filter(company=self.company).update(activity_report_email=f'{RECIPIENT}, accounts@example.test')
+        report, sent = self.send()
+        self.assertTrue(sent)
+        self.assertEqual(report.sent_to, f'{RECIPIENT}, accounts@example.test')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [RECIPIENT, 'accounts@example.test'])
+
     def test_a_period_is_never_emailed_twice_unless_resent_and_a_resend_counts_afresh(self):
         self.activity()
         first, _ = self.send()

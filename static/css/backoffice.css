@@ -56,3 +56,5 @@
 .backoffice-icon-button[data-tooltip]:is(:hover, :focus-visible)::before { opacity: 1; transform: translate(-50%, 0); visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .backoffice-icon-button[data-tooltip]::before { transition: none; } }
 @media (max-width: 52rem) { .backoffice-icon-button[data-tooltip]::before { display: none; } }
+/* Help under a field in a dialog, such as Monthly Report Settings: small and muted like Practice settings, not body size. */
+.backoffice .app-dialog .helptext { color: var(--console-muted); display: block; font-size: .76rem; line-height: 1.5; }

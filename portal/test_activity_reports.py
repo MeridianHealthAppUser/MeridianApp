@@ -102,6 +102,23 @@ class ActivityReportPortalTests(ReportingPortalFixture, ActivityReportFixture):
         # New statements start from these rates.
         self.assertEqual(self.get('activity-statement-create').context['form'].fields['initial'].initial, '320.00')
 
+    def test_more_than_one_address_is_kept_tidy_and_each_one_checked(self):
+        response = self.post_settings(activity_report_email=' Practice@example.test;accounts@example.test,\npractice@example.test ')
+        self.assertEqual(response.status_code, 302)
+        row = PracticeSettings.objects.get(company=self.company)
+        self.assertEqual(row.activity_report_email, 'Practice@example.test, accounts@example.test')
+        page = self.page()
+        self.assertContains(page, 'is emailed to Practice@example.test, accounts@example.test.')
+        self.assertContains(page, 'separate the addresses with commas')
+        self.assertContains(page, 'type="email" name="activity_report_email" value="Practice@example.test, accounts@example.test"')
+        for value, error in (('practice@example.test, nope', '“nope” isn’t an email address.'),
+                             (', '.join(f'p{n}@example.test' for n in range(11)), 'Add up to 10 email addresses.')):
+            with self.subTest(value=value):
+                response = self.post_settings(activity_report_email=value)
+                self.assertContains(response, error, status_code=400)
+        row.refresh_from_db()
+        self.assertEqual(row.activity_report_email, 'Practice@example.test, accounts@example.test')
+
     def test_invalid_settings_reopen_the_dialog_and_save_nothing(self):
         for data in ({'activity_report_email': 'not-an-email'}, {'activity_rate_initial': '-1'},
                      {'activity_rate_review': '100000.01'}, {'activity_rate_follow_up': '1.234'}, {'workflow_context': 'forged'}):

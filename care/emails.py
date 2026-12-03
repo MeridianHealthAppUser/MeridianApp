@@ -5,8 +5,12 @@ the Meridian logo under the signature and a smaller "Please do not reply" line p
 include message text or clinical details: a button takes the reader into the app instead.
 """
 
+import re
+
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.mail import EmailMultiAlternatives
+from django.core.validators import validate_email
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -43,12 +47,44 @@ def appointment_details(appointment, *, patient=None, clinician=None):
     return rows
 
 
+# A setting that takes several addresses, such as who gets the monthly activity report (James, 3 Dec 2026).
+EMAIL_LIST_MAX = 10
+
+
+def email_list(text):
+    """The addresses in a list a person typed, split at commas, semicolons or spaces: in order, each once."""
+    seen, addresses = set(), []
+    for address in re.split(r'[\s,;]+', text or ''):
+        if address and address.lower() not in seen:
+            seen.add(address.lower())
+            addresses.append(address)
+    return addresses
+
+
+def validate_email_list(text):
+    """Every address in the list is an email address, and there are no more than EMAIL_LIST_MAX of them."""
+    addresses = email_list(text)
+    if len(addresses) > EMAIL_LIST_MAX:
+        raise ValidationError(f'Add up to {EMAIL_LIST_MAX} email addresses.')
+    wrong = []
+    for address in addresses:
+        try:
+            validate_email(address)
+        except ValidationError:
+            wrong.append(address)
+    if len(wrong) == 1:
+        raise ValidationError(f'“{wrong[0]}” isn’t an email address.')
+    if wrong:
+        raise ValidationError('These aren’t email addresses: ' + ', '.join(f'“{address}”' for address in wrong) + '.')
+
+
 def build_email(*, to, subject, template, context=None, site_url=None):
-    """The email, ready to send: plain text with an HTML alternative."""
+    """The email, ready to send: plain text with an HTML alternative. `to` is one address or a list of them."""
     subject = ' '.join(subject.split())  # Names in it are typed by people; a line break would stop the send.
     context = {'subject': subject, 'site_url': site_url or settings.SITE_URL, 'support_email': settings.SUPPORT_EMAIL,
                **(context or {})}
     message = EmailMultiAlternatives(subject=subject, body=render_to_string(f'emails/{template}.txt', context),
-                                     from_email=settings.DEFAULT_FROM_EMAIL, to=[to])
+                                     from_email=settings.DEFAULT_FROM_EMAIL,
+                                     to=list(to) if isinstance(to, (list, tuple)) else [to])
     message.attach_alternative(render_to_string(f'emails/{template}.html', context), 'text/html')
     return message

@@ -20,6 +20,12 @@
           {% include 'portal/includes/form_field.html' with field=time_form.duration_minutes %}
         </div>
       </div>
+      {% if time_form.late_follow_up %}{# Less than 24 hours before a follow-up (James, 3 Dec 2026): a move the patient asked for uses that month's follow-up. #}
+      <fieldset class="console-form__field appointment-asked-by"><legend>{{ time_form.asked_by.label }}</legend>
+        <span class="helptext">This follow-up is less than 24 hours away. Only needed if you move it.</span>
+        {% for choice in time_form.asked_by %}<div class="console-check"><label for="{{ choice.id_for_label }}">{{ choice.tag }}<span>{{ choice.choice_label }}</span></label></div>{% endfor %}
+        {{ time_form.asked_by.errors }}
+      </fieldset>{% endif %}
       <p class="app-dialog__sub">{{ appointment.patient.first_name }} and {{ appointment.clinician.titled_name }} are emailed the changes.</p>
       <div class="app-dialog__actions">{% if close_url %}<a class="console-button console-button--secondary" href="{{ close_url }}" data-dialog-close>Cancel</a>{% else %}<button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button>{% endif %}<button class="console-button console-button--primary" type="submit">Save Changes</button></div>
     </form>

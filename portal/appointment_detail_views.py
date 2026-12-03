@@ -21,7 +21,7 @@ from care.availability import bookable_start_times, start_slots
 from care.forms import BOOKING_DURATIONS, AppointmentForm
 from care.widgets import QUARTER_HOUR_CHOICES
 from care.models import Appointment, ClinicalEncounter, MessageThread
-from care.patient_care import staff_follow_up_warning
+from care.patient_care import is_late_follow_up, staff_follow_up_warning
 from practices.models import Patient
 from .clinical_forms import ConsultationForm, make_clinical_context
 from .record_access import limit_patient_choices, limited_by_assignment, require_record_view
@@ -132,10 +132,19 @@ class AppointmentTimeForm(forms.Form):
     time = forms.ChoiceField(label='Time', choices=[('', 'Choose a time'), *QUARTER_HOUR_CHOICES])
     duration_minutes = forms.TypedChoiceField(label='Duration', required=False, coerce=int, empty_value=None,
                                               choices=[(minutes, f'{minutes} minutes') for minutes in BOOKING_DURATIONS])
+    # Moving a follow-up less than 24 hours before it (James, 3 Dec 2026): the patient asking for it uses that month's
+    # follow-up; the practice needing it doesn't. Shown, and needed for a new time, only then (late_follow_up).
+    asked_by = forms.ChoiceField(label='Who asked for this change?', required=False, widget=forms.RadioSelect,
+                                 choices=(('patient', 'The patient'), ('practice', 'The practice')))
 
     def __init__(self, *args, appointment, membership, **kwargs):
         super().__init__(*args, **kwargs)
         self.appointment = appointment
+        self.late_follow_up = is_late_follow_up(appointment)
+        self.late_month = f'{timezone.localtime(appointment.starts_at):%B}'
+        self.fields['asked_by'].choices = (
+            ('patient', f'The patient: it counts as their {self.late_month} follow-up, and another one that month is charged'),
+            ('practice', 'The practice: their follow-ups aren’t affected'))
         if appointment.duration_minutes not in BOOKING_DURATIONS:
             self.fields['duration_minutes'].choices = sorted(
                 [*self.fields['duration_minutes'].choices, (appointment.duration_minutes, f'{appointment.duration_minutes} minutes')])
@@ -144,13 +153,21 @@ class AppointmentTimeForm(forms.Form):
                             ('time', f'{local:%H:%M}'), ('duration_minutes', appointment.duration_minutes)):
             self.initial.setdefault(name, value)
 
+    def clean(self):
+        cleaned = super().clean()
+        if (self.late_follow_up and not cleaned.get('asked_by') and cleaned.get('date') and cleaned.get('time')
+                and self.starts_at() != self.appointment.starts_at):
+            self.add_error('asked_by', 'Say who asked for this change.')
+        return cleaned
+
     def starts_at(self):
         return timezone.make_aware(datetime.combine(self.cleaned_data['date'], time_of_day.fromisoformat(self.cleaned_data['time'])))
 
     def changes(self):
         """What reschedule_appointment changes: the time, and the type and length when they were sent."""
         return dict(starts_at=self.starts_at(), appointment_type=self.cleaned_data.get('appointment_type') or None,
-                    duration_minutes=self.cleaned_data.get('duration_minutes') or None)
+                    duration_minutes=self.cleaned_data.get('duration_minutes') or None,
+                    asked_by_patient={'patient': True, 'practice': False}.get(self.cleaned_data.get('asked_by')))
 
 
 class AppointmentStatusForm(forms.Form):

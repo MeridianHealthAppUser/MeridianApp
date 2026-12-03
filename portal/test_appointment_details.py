@@ -645,7 +645,8 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
 
     def test_request_a_change_shows_the_cancellation_policy_then_messages_the_practice(self):
         later = self.appointment(starts_at=timezone.now() + timedelta(days=3))
-        soon = self.appointment(starts_at=timezone.now() + timedelta(hours=5))
+        # A follow-up's late wording is about the month's follow-up instead (care/test_late_follow_ups.py).
+        soon = self.appointment(starts_at=timezone.now() + timedelta(hours=5), appointment_type='initial')
         self.login(self.patient_user)
         list_url = self.url('patient-appointments')
         html = self.client.get(list_url).content.decode()
@@ -750,7 +751,8 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         self.assertContains(page, f'id="cancel-appointment-{third.pk}" aria-labelledby="cancel-appointment-{third.pk}-title" open>')
 
     def test_cancelling_within_24_hours_says_plainly_it_is_billed_in_full(self):
-        soon = self.appointment(starts_at=timezone.now() + timedelta(hours=5))
+        # An initial consultation: a follow-up's says it uses the month's follow-up (care/test_late_follow_ups.py).
+        soon = self.appointment(starts_at=timezone.now() + timedelta(hours=5), appointment_type='initial')
         self.login(self.patient_user)
         html = self.client.get(self.url('patient-appointments')).content.decode()
         start = html.index(f'<dialog class="app-dialog" id="cancel-appointment-{soon.pk}"')

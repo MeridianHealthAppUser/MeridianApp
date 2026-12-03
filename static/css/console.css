@@ -1441,6 +1441,11 @@
 .practice-cutoff { border: 0; margin: 0; min-width: 0; padding: 0; }
 .practice-cutoff > legend { color: var(--console-ink); font-size: .73rem; font-weight: 750; margin-bottom: .35rem; padding: 0; }
 .practice-cutoff__inputs { display: grid; gap: .6rem; grid-template-columns: minmax(0, 1fr) minmax(0, 9rem); }
+/* Edit Appointment, less than 24 hours before a follow-up: who asked for the change (3 Dec 2026), one choice a line. */
+.appointment-asked-by { border: 0; margin: 0; min-width: 0; padding: 0; }
+.appointment-asked-by > legend { color: var(--console-ink); font-size: .73rem; font-weight: 750; margin-bottom: .35rem; padding: 0; }
+.appointment-asked-by > .helptext { color: var(--console-muted); display: block; font-size: .76rem; line-height: 1.5; margin-bottom: .2rem; }
+.console-form .appointment-asked-by .console-check input[type="radio"] { accent-color: var(--console-teal); flex: 0 0 auto; height: 1.05rem; margin: .1rem 0 0; padding: 0; width: 1.05rem; }
 
 /* Rev 3.11: Patient Records & Messages, one page with Messages, All patients and Team tabs. */
 .records-header { margin-bottom: 1rem; }
