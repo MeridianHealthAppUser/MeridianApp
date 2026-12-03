@@ -61,12 +61,12 @@
 /* Monthly Reports log (James, 3 Dec 2026): Open Report and Download CSV sit at the right of the row on the web. */
 @media (min-width: 52.01rem) { .monthly-report-actions { justify-content: flex-end; } }
 /* Monthly Activity Report (James, 3 Dec 2026): each amount in a bold blue chip, first in its cell so every chip in a row
-   lines up with Total payout's; the count and rate under it; the note under the table small, with an (i). */
+   lines up with Total payout's; the count and rate under it as an outline tag, then how many were marked completed; the note under the table small, with an (i). */
 .activity-report-cell { display: grid; gap: .45rem; justify-items: start; }
 .activity-report-amount { background: var(--c-e3f4fb); border-radius: 99rem; color: var(--c-173d4d); display: inline-flex; font-size: 1.1em; font-weight: 800; line-height: 1.2; padding: .35rem .8rem; white-space: nowrap; }
 .backoffice td > .activity-report-amount { justify-self: start; } /* On phone cards the chip keeps its own width. */
 .activity-report-total { align-items: center; color: var(--console-ink); display: inline-flex; flex: 0 0 auto; font-size: 1rem; gap: .5rem; }
 .activity-report-total strong { font-weight: 800; }
-@media (min-width: 52.01rem) { .activity-report-count { font-size: .9rem; } }
+.activity-report-cell > small { font-size: min(.8rem, 1em); line-height: 1.3; } /* Never bigger than the phone card's own text. */
 .activity-report-info { align-items: flex-start; color: var(--c-68828c); display: flex; font-size: .78rem; gap: .5rem; line-height: 1.55; margin: 0; }
 .activity-report-info svg { fill: none; flex: 0 0 auto; height: 1rem; margin-top: .12rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; width: 1rem; }
