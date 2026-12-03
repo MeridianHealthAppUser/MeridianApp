@@ -65,8 +65,26 @@
 .activity-report-cell { display: grid; gap: .45rem; justify-items: start; }
 .activity-report-amount { background: var(--c-e3f4fb); border-radius: 99rem; color: var(--c-173d4d); display: inline-flex; font-size: 1.1em; font-weight: 800; line-height: 1.2; padding: .35rem .8rem; white-space: nowrap; }
 .backoffice td > .activity-report-amount { justify-self: start; } /* On phone cards the chip keeps its own width. */
-.activity-report-total { align-items: center; color: var(--console-ink); display: inline-flex; flex: 0 0 auto; font-size: 1rem; gap: .5rem; }
-.activity-report-total strong { font-weight: 800; }
 .activity-report-cell > small { font-size: min(.8rem, 1em); line-height: 1.3; } /* Never bigger than the phone card's own text. */
 .activity-report-info { align-items: flex-start; color: var(--c-68828c); display: flex; font-size: .78rem; gap: .5rem; line-height: 1.55; margin: 0; }
 .activity-report-info svg { fill: none; flex: 0 0 auto; height: 1rem; margin-top: .12rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; width: 1rem; }
+/* Total payout stands apart (James, 3 Dec 2026): every payout is a solid chip rather than the light one the activity
+   amounts wear. On the web the column is a faint band with a line down its left and its heading in ink; the band is an
+   inset shadow so a row's hover colour still shows under it. On a phone card a line sits above it. The practice's total
+   isn't in the card's header: it ends the column, in the last row, which adds every doctor up. That row has no name on
+   screen (screen readers hear "All doctors"), carries only the amounts, wears the column's shade from New consults across
+   (not under the doctors' names) and is ruled off as sums from New consults to Total payout, a line above and a double line under. On a phone it is a
+   shaded card without the empty Doctor line, the line above its Total payout the stronger one. */
+.activity-report-amount--total { background: var(--console-teal); color: var(--c-ffffff); }
+@media (min-width: 52.01rem) {
+  .workspace-page .meridian-console .backoffice :is(th, td).activity-report-payout { border-left: 2px solid var(--console-teal-line); }
+  .workspace-page .meridian-console .backoffice :is(th.activity-report-payout, td.activity-report-payout, td.activity-report-sum) { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--console-teal) 5%, transparent); }
+  .workspace-page .meridian-console .backoffice th.activity-report-payout { color: var(--console-ink); font-weight: 800; }
+  .workspace-page .meridian-console .backoffice td.activity-report-sum { border-bottom: 4px double var(--console-teal); border-top: 2px solid var(--console-teal); }
+}
+@media (max-width: 52rem) {
+  .workspace-page .meridian-console .staff-phone-cards td.activity-report-payout { border-top: 1px solid var(--console-soft-line); margin-top: .4rem; padding-top: .75rem; }
+  .workspace-page .meridian-console .staff-phone-cards td.activity-report-payout.activity-report-sum { border-top: 2px solid var(--console-teal); }
+  .workspace-page .meridian-console .staff-phone-cards tr.activity-report-sum-row { background: color-mix(in srgb, var(--console-teal) 5%, transparent); }
+  .workspace-page .meridian-console .staff-phone-cards td.activity-report-sum-row__label { display: none; }
+}
