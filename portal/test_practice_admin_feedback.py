@@ -440,7 +440,7 @@ class DropoutsTests(SessionMixin, OperationsFixture):
                          ('cancelled', ['cost', 'side_effects'], 'Too pricey for now'))
         self.assertIsNotNone(plan.winback_sent_at)
         sent = mail.outbox[before:]
-        self.assertEqual([(message.to, message.subject) for message in sent], [([self.patient_user.email], 'Can we help before you go?')])
+        self.assertEqual([(message.to, message.subject) for message in sent], [([self.patient_user.email], 'Can We Help Before You Go?')])
         self.assertEqual(HelpRequest.objects.get().status, 'cancelled')
         self.login(self.admin)
         page = self.client.get(reverse('portal:dropouts'))

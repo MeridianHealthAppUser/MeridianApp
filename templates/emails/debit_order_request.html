@@ -1,5 +1,5 @@
 {% extends 'emails/base.html' %}{% block content %}
         <p style="margin:0 0 16px;">Hello{% if greeting %} {{ greeting }}{% endif %},</p>
         <p style="margin:0 0 16px;">Your practice has asked you to add your card again, so your subscription payments and parcels carry on. It only takes a minute.</p>
-        {% include 'emails/button.html' with label='Add my card' %}
+        {% include 'emails/button.html' with label='Add My Card' %}
 {% endblock %}

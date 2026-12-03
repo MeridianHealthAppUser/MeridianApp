@@ -182,7 +182,7 @@ class ActivityReportTests(ActivityReportFixture):
         self.assertEqual(len(mail.outbox), 1)
         email = mail.outbox[0]
         self.assertEqual(email.to, [RECIPIENT])
-        self.assertEqual(email.subject, 'Doctor activity report, 25 September – 24 October 2026')
+        self.assertEqual(email.subject, 'Doctor Activity Report, 25 September – 24 October 2026')
         html = email.alternatives[0][0]
         for body in (email.body, html):
             for text in ('Dr Anna Botha', 'Dr Ben Zulu', 'New consults', 'Follow-up consults', 'Messages answered',

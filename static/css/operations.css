@@ -47,9 +47,7 @@
 .dose-price-changes--past strong { font-weight: 600; }
 /* A dose's next scheduled price, as a chip: under its current price in the catalogue, and in its Price changes list. */
 /* No fill: dark text and outline in light mode, light ones in dark mode (the token turns light in dark mode). */
-.console-status--scheduled { background: transparent; border: 1px solid currentColor; color: var(--c-1a4457); padding: calc(.42rem - 1px) calc(.55rem - 1px); }
 .ops-table td .console-status--scheduled { margin-top: .4rem; }
-.console-status--scheduled { align-items: center; gap: .25rem; }
 .console-status--scheduled svg { fill: none; flex: 0 0 auto; height: .75rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.6; width: .75rem; }
 .dose-price-changes .console-status--scheduled { justify-self: start; }
 .ops-facts { display: grid; margin: 0; }

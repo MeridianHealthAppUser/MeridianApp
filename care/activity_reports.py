@@ -188,7 +188,7 @@ def report_email(report, recipients):
     """The report's email, to every recipient at once: a table for each doctor, the total for everyone and the CSV
     attached. Email stays light."""
     label = period_label(report.period_start, report.period_end)
-    message = build_email(to=recipients, subject=f'Doctor activity report, {label}', template='activity_report', context={
+    message = build_email(to=recipients, subject=f'Doctor Activity Report, {label}', template='activity_report', context={
         'period': label, 'doctors': report_doctors(report), 'total': money(report.total),
         'url': site_link('portal:activity-report-detail', report.pk),
     })

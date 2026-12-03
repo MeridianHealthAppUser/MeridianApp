@@ -81,8 +81,8 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         self.assertIsNone(appointment.reminder_sent_at)  # Reminded again before the new time.
         sent = {message.to[0]: message.subject for message in mail.outbox[before:]}
         self.assertEqual(set(sent), {self.patient_user.email, self.doctor.email})
-        self.assertTrue(sent[self.patient_user.email].startswith('Your appointment has moved to'))
-        self.assertTrue(sent[self.doctor.email].startswith('Appointment moved: Alpha Patient on'))
+        self.assertTrue(sent[self.patient_user.email].startswith('Your Appointment Has Moved to'))
+        self.assertTrue(sent[self.doctor.email].startswith('Appointment Moved: Alpha Patient on'))
         self.assertTrue(AuditEvent.objects.filter(action='appointment.time_changed', target_id=str(appointment.pk)).exists())
         # The same form again is out of date.
         self.assertEqual(self.client.post(self.url('appointment-change-time', appointment.pk), data).status_code, 400)
@@ -143,11 +143,11 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         sent = {message.to[0]: message for message in mail.outbox[before:]}
         self.assertEqual(set(sent), {self.patient_user.email, self.doctor.email})
         patient = sent[self.patient_user.email]
-        self.assertTrue(patient.subject.startswith('Your appointment has changed:'))
+        self.assertTrue(patient.subject.startswith('Your Appointment Has Changed:'))
         self.assertIn('Your appointment has changed.', patient.body)
         self.assertIn('Appointment: Initial consultation', patient.body)
         self.assertIn('30 minutes', patient.body)
-        self.assertTrue(sent[self.doctor.email].subject.startswith('Appointment changed: Alpha Patient on'))
+        self.assertTrue(sent[self.doctor.email].subject.startswith('Appointment Changed: Alpha Patient on'))
         event = AuditEvent.objects.get(action='appointment.changed', target_id=str(appointment.pk))
         self.assertEqual({key: event.metadata[key] for key in ('type_from', 'type_to', 'minutes_from', 'minutes_to')},
                          {'type_from': 'follow_up', 'type_to': 'initial', 'minutes_from': 15, 'minutes_to': 30})

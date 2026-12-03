@@ -438,6 +438,9 @@
 .console-status--plan-paused { background: var(--c-fff4df); color: var(--c-916111); }
 .console-status--plan-cancelled { background: var(--c-fcedeb); color: var(--c-aa4d47); }
 .console-status--plan-none { background: var(--c-eef4f7); color: var(--c-556e7b); }
+/* An outline tag: a dose's scheduled price in Catalogue, "marked completed" on the Monthly Activity Report. */
+.console-status--scheduled { background: transparent; border: 1px solid currentColor; color: var(--c-1a4457); padding: calc(.42rem - 1px) calc(.55rem - 1px); }
+.console-status--scheduled { align-items: center; gap: .25rem; }
 .console-status--covering { background: var(--c-e6f3fb); color: var(--c-1d5f86); margin-left: .35rem; }
 .console-priority { background: var(--c-fff5df); color: var(--console-amber); }
 

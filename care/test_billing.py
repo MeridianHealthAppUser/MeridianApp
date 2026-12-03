@@ -112,7 +112,7 @@ class DebitOrderTests(BillingFixture):
         self.assertEqual(retries, sorted({3, 7} | ({cut_off} if cut_off > 0 else set())))
         self.assertEqual((cycle.status, cycle.attempts, cycle.next_attempt_on), ('pending', 1, self.today + timedelta(days=retries[0])))
         self.assertEqual(self.plan.status, 'payment_retry')
-        self.assertEqual([message.subject for message in mail.outbox], ['We couldn’t take your payment'])
+        self.assertEqual([message.subject for message in mail.outbox], ['We Couldn’t Take Your Payment'])
         # The email is logged against the patient.
         self.assertTrue(EmailDelivery.objects.filter(patient=self.patient, kind='payment_failed').exists())
         # Not before its retry day.
@@ -178,7 +178,7 @@ class DebitOrderTests(BillingFixture):
             self.assertEqual(review_mandates(self.company), [mandate])
         mandate.refresh_from_db()
         self.assertEqual(mandate.status, 'update_needed')
-        self.assertIn('Please confirm your card for the new amount', [message.subject for message in mail.outbox])
+        self.assertIn('Please Confirm Your Card for the New Amount', [message.subject for message in mail.outbox])
         run_debits(self.company, today=self.first_parcel + timedelta(weeks=3))
         waiting = SubscriptionCycle.objects.get(cycle_number=2)
         self.assertEqual((waiting.status, waiting.attempts), ('pending', 0))

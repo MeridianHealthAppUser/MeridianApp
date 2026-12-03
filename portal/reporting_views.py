@@ -252,7 +252,7 @@ class ActivityReportDetailView(StatementView):
             response['X-Content-Type-Options'] = 'nosniff'
             return response
         return render(request, 'portal/reporting_statement_report.html', self.context(
-            report=report, doctors=doctors, totals=report_totals(doctors), rates=rate_phrases(report.rates),
+            report=report, doctors=doctors, totals=report_totals(doctors),
             period=period_label(report.period_start, report.period_end), total=money(report.total)))
 
 

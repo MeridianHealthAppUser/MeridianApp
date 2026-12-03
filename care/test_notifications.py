@@ -73,7 +73,7 @@ class MessageNotificationTests(NotificationTestCase):
         sent = self.post(self.patient_user, body='My nausea is worse this week')
         self.assertEqual(set(sent), {'sam@notify.test', 'joshua@notify.test'})
         email = sent['sam@notify.test']
-        self.assertEqual(email.subject, 'New message from Nadia Mokoena')
+        self.assertEqual(email.subject, 'New Message from Nadia Mokoena')
         self.assertEqual(email.from_email, 'Meridian Health <no-reply@meridianhealth.co.za>')
         html = self.html(email)
         for part in (email.body, html):
@@ -84,7 +84,7 @@ class MessageNotificationTests(NotificationTestCase):
             self.assertIn('Please do not reply to this email. If you need help, please email', part)
         self.assertIn(f'{SITE}/messages/?thread={self.thread.pk}', email.body)
         self.assertIn(f'<a href="{SITE}/messages/?thread={self.thread.pk}"', html)
-        self.assertIn('>Read message</a>', html)
+        self.assertIn('>Read Message</a>', html)
         # The platform's look: Roboto, the patient blue and the logo under the signature.
         self.assertIn("font-family:Roboto,", html)
         self.assertIn('background:#1d4a5e', html)
@@ -94,12 +94,12 @@ class MessageNotificationTests(NotificationTestCase):
         sent = self.post(self.doctor)
         self.assertEqual(set(sent), {'nadia@notify.test', 'joshua@notify.test'})
         patient = sent['nadia@notify.test']
-        self.assertEqual(patient.subject, 'New message from Meridian Health')
+        self.assertEqual(patient.subject, 'New Message from Meridian Health')
         self.assertIn('Hello Nadia,', patient.body)
         self.assertIn('You have a new message from Dr Sam Marchant in the Meridian Health app.', patient.body)
         self.assertIn(f'{SITE}/patient/messages/?thread={self.thread.pk}#patient-conversation', patient.body)
         colleague = sent['joshua@notify.test']
-        self.assertEqual(colleague.subject, 'New message in your conversation with Nadia Mokoena')
+        self.assertEqual(colleague.subject, 'New Message in Your Conversation with Nadia Mokoena')
         self.assertIn('Dr Sam Marchant sent a new message in your conversation with Nadia Mokoena.', colleague.body)
 
     def test_one_email_per_conversation_until_they_have_read_it(self):
@@ -125,7 +125,7 @@ class MessageNotificationTests(NotificationTestCase):
             company=self.company, actor=self.doctor, members=[self.colleague, self.admin], subject='Rota', body='Who covers Friday?'))
         self.assertEqual(set(sent), {'joshua@notify.test', 'lindiwe@notify.test'})
         email = sent['lindiwe@notify.test']
-        self.assertEqual(email.subject, 'New team message from Dr Sam Marchant')
+        self.assertEqual(email.subject, 'New Team Message from Dr Sam Marchant')
         self.assertIn('Hello Lindiwe,', email.body)
         self.assertIn('Hello Dr Czech,', sent['joshua@notify.test'].body)
         self.assertIn('Dr Sam Marchant sent you a new team message.', email.body)
@@ -163,7 +163,7 @@ class AppointmentNotificationTests(NotificationTestCase):
         when = self.when(self.starts_at)
         starts = timezone.localtime(self.starts_at)
         patient = sent['nadia@notify.test']
-        self.assertEqual(patient.subject, f'Appointment confirmed: {when}')
+        self.assertEqual(patient.subject, f'Appointment Confirmed: {when}')
         self.assertIn('Your appointment is confirmed.', patient.body)
         self.assertIn('Appointment: Follow-up\n'
                       f'Date: {starts:%A} {starts.day} {starts:%B %Y}\n'
@@ -171,10 +171,10 @@ class AppointmentNotificationTests(NotificationTestCase):
                       'With: Dr Sam Marchant', patient.body)
         self.assertIn(f'{SITE}/patient/appointments/', patient.body)
         html = self.html(patient)
-        self.assertIn('>View my appointments</a>', html)
+        self.assertIn('>View My Appointments</a>', html)
         self.assertIn('background:#f3f8fa', html)
         doctor = sent['sam@notify.test']
-        self.assertEqual(doctor.subject, f'New appointment: Nadia Mokoena on {when}')
+        self.assertEqual(doctor.subject, f'New Appointment: Nadia Mokoena on {when}')
         self.assertIn('Hello Dr Marchant,\n\nA new appointment has been booked with you. Booked by Lindiwe Mahlangu.', doctor.body)
         self.assertIn('Patient: Nadia Mokoena\nAppointment: Follow-up', doctor.body)
         self.assertIn(f'{SITE}/schedule/?view=table&date={starts:%Y-%m-%d}', doctor.body)
@@ -248,7 +248,7 @@ class AppointmentNotificationTests(NotificationTestCase):
         self.assertEqual(set(sent), {'nadia@notify.test', 'sam@notify.test'})
         when = self.when(self.starts_at)
         patient = sent['nadia@notify.test']
-        self.assertEqual(patient.subject, f'Appointment cancelled: {when}')
+        self.assertEqual(patient.subject, f'Appointment Cancelled: {when}')
         html = self.html(patient)
         for part in (patient.body, html):
             self.assertIn('Your appointment has been cancelled by the practice.', part)
@@ -257,7 +257,7 @@ class AppointmentNotificationTests(NotificationTestCase):
         self.assertIn('Appointment: Follow-up', patient.body)
         self.assertIn(f'{SITE}/patient/appointments/', patient.body)
         doctor = sent['sam@notify.test']
-        self.assertEqual(doctor.subject, f'Appointment cancelled: Nadia Mokoena on {when}')
+        self.assertEqual(doctor.subject, f'Appointment Cancelled: Nadia Mokoena on {when}')
         self.assertIn('An appointment with you has been cancelled. Cancelled by Lindiwe Mahlangu.', doctor.body)
         self.assertIn('The time is free again in your calendar', doctor.body)
         self.assertNotIn('away that day', doctor.body + self.html(doctor))
@@ -298,7 +298,7 @@ class AppointmentNotificationTests(NotificationTestCase):
         self.assertEqual(set(sent), {'nadia@notify.test', 'sam@notify.test'})
         when = self.when(soon)
         patient = sent['nadia@notify.test']
-        self.assertEqual(patient.subject, f'Reminder: your appointment on {when}')
+        self.assertEqual(patient.subject, f'Reminder: Your Appointment on {when}')
         self.assertIn('This is a reminder of your upcoming appointment.', patient.body)
         self.assertIn('Appointment: Initial consultation', patient.body)
         # Patients have no page for one appointment (Dr Czech, Nov 2026): the room is joined from My Appointments, and
@@ -307,7 +307,7 @@ class AppointmentNotificationTests(NotificationTestCase):
                       f'Meridian Health app:\n{SITE}/patient/appointments/\n', patient.body)
         self.assertNotIn(f'/patient/appointments/{appointment.pk}/', patient.body)
         self.assertNotIn('cancel', patient.body.lower())
-        self.assertIn('>View my appointments</a>', self.html(patient))
+        self.assertIn('>View My Appointments</a>', self.html(patient))
         self.assertEqual(patient.attachments, [])
         doctor = sent['sam@notify.test']
         self.assertEqual(doctor.subject, f'Reminder: Nadia Mokoena on {when}')

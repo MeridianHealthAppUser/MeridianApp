@@ -48,7 +48,7 @@ class PasswordResetTests(TestCase):
         self.assertRedirects(response, reverse('accounts:password-reset-done'))
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, [self.user.email])
-        self.assertEqual(mail.outbox[0].subject, 'Reset your Meridian Health password')
+        self.assertEqual(mail.outbox[0].subject, 'Reset Your Meridian Health Password')
         self.assertIn('Hello Dana', mail.outbox[0].body)
 
         inactive = get_user_model().objects.create_user('gone@reset.test', 'Old-Meadow!4Stones', is_active=False)

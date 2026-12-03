@@ -148,15 +148,15 @@ class QuestionnaireCheckoutTests(TestCase):
                       welcome.body)
         self.assertIn('https://app.meridian.test/accounts/password/reset/', welcome.body)
         self.assertIn('https://app.meridian.test/patient/', welcome.body)
-        self.assertIn('>Choose my password</a>', welcome.alternatives[0][0])
-        self.assertIn('>Go to my account</a>', welcome.alternatives[0][0])
+        self.assertIn('>Choose My Password</a>', welcome.alternatives[0][0])
+        self.assertIn('>Go to My Account</a>', welcome.alternatives[0][0])
         appointment = Appointment.objects.get(patient__user__email=EMAIL)
         starts = timezone.localtime(appointment.starts_at)
         when = f'{starts:%A} {starts.day} {starts:%B} at {starts:%H:%M}'
-        confirmation = sent[(EMAIL, f'Appointment confirmed: {when}')]
+        confirmation = sent[(EMAIL, f'Appointment Confirmed: {when}')]
         self.assertIn('Appointment: Initial consultation', confirmation.body)
         self.assertIn('With: Sam Doctor', confirmation.body)
-        doctor = sent[('doctor@checkout.test', f'New appointment: Thandi Checkout on {when}')]
+        doctor = sent[('doctor@checkout.test', f'New Appointment: Thandi Checkout on {when}')]
         self.assertIn('Booked by Thandi Checkout, the patient.', doctor.body)
         self.assertEqual(len(mail.outbox), 3)
 
