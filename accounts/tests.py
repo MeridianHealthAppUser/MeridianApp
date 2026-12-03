@@ -66,6 +66,27 @@ class LoginViewTests(TestCase):
             fetch_redirect_response=False,
         )
 
+    def test_sign_in_ignores_the_emails_capitals(self):
+        response = self.client.post(reverse('accounts:login'), {
+            'email': 'Doctor@Example.COM', 'password': 'correct-horse-battery-staple'})
+
+        self.assertRedirects(response, reverse('portal:desktop-dashboard'), fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session['_auth_user_id']), self.user.pk)
+
+    def test_the_wrong_password_still_fails_whatever_the_capitals(self):
+        response = self.client.post(reverse('accounts:login'), {'email': 'DOCTOR@example.com', 'password': 'wrong'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Please enter a correct email address and password.')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_two_old_logins_that_differ_only_by_capitals_each_need_their_own_spelling(self):
+        twin = get_user_model().objects.create_user('Doctor@example.com', 'another-long-password')
+
+        self.assertEqual(authenticate(email='Doctor@example.com', password='another-long-password'), twin)
+        self.assertEqual(authenticate(email='doctor@example.com', password='correct-horse-battery-staple'), self.user)
+        self.assertIsNone(authenticate(email='DOCTOR@example.com', password='another-long-password'))
+
 
 @override_settings(MULTI_PRACTICE_ENABLED=True)
 class DemoSeedCommandTests(TestCase):

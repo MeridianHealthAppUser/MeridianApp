@@ -233,6 +233,21 @@ LOGIN_URL = 'accounts:login'
 
 TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
 
+# Live logging (go-live review, 3 Dec 2026): with debug off, every warning and error goes to stderr with its time,
+# level and source, which DigitalOcean keeps as each component's runtime logs: page crashes with their traceback,
+# 4xx warnings, the app's own warnings (failed emails, payment and courier errors), and the scheduled jobs too.
+# Before this the web service only printed them because daphne happened to set up logging first, and the jobs
+# printed bare messages. Django's own records reach this handler once, through the root. DJANGO_LOG_LEVEL=INFO
+# shows more. Local development (debug on) and the test run log exactly as before.
+if not DEBUG and not TESTING:
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'formatters': {'plain': {'format': '{asctime} {levelname} {name}: {message}', 'style': '{'}},
+        'handlers': {'stderr': {'class': 'logging.StreamHandler', 'formatter': 'plain'}},
+        'root': {'handlers': ['stderr'], 'level': os.getenv('DJANGO_LOG_LEVEL', 'WARNING').strip().upper() or 'WARNING'},
+    }
+
 # Patient files (PathCare forms, uploaded lab reports) live in a private DigitalOcean Space once one is
 # configured: all four SPACES_* values below, or none. They are read through the app only, after its access
 # checks; nothing is public or has a public URL. Without a Space, local development keeps them on disk

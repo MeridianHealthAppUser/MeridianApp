@@ -296,3 +296,7 @@ html.questionnaire-embed .questionnaire-dialog, html.questionnaire-embed .questi
 }
 @media (max-width: 40rem) and (prefers-reduced-motion: reduce) { .questionnaire-how__toggle svg { transition: none; } }
 @media (max-width: 480px) { .form-grid { grid-template-columns: 1fr; } .question-field-own-row { max-width: none; } .questionnaire-card { padding: 1.15rem; } .questionnaire-callout { flex-direction: column; padding: 1rem; } .questionnaire-price-row { align-items: flex-start; } .questionnaire-price-row dd { font-size: 1.05rem; } .questionnaire-price-row dd small { display: block; } .questionnaire-checkout-actions { flex-direction: column; } .questionnaire-date-row .questionnaire-button, .questionnaire-code-row .questionnaire-button { width: 100%; } }
+/* iPhones zoom the page into any field under 16px and stay zoomed in (go-live review, 3 Dec 2026). The step sections
+   share .questionnaire-step's .85rem with the "Step N" label, so the fields came out at 13.6px. Phones, narrow windows
+   and touch screens (tablets, phones on their side) get 16px fields; the desktop screening is unchanged. */
+@media (max-width: 52rem), (pointer: coarse) { .question-field input:not([type='checkbox']):not([type='radio']), .question-field select, .question-field textarea { font-size: max(1rem, 16px); } }

@@ -7,6 +7,15 @@ class UserManager(BaseUserManager):
 
     use_in_migrations = True
 
+    def get_by_natural_key(self, email):
+        """Sign-in finds the login whatever the email's capitals (go-live review, 3 Dec 2026): checkout, password reset
+        and staff invites already match emails that way, so 'Sam.Marchant@…' and 'sam.marchant@…' are one person. If
+        two old logins differ only by capitals, the email exactly as typed decides, as it did before."""
+        try:
+            return self.get(email__iexact=email)
+        except self.model.MultipleObjectsReturned:
+            return self.get(email=email)
+
     def _create_user(self, email, password, **extra_fields):
         if not email:
             raise ValueError('An email address is required.')
