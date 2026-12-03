@@ -34,6 +34,25 @@
   .patient-conversation__back { align-items: center; align-self: flex-start; border-radius: .5rem; color: var(--console-teal-dark); display: inline-flex; flex: 0 0 100%; font-size: .82rem; font-weight: 600; gap: .4rem; margin: -.35rem 0 .1rem -.35rem; min-height: 2.5rem; padding: 0 .35rem; text-decoration: none; }
   .patient-conversation__back svg { fill: none; height: 1rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; width: 1rem; }
   .patient-conversation__back:focus-visible { outline: 2px solid var(--console-teal); outline-offset: 2px; }
+  /* An open conversation takes the whole screen between the top bar and the bottom bar (James, 3 Dec 2026): no
+     breadcrumbs, title or notice above it, so it starts at "All conversations"; the messages scroll inside it and the
+     reply box stays at its foot. patient_portal.js works out the exact height; the fallback is close to it. The
+     notice still shows on the list and on New Message. */
+  .patient-messages-page--thread .page-breadcrumbs, .patient-messages-page--thread .patient-inbox-heading { display: none; }
+  .workspace-page .meridian-console .patient-page-content.patient-messages-page--thread { padding-bottom: 0; }
+  /* The page itself then fits the screen, so it doesn't shift under a finger: the shell's usual minimum height assumes a
+     4rem top bar, a few pixels shorter than the phone's. */
+  .page-shell:has(.patient-messages-page--thread), .page-shell:has(.patient-messages-page--thread) > .meridian-console { min-height: 0; }
+  .patient-messages-page--thread .patient-inbox { display: flex; flex-direction: column; height: calc(100vh - 11rem); height: var(--patient-thread-height, calc(100dvh - 11rem)); }
+  .patient-messages-page--thread .patient-conversation { flex: 1 1 auto; min-height: 0; }
+  .patient-messages-page--thread .patient-conversation-messages { flex: 1 1 auto; max-height: none; min-height: 0; overscroll-behavior: contain; }
+  /* Its reply box with Send beside it, and no help line under them (James, 3 Dec 2026): the header already says the
+     conversation is kept in the medical record. A message that wasn't sent shows across the top. */
+  .patient-messages-page--thread .patient-conversation-reply { align-items: end; column-gap: .5rem; grid-template-columns: minmax(0, 1fr) auto; padding-block: .75rem; row-gap: .5rem; }
+  .patient-messages-page--thread .patient-conversation-reply > :not(.console-form__field, .patient-conversation-reply__footer) { grid-column: 1 / -1; }
+  .patient-messages-page--thread .patient-conversation-reply__footer { flex-direction: row; }
+  .patient-messages-page--thread .patient-conversation-reply__footer p { display: none; }
+  .patient-messages-page--thread .patient-conversation-reply__footer .console-button { min-height: 2.75rem; padding-inline: 1.1rem; }
 }
 @media (max-width: 42rem) {
   .patient-inbox-toolbar .conversation-search { flex: 1 1 100%; margin-left: 0; }

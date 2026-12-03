@@ -65,6 +65,21 @@ class PatientPhoneLayoutTests(TestCase):
                 self.assertContains(response, 'class="patient-conversation__back" href="/patient/messages/?status=all&amp;page=1"')
                 self.assertContains(response, 'All conversations</a>')
 
+    def test_an_open_conversation_fills_the_phone_screen(self):
+        # Only an open conversation is marked: the list and New Message keep the title and the notice (James, 3 Dec 2026).
+        marker = 'patient-messages-page--thread'
+        self.assertContains(self.page('patient-messages', thread=self.thread.pk), f'patient-messages-page {marker}"')
+        self.assertNotContains(self.page('patient-messages'), marker)
+        self.assertNotContains(self.page('patient-messages', compose=1), marker)
+        # Its rules sit in the phone layout only, so the web app is unchanged.
+        css = (settings.BASE_DIR / 'static/css/patient_mobile.css').read_text()
+        before, phone = css.split('@media (max-width: 52rem) {\n  .patient-inbox-thread-list', 1)
+        self.assertNotIn(marker, before)
+        phone_block = phone.split('\n}\n', 1)[0]
+        self.assertIn('.patient-messages-page--thread .page-breadcrumbs, .patient-messages-page--thread .patient-inbox-heading { display: none; }', phone_block)
+        self.assertIn('var(--patient-thread-height', phone_block)
+        self.assertNotIn(marker, phone.split('\n}\n', 1)[1])
+
     def test_profile_account_buttons_share_the_width(self):
         # Half each on a phone only; the web layout keeps the two buttons side by side at their own widths.
         self.assertContains(self.page('patient-profile'),
