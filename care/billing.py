@@ -175,11 +175,13 @@ def start_debit_order(*, subscription, actor, method=DebitMandate.Method.CARD, r
 
 @transaction.atomic
 @block_demo_billing('mandate')
-def approve_mandate(*, mandate, account_label='', provider_reference='', fail_debits=False, actor=None, request=None):
+def approve_mandate(*, mandate, account_label='', provider_reference='', initial_transaction='', fail_debits=False, actor=None,
+                    request=None):
     """The patient approved the debit order with their bank or card provider. It replaces any earlier one, sets the
     billing date when this is the first, and collects what is due now: the first debit, or a payment that failed.
     provider_reference is what the provider collects with (its mandate, or the stored card's token), when it is only
-    known once approved."""
+    known once approved. initial_transaction is the card's first, patient-approved transaction, which later charges
+    name (Peach)."""
     mandate = DebitMandate.objects.select_for_update(of=('self',)).select_related('subscription__patient').get(pk=mandate.pk)
     if mandate.status == DebitMandate.Status.ACTIVE:
         return mandate
@@ -192,11 +194,13 @@ def approve_mandate(*, mandate, account_label='', provider_reference='', fail_de
     replaced.update(status=DebitMandate.Status.CANCELLED, cancelled_at=now, updated_at=now)
     if provider_reference:
         mandate.provider_reference = provider_reference[:120]
+    mandate.provider_initial_transaction = initial_transaction[:120]
     if fail_debits:
         mandate.provider_reference = f'sandbox-decline-{mandate.provider_reference.removeprefix("sandbox-")}'
     mandate.status, mandate.approved_at = DebitMandate.Status.ACTIVE, now
     mandate.account_label = ' '.join(account_label.split())[:80]
-    mandate.save(update_fields=('status', 'approved_at', 'account_label', 'provider_reference', 'updated_at'))
+    mandate.save(update_fields=('status', 'approved_at', 'account_label', 'provider_reference', 'provider_initial_transaction',
+                                'updated_at'))
     if subscription.next_debit_on is None and not subscription.cycles.exists():
         # The first debit: today, or as soon as the debit order can collect (a DebiCheck collection is filed days ahead).
         subscription.next_debit_on = timezone.localdate() + timedelta(days=lead_days(mandate))
@@ -955,7 +959,7 @@ def settle_mandate(*, mandate, approval, actor=None, request=None):
     """Apply what the provider said about a debit order the patient was sent to approve (an Approval)."""
     if approval.status == 'approved':
         return approve_mandate(mandate=mandate, account_label=approval.account_label, provider_reference=approval.reference,
-                               actor=actor, request=request)
+                               initial_transaction=approval.initial_transaction, actor=actor, request=request)
     if approval.status == 'declined':
         return decline_mandate(mandate=mandate, reason=approval.reason, actor=actor, request=request)
     if approval.status == 'revoked':

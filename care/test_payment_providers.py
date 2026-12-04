@@ -57,9 +57,11 @@ class PeachTests(BillingFixture):
         self.assertEqual(url, f'/patient/billing/card/mandate/{mandate.pk}/')
         mandate.provider_reference = 'checkout:CHK1'
         mandate.save()
-        registration = (200, {'id': 'reg-1', 'paymentBrand': 'VISA', 'card': {'last4Digits': '4242'},
-                              'result': {'code': '000.100.110', 'description': 'ok'}})
-        fake = FakePeach(checkouts_CHK1_registration=registration)
+        # The zero-rand check the card form made: Peach kept the card and names the patient's first transaction.
+        check = (200, {'id': 'pa-1', 'paymentType': 'PA', 'amount': '0.00', 'registrationId': 'reg-1', 'paymentBrand': 'VISA',
+                       'card': {'last4Digits': '4242'}, 'result': {'code': '000.100.110', 'description': 'ok'},
+                       'standingInstruction': {'mode': 'INITIAL', 'source': 'CIT', 'type': 'RECURRING', 'initialTransactionId': 'cit-1'}})
+        fake = FakePeach(checkouts_CHK1_payment=check)
         with patch('care.peach.http_call', fake):
             approval = PeachProvider().finish_mandate(mandate, {})
             from .billing import settle_mandate
@@ -82,10 +84,15 @@ class PeachTests(BillingFixture):
         fake = FakePeach(checkouts=(200, {'id': 'CHK9', 'integrity': 'sha384-abc', 'result': {'code': '000.200.100'}}))
         with patch('care.peach.http_call', fake):
             form = PeachProvider().card_form('mandate', mandate)
-        self.assertEqual(form['script'], 'https://peach.test/v1/paymentWidgets.js?checkoutId=CHK9/registration')
+        # Keeping a card is a zero-rand check, the patient's own first transaction (3-D Secure), on the payment form.
+        self.assertEqual(form['script'], 'https://peach.test/v1/paymentWidgets.js?checkoutId=CHK9')
         self.assertEqual((form['integrity'], form['action']),
                          ('sha384-abc', f'https://meridian.test/patient/billing/return/mandate/{mandate.pk}/'))
-        self.assertEqual(fake.calls[0]['form'], {'entityId': 'entity-3ds', 'createRegistration': 'true'})
+        self.assertEqual(fake.calls[0]['form'], {
+            'entityId': 'entity-3ds', 'integrity': 'true', 'amount': '0.00', 'currency': 'ZAR', 'paymentType': 'PA',
+            'createRegistration': 'true', 'merchantTransactionId': f'MHD{mandate.pk:07d}', 'standingInstruction.mode': 'INITIAL',
+            'standingInstruction.source': 'CIT', 'standingInstruction.type': 'RECURRING',
+            'standingInstruction.recurringType': 'STANDING_ORDER'})
         self.assertEqual(fake.calls[0]['headers']['Authorization'], 'Bearer token-3ds')
         mandate.refresh_from_db()
         self.assertEqual(mandate.provider_reference, 'checkout:CHK9')
@@ -99,23 +106,57 @@ class PeachTests(BillingFixture):
         self.assertEqual({key: fake.calls[1]['form'][key] for key in ('amount', 'currency', 'paymentType', 'merchantTransactionId')},
                          {'amount': '250.00', 'currency': 'ZAR', 'paymentType': 'DB', 'merchantTransactionId': f'MHP{payment.pk:07d}'})
 
-    def test_an_approved_card_is_charged_as_the_patients_first_then_by_the_practice(self):
+    def test_a_saved_card_is_charged_by_the_practice_from_the_first_period(self):
+        # Peach refused a first charge made from the server as the patient's own (200.300.404, 29 Oct and 3 Dec 2026):
+        # the patient's own transaction is the check on the card form; every charge names it.
         mandate, fake = self.approve_card()
-        self.assertEqual((mandate.status, mandate.provider_reference, mandate.account_label), ('active', 'reg-1', 'Visa ···4242'))
+        self.assertTrue(fake.calls[0]['url'].startswith('https://peach.test/v1/checkouts/CHK1/payment?entityId=entity-3ds'))
+        self.assertEqual((mandate.status, mandate.provider_reference, mandate.account_label, mandate.provider_initial_transaction),
+                         ('active', 'reg-1', 'Visa ···4242', 'cit-1'))
+        repeat = {'entityId': 'entity-recurring', 'currency': 'ZAR', 'paymentType': 'DB', 'standingInstruction.mode': 'REPEATED',
+                  'standingInstruction.source': 'MIT', 'standingInstruction.type': 'RECURRING',
+                  'standingInstruction.recurringType': 'STANDING_ORDER', 'standingInstruction.initialTransactionId': 'cit-1'}
         first = fake.calls[-1]
         self.assertEqual(first['url'], 'https://peach.test/v1/registrations/reg-1/payments')
-        self.assertEqual({key: first['form'][key] for key in ('entityId', 'amount', 'standingInstruction.mode', 'standingInstruction.source',
-                                                               'standingInstruction.type', 'standingInstruction.recurringType')},
-                         {'entityId': 'entity-3ds', 'amount': '3295.00', 'standingInstruction.mode': 'INITIAL',
-                          'standingInstruction.source': 'CIT', 'standingInstruction.type': 'RECURRING',
-                          'standingInstruction.recurringType': 'STANDING_ORDER'})
+        payment = Payment.objects.get(subscription_cycle__cycle_number=1)
+        self.assertEqual(first['form'], {**repeat, 'amount': '3295.00', 'merchantTransactionId': f'MHP{payment.pk:07d}'})
+        self.assertEqual(first['headers']['Authorization'], 'Bearer token-recurring')
         self.assertEqual(SubscriptionCycle.objects.get().status, 'paid')
         with patch('care.peach.http_call', fake):
             run_debits(self.company, today=self.first_parcel + timedelta(weeks=3))
         later = fake.calls[-1]
-        self.assertEqual((later['form']['standingInstruction.mode'], later['form']['standingInstruction.source'],
-                          later['form']['entityId'], later['headers']['Authorization']),
-                         ('REPEATED', 'MIT', 'entity-recurring', 'Bearer token-recurring'))
+        self.assertEqual({key: later['form'][key] for key in repeat}, repeat)
+        self.assertEqual(later['headers']['Authorization'], 'Bearer token-recurring')
+
+    def test_a_card_check_that_fails_or_keeps_no_card_is_declined(self):
+        mandate, _ = start_debit_order(subscription=self.plan, actor=self.patient_user, method='card')
+        mandate.provider_reference = 'checkout:CHK1'
+        mandate.save()
+        ok = {'code': '000.100.110', 'description': 'ok'}
+        for answer, expected in (
+            ({'result': {'code': '800.100.151', 'description': 'transaction declined (invalid card)'}},
+             ('declined', '', 'transaction declined (invalid card)', '')),
+            ({'result': ok, 'id': 'pa-2', 'paymentBrand': 'VISA', 'card': {'last4Digits': '0091'}},
+             ('declined', '', 'Peach Payments checked the card but didn’t keep it. Try again, or use another card.', '')),
+            # Peach also gives the first transaction's id with its other result details.
+            ({'result': ok, 'registrationId': 'reg-2', 'paymentBrand': 'MASTER', 'card': {'last4Digits': '4444'},
+              'resultDetails': {'CardholderInitiatedTransactionID': 'cit-2'}}, ('approved', 'reg-2', '', 'cit-2')),
+            ({'result': {'code': '000.200.000', 'description': 'transaction pending'}}, ('pending', '', '', '')),
+            ({'result': {'code': '200.300.404', 'description': 'invalid or missing parameter', 'parameterErrors': [
+                {'name': 'shopperResultUrl', 'value': None, 'message': 'must be present'}]}},
+             ('declined', '', 'invalid or missing parameter (shopperResultUrl: must be present)', '')),
+        ):
+            with self.subTest(answer=answer['result']['code']), patch('care.peach.http_call', FakePeach(checkouts_CHK1_payment=(200, answer))):
+                approval = PeachProvider().finish_mandate(mandate, {})
+                self.assertEqual((approval.status, approval.reference, approval.reason, approval.initial_transaction), expected)
+        # The server's log gets 3-D Secure's own reason, which the patient isn't shown (James's sandbox, 4 Dec 2026).
+        refused = {'merchantTransactionId': 'MHD0000018', 'result': {'code': '100.390.115', 'description': 'Authentication failed due to invalid message format'},
+                   'threeDSecure': {'errorCode': '203', 'errorDescription': 'Data element value is invalid. Affected component: threeDSRequestorName'}}
+        with patch('care.peach.http_call', FakePeach(checkouts_CHK1_payment=(200, refused))), self.assertLogs('care.peach', 'WARNING') as logs:
+            approval = PeachProvider().finish_mandate(mandate, {})
+        self.assertEqual(approval.reason, 'Authentication failed due to invalid message format')
+        self.assertEqual(logs.output, ['WARNING:care.peach:Peach Payments refused MHD0000018: 100.390.115 Authentication failed due to invalid '
+                                       'message format (3-D Secure 203: Data element value is invalid. Affected component: threeDSRequestorName)'])
 
     def test_a_declined_charge_fails_with_peachs_reason_and_is_retried(self):
         self.approve_card()

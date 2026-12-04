@@ -221,10 +221,15 @@ apply only then.
       `PEACH_RECURRING_ACCESS_TOKEN` (the recurring entity Peach activates on request).
     - `PEACH_API_URL` defaults to the sandbox (`https://sandbox-card.peachpayments.com`) with debug on, and to
       `https://card.peachpayments.com` otherwise.
-    - The patient enters their card in Peach's form on the app's page. Peach keeps it, and the app charges it each
-      period.
-    - The calls were checked against Peach's public sandbox on 25 Oct 2026 (in euros, which is the currency its shared
-      test account takes): the card forms, the first and later charges, a decline, and forgetting a card.
+    - The patient enters their card in Peach's form on the app's page. Saving it is a zero-rand check that the
+      patient's bank can ask them to approve (3-D Secure): the cardholder's own first transaction. Peach keeps the card,
+      and the app charges it each period as the practice's repeat charge on the recurring entity, naming that first
+      transaction. The patient isn't asked again.
+    - Until 4 Dec 2026 the card was kept without a check and the first period was charged from the server as the
+      cardholder's own. Peach refused that charge ("invalid or missing parameter", 200.300.404), which is why it changed.
+      Before patients pay, save a card on the Peach sandbox and check that its first period is paid: the new card
+      check hasn't yet been run against Peach. A card saved before the change has no first transaction on record, so
+      save it again with "Use a Different Card" on Billing and payments.
     - Peach steers new merchants to its newer Orchestration API. Confirm which API the practice's account is on.
   - `stitch` is Stitch (`care/stitch.py`): DebiCheck debit orders, kept cards, and once-off card or bank payments.
     Hidden for now: it needs `DEBIT_ORDERS_ENABLED=true`.

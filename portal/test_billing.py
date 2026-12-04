@@ -377,18 +377,24 @@ class HostedProviderPageTests(BillingPageFixture):
         checkout = FakePeach(checkouts=(200, {'id': 'CHK5', 'integrity': 'sha384-xyz', 'result': {'code': '000.200.100'}}))
         with patch('care.peach.http_call', checkout):
             form_page = self.client.get(reverse('portal:patient-card-form', args=['mandate', mandate.pk]))
-        self.assertContains(form_page, '<script src="https://peach.test/v1/paymentWidgets.js?checkoutId=CHK5/registration" '
+        self.assertContains(form_page, '<script src="https://peach.test/v1/paymentWidgets.js?checkoutId=CHK5" '
                                        'integrity="sha384-xyz" crossorigin="anonymous"></script>', html=False)
         self.assertContains(form_page, f'action="https://meridian.test/patient/billing/return/mandate/{mandate.pk}/"')
-        approved = FakePeach(checkouts_CHK5_registration=(200, {'id': 'reg-5', 'paymentBrand': 'MASTER', 'card': {'last4Digits': '0005'},
-                                                                'result': {'code': '000.100.110'}}))
+        # Saving a card is a zero-rand check, so the button says so and nothing about paying.
+        self.assertContains(form_page, 'labels: {submit: "Save Card"}')
+        self.assertContains(form_page, 'Saving your card takes nothing from it now. Your bank may ask you to approve it.')
+        self.assertNotContains(form_page, '{#')  # A template comment over two lines shows on the page (James, 4 Dec 2026).
+        approved = FakePeach(checkouts_CHK5_payment=(200, {'id': 'pa-5', 'registrationId': 'reg-5', 'paymentBrand': 'MASTER',
+                                                           'card': {'last4Digits': '0005'}, 'result': {'code': '000.100.110'},
+                                                           'standingInstruction': {'initialTransactionId': 'cit-5'}}))
         with patch('care.peach.http_call', approved), self.captureOnCommitCallbacks(execute=True):
             # What the patient's browser brings back isn't trusted: Peach is asked.
             back = self.client.get(reverse('portal:patient-payment-return', args=['mandate', mandate.pk]),
                                    {'id': 'CHK5', 'resourcePath': '/v1/checkouts/forged/registration'})
         self.assertRedirects(back, reverse('portal:patient-billing'), fetch_redirect_response=False)
         mandate.refresh_from_db()
-        self.assertEqual((mandate.status, mandate.account_label, mandate.provider_reference), ('active', 'Mastercard ···0005', 'reg-5'))
+        self.assertEqual((mandate.status, mandate.account_label, mandate.provider_reference, mandate.provider_initial_transaction),
+                         ('active', 'Mastercard ···0005', 'reg-5', 'cit-5'))
         self.assertTrue(all('forged' not in call['url'] for call in approved.calls))
         self.assertEqual(SubscriptionCycle.objects.get().status, 'paid')
         # Only the patient: staff aren't patients here (403), and the debit order isn't open any more (404).

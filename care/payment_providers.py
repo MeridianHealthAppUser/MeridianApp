@@ -88,6 +88,8 @@ class Approval:
     reference: str = ''
     account_label: str = ''
     reason: str = ''
+    # The card's first, patient-approved transaction at the provider, which later charges name (Peach).
+    initial_transaction: str = ''
 
 
 @dataclass(frozen=True)

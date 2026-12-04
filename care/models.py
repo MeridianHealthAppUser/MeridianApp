@@ -2180,6 +2180,9 @@ class DebitMandate(PatientCompanyScopedModel):
     reference = models.CharField(max_length=40, blank=True)
     provider = models.CharField(max_length=20)
     provider_reference = models.CharField(max_length=120, blank=True)
+    # A card's first transaction, made while the patient was there to approve it with their bank (3-D Secure): every
+    # later charge, which the practice makes on its own, names it (Peach's standingInstruction.initialTransactionId).
+    provider_initial_transaction = models.CharField(max_length=120, blank=True)
     account_label = models.CharField(max_length=80, blank=True)
     # A DebiCheck debit order with Stitch is collected on one weekday (1 Monday to 7 Sunday): the bank only accepts
     # collections on the day the patient approved.
