@@ -80,6 +80,21 @@ def _reason(response):
     return description[:300]
 
 
+def _decrypt(key, iv, sealed):
+    """Open a webhook sealed with AES-GCM. Peach's webhook guide speaks of the whole 64-character secret (AES-256);
+    its decryption samples use the first half of it (AES-128). Both are tried: GCM's tag means only the right key opens
+    it, so a forged webhook fails either way."""
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    try:
+        return AESGCM(key).decrypt(iv, sealed, None)
+    except InvalidTag:
+        if len(key) != 32:
+            raise
+        return AESGCM(key[:16]).decrypt(iv, sealed, None)
+
+
 def _label(response):
     brand = {'MASTER': 'Mastercard', 'VISA': 'Visa', 'AMEX': 'Amex'}.get(response.get('paymentBrand'), response.get('paymentBrand') or 'Card')
     last4 = (response.get('card') or {}).get('last4Digits')
@@ -243,21 +258,33 @@ class PeachProvider:
     # Webhooks
 
     def read_webhook(self, request):
-        """Decrypt a webhook (AES-256-GCM with the webhook secret; the IV and tag in headers, the body in hex, maybe
+        """Decrypt a webhook (AES-GCM with the webhook secret; the IV and tag in headers, the body in hex, maybe
         wrapped as {"encryptedBody": ...}). A PAYMENT one settles the payment it names; others are ignored."""
         from cryptography.exceptions import InvalidTag
-        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+        body = request.body.decode(errors='replace').strip()
+        wrapper = None
+        if body.startswith('{'):
+            try:
+                wrapper = json.loads(body)
+            except ValueError:
+                raise ValidationError('The webhook couldn’t be decrypted.') from None
+            # Adding the address in Peach's dashboard first sends a plain {"verificationCode": "…"} and wants a 200
+            # back (4 Dec 2026: the app answered 400, so Peach wouldn't add it). It comes before there is a secret and
+            # changes nothing, so it's answered as it is; the code goes in the log in case the dashboard asks for it.
+            if isinstance(wrapper, dict) and 'verificationCode' in wrapper and 'encryptedBody' not in wrapper:
+                code = re.sub(r'[^A-Za-z0-9-]', '', str(wrapper['verificationCode']))[:64]
+                logger.warning('Peach Payments checked the webhook address (verification code %s).', code)
+                return []
         secret = webhook_secret(self.name)
         if not secret:
             raise ValidationError('No webhook secret is set.')
-        body = request.body.decode(errors='replace').strip()
         try:
-            if body.startswith('{'):
-                body = json.loads(body)['encryptedBody']
+            if wrapper is not None:
+                body = wrapper['encryptedBody']
             key, iv = bytes.fromhex(secret), bytes.fromhex(request.headers.get('X-Initialization-Vector', ''))
             tag = bytes.fromhex(request.headers.get('X-Authentication-Tag', ''))
-            event = json.loads(AESGCM(key).decrypt(iv, bytes.fromhex(body) + tag, None))
+            event = json.loads(_decrypt(key, iv, bytes.fromhex(body) + tag))
         except (ValueError, KeyError, TypeError, InvalidTag):
             raise ValidationError('The webhook couldn’t be decrypted.') from None
         if not isinstance(event, dict) or event.get('type') != 'PAYMENT':

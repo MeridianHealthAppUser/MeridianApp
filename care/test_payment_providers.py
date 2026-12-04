@@ -199,6 +199,36 @@ class PeachTests(BillingFixture):
         with self.assertRaises(ValidationError):
             provider.read_webhook(forged)
 
+    def test_peachs_address_check_is_answered_and_either_key_size_opens_a_webhook(self):
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+        # Adding the address in Peach's dashboard first sends a plain verification code, before there is a secret
+        # (James, 4 Dec 2026: answered 400, so Peach refused the address).
+        with override_settings(PAYMENT_WEBHOOK_SECRET='', PEACH_WEBHOOK_SECRET=''), self.assertLogs('care.peach', 'WARNING') as logs:
+            response = self.client.post('/billing/webhooks/peach/', data=json.dumps({'verificationCode': '9e7a8dc7caeaccez'}),
+                                        content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(logs.output, ['WARNING:care.peach:Peach Payments checked the webhook address (verification code 9e7a8dc7caeaccez).'])
+        # Anything else unencrypted is still refused.
+        response = self.client.post('/billing/webhooks/peach/', data=json.dumps({'type': 'PAYMENT', 'payload': {}}),
+                                    content_type='application/json', HTTP_X_INITIALIZATION_VECTOR='00' * 12,
+                                    HTTP_X_AUTHENTICATION_TAG='00' * 16)
+        self.assertEqual(response.status_code, 400)
+        # Peach's decryption samples use the first half of the 64-character secret (AES-128); its guide, all of it.
+        self.approve_card()
+        with patch('care.peach.http_call', FakePeach(registrations=ProviderUnavailable('timed out'))):
+            run_debits(self.company, today=self.first_parcel + timedelta(weeks=3))
+        payment = Payment.objects.get(subscription_cycle__cycle_number=2)
+        event = json.dumps({'type': 'PAYMENT', 'payload': {'id': 'peach-88', 'merchantTransactionId': f'MHP{payment.pk:07d}',
+                                                           'result': {'code': '000.000.000'}}}).encode()
+        sealed = AESGCM(bytes.fromhex(PEACH['PAYMENT_WEBHOOK_SECRET'])[:16]).encrypt(bytes(12), event, None)
+        response = self.client.post('/billing/webhooks/peach/', data=json.dumps({'encryptedBody': sealed[:-16].hex()}),
+                                    content_type='application/json', HTTP_X_INITIALIZATION_VECTOR='00' * 12,
+                                    HTTP_X_AUTHENTICATION_TAG=sealed[-16:].hex())
+        self.assertEqual(response.status_code, 200)
+        payment.refresh_from_db()
+        self.assertEqual((payment.status, payment.provider_reference), ('paid', 'peach-88'))
+
     def test_a_charge_peach_never_answered_is_looked_up_the_next_day(self):
         self.approve_card()
         with patch('care.peach.http_call', FakePeach(registrations=ProviderUnavailable('timed out'))):
