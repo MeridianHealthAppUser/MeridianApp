@@ -21,7 +21,8 @@ PASSWORD = 'Checkout-Test-2026!'
 EMAIL = 'thandi@checkout.test'
 
 
-@override_settings(DEBUG=True, MULTI_PRACTICE_ENABLED=False, SINGLE_PRACTICE_SLUG='meridian-health', CHECKOUT_TEST_CODE='devtest')
+@override_settings(DEBUG=True, MULTI_PRACTICE_ENABLED=False, SINGLE_PRACTICE_SLUG='meridian-health', CHECKOUT_TEST_CODE='devtest',
+                   PAYMENT_PROVIDER='')
 class QuestionnaireCheckoutTests(TestCase):
     @classmethod
     def setUpTestData(cls):

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% comment %}Back from Peach's card form (4 Dec 2026). The payment is already checked and, if paid, booked
+  (QuestionnaireCheckoutReturnView). This page then moves on by itself: a step started here comes from this site, so the
+  browser sends its cookies again (it may not have on the way back from Peach), and the next page can sign them in.{% endcomment %}
+{% block title %}Confirming Your Payment | Meridian Health{% endblock %}
+{% block extra_css %}<meta http-equiv="refresh" content="0;url={{ next_url }}"><link rel="stylesheet" href="{% static 'css/questionnaire.css' %}?v=20261204a">{% endblock %}
+{# Anything waiting to be said (such as the booking) is shown on the next page, not here. #}
+{% block messages %}{% endblock %}
+
+{% block content %}
+  <section class="questionnaire-layout" aria-labelledby="return-title">
+    <section class="questionnaire-card">
+      <h1 id="return-title" class="questionnaire-kicker">Confirming Your Payment…</h1>
+      <p>If nothing happens, use the button below.</p>
+      <div class="questionnaire-next-step"><a class="questionnaire-button" href="{{ next_url }}">Continue</a></div>
+    </section>
+  </section>
+  <script>window.location.replace("{{ next_url|escapejs }}");</script>
+{% endblock %}

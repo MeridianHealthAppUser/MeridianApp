@@ -1016,6 +1016,15 @@ def apply_notice(provider, notice):
         payment = Payment.objects.filter(pk=notice.payment_id, provider=provider.name).first()
         if payment is not None and not is_demo_record(payment):
             settle_payment(payment=payment, collection=notice.outcome)
+    elif notice.consult_id:
+        # The initial-consultation fee paid after the screening: paid, it books the consultation even if they closed
+        # the page before Peach sent them back.
+        from .checkout import settle_card_checkout
+        from .models import ConsultCheckout
+
+        checkout = ConsultCheckout.objects.filter(pk=notice.consult_id, provider=provider.name).first()
+        if checkout is not None:
+            settle_card_checkout(checkout=checkout, collection=notice.outcome)
 
 
 # Whether a parcel is paid for

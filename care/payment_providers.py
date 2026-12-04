@@ -107,10 +107,15 @@ class Notice:
     outcome: object
     mandate_id: int | None = None
     payment_id: int | None = None
+    # An initial-consultation fee paid after the screening (care.models.ConsultCheckout).
+    consult_id: int | None = None
 
 
 def return_url(kind, record):
-    """Where the provider's page sends the patient back: kind is 'mandate' or 'payment'."""
+    """Where the provider's page sends the patient back: kind is 'mandate' or 'payment', or 'consult' for the
+    initial-consultation fee paid after the screening (not a patient yet, so a screening page with the checkout's key)."""
+    if kind == 'consult':
+        return f"{settings.SITE_URL}{reverse('portal:questionnaire-checkout-return', args=[record.pk, record.return_key])}"
     return f"{settings.SITE_URL}{reverse('portal:patient-payment-return', args=[kind, record.pk])}"
 
 
@@ -126,6 +131,11 @@ def payment_reference(payment):
 
 def mandate_reference(mandate):
     return f'MHD{mandate.pk:07d}'
+
+
+def consult_reference(checkout):
+    """An initial-consultation fee paid after the screening (a ConsultCheckout, not a Payment yet)."""
+    return f'MHC{checkout.pk:07d}'
 
 
 def record_id(reference, prefix):

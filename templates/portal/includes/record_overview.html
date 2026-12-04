@@ -141,9 +141,9 @@
       {% if can_prescribe or can_renew %}
         {# Renew is a doctor's and the Super Admin's (James, 26 Nov 2026); Initiate and Change are doctors' only. #}
         <div class="record-card__actions">
-          {% if can_prescribe %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=initiate#record-initiate" data-dialog-open="record-initiate">Initiate Prescription</a>{% endif %}
+          {% if can_prescribe %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=initiate#record-initiate" data-dialog-open="record-initiate">Start Dosage Plan</a>{% endif %}
           {% if can_renew %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=renew#record-renew" data-dialog-open="record-renew">Renew Prescription</a>{% endif %}
-          {% if can_prescribe %}<a class="console-button console-button--secondary" href="{{ workspace_url }}&amp;prescription=change#record-change" data-dialog-open="record-change">{% if prescription %}Change Prescription{% else %}Create Prescription{% endif %}</a>{% endif %}
+          {% if can_prescribe %}<a class="console-button console-button--secondary" href="{{ workspace_url }}&amp;prescription=change#record-change" data-dialog-open="record-change">{% if prescription %}Change Prescription{% else %}Prescribe Single Dose{% endif %}</a>{% endif %}
         </div>
       {% endif %}
     </section>
@@ -190,7 +190,7 @@
       {% csrf_token %}
       <input type="hidden" name="workflow_context" value="{{ prescription_context_token }}">
       <input type="hidden" name="current" value="{{ prescription.pk|default:'' }}">
-      <h2 id="record-initiate-title">Initiate Prescription</h2>
+      <h2 id="record-initiate-title">Start Dosage Plan</h2>
       <p class="record-dialog__sub">{{ patient }}{% if prescription %} &middot; replaces {{ prescription_label }} from today{% endif %}</p>
       {% if initiate_form.errors %}<div class="record-error" role="alert">{% for errors in initiate_form.errors.values %}{{ errors|join:' ' }} {% endfor %}</div>{% endif %}
       {% if starting_plans %}
@@ -238,7 +238,7 @@
       {% csrf_token %}
       <input type="hidden" name="workflow_context" value="{{ prescription_context_token }}">
       <input type="hidden" name="current" value="{{ prescription.pk|default:'' }}">
-      <h2 id="record-change-title">{% if prescription %}Change Prescription{% else %}Create Prescription{% endif %}</h2>
+      <h2 id="record-change-title">{% if prescription %}Change Prescription{% else %}Prescribe Single Dose{% endif %}</h2>
       <p class="record-dialog__sub">{{ patient }}{% if prescription %} &middot; currently {{ prescription_label }}{% endif %}</p>
       {% if change_form.non_field_errors %}<div class="record-error" role="alert">{{ change_form.non_field_errors|join:' ' }}</div>{% endif %}
       {% if prescription_choices %}

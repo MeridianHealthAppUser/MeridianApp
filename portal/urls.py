@@ -31,6 +31,12 @@ urlpatterns = [
     path('screening/', intake_views.QuestionnaireView.as_view(), name='questionnaire'),
     path('screening/result/', intake_views.QuestionnaireResultView.as_view(), name='questionnaire-result'),
     path('screening/checkout/', intake_views.QuestionnaireCheckoutView.as_view(), name='questionnaire-checkout'),
+    # Paying the consultation fee by card on Peach's form, then back (4 Dec 2026).
+    path('screening/checkout/pay/', intake_views.QuestionnaireCardPayView.as_view(), name='questionnaire-checkout-pay'),
+    path('screening/checkout/return/<int:pk>/<str:key>/', intake_views.QuestionnaireCheckoutReturnView.as_view(),
+         name='questionnaire-checkout-return'),
+    path('screening/checkout/done/<int:pk>/<str:key>/', intake_views.QuestionnaireCheckoutDoneView.as_view(),
+         name='questionnaire-checkout-done'),
     re_path(r'^questionnaire/(?P<step>(?:result/|checkout/)?)$', intake_views.OldQuestionnaireAddressView.as_view(),
             name='questionnaire-old-address'),
     path('leads/', lead_views.LeadListView.as_view(), name='staff-leads'),

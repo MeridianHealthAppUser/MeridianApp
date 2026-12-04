@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Book Your Consultation | {{ lead.company.name }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/questionnaire.css' %}?v=20261203a"><link rel="stylesheet" href="{% static 'css/theme_switch.css' %}?v=20261113b">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/questionnaire.css' %}?v=20261204a"><link rel="stylesheet" href="{% static 'css/theme_switch.css' %}?v=20261113b">{% endblock %}
 {% block public_header_actions %}<div class="header-actions">{% include 'includes/theme_switch.html' %}</div>{% endblock %}
 
 {% block content %}
@@ -18,6 +18,14 @@
     <form method="post" class="questionnaire-form questionnaire-checkout-form" id="checkout-form" action="{% url 'portal:questionnaire-checkout' %}" novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      {# How their card payment went, above the calendar so it shows before a time is chosen (4 Dec 2026). #}
+      {% if paid_checkout %}
+        <div class="questionnaire-callout" role="status"><div><strong>Your {{ paid_amount }} payment went through</strong><p>The time you chose was booked by someone else before we could confirm it. Choose another time below and book it: you won’t pay again.</p></div></div>
+      {% elif card_failed %}
+        <div class="questionnaire-callout questionnaire-callout--warm" role="alert"><div><strong>The card payment didn’t go through</strong><p>Nothing was taken. {{ card_failed_reason }}</p></div></div>
+      {% elif card_pending %}
+        <div class="questionnaire-callout" role="status"><div><strong>Your payment is still being confirmed</strong><p>Reload this page in a minute to see your booking. Please don’t pay again.</p></div></div>
+      {% endif %}
 
       <section class="questionnaire-card questionnaire-booking-card" id="booking-calendar" aria-labelledby="checkout-time-heading" data-booking-calendar>
         {% include 'portal/includes/booking_calendar.html' %}
@@ -37,11 +45,14 @@
         </div>{% endif %}
         {% if quote %}
           <dl class="questionnaire-price-list">
-            <div class="questionnaire-price-row"><dt>Initial consultation<span>{{ consult_minutes }} minutes with a doctor, by video</span></dt><dd>R{{ quote.fee|floatformat:"2" }}</dd></div>
+            <div class="questionnaire-price-row"><dt>Initial consultation<span>{{ consult_minutes }} minutes with a doctor, by video</span></dt><dd>{% if paid_checkout %}{{ paid_amount }} <small>Paid</small>{% else %}R{{ quote.fee|floatformat:"2" }}{% endif %}</dd></div>
             {# The consultation fee is the whole price, so a total shows only when a code takes something off (James, 1 Dec 2026). #}
-            {% if quote.discount %}<div class="questionnaire-price-row questionnaire-price-row--discount"><dt>Discount<span>Code {{ quote.code }}</span></dt><dd>−R{{ quote.discount|floatformat:"2" }}</dd></div>
+            {% if quote.discount and not paid_checkout %}<div class="questionnaire-price-row questionnaire-price-row--discount"><dt>Discount<span>Code {{ quote.code }}</span></dt><dd>−R{{ quote.discount|floatformat:"2" }}</dd></div>
             <div class="questionnaire-price-row questionnaire-price-row--total"><dt>Total due</dt><dd>R{{ quote.total|floatformat:"2" }}</dd></div>{% endif %}
           </dl>
+          {% if paid_checkout %}
+            <p class="questionnaire-note questionnaire-note--success">Already paid. Choose a time above and book it.</p>
+          {% else %}
           <details class="questionnaire-code"{% if code_applied or form.discount_code.errors %} open{% endif %}>
             <summary>Have a code?</summary>
             <div class="questionnaire-code-row">
@@ -51,7 +62,11 @@
             {% for error in form.discount_code.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
             {% if code_applied %}<p class="questionnaire-note questionnaire-note--success" role="status">Code applied. The consultation fee is covered in full.</p>{% endif %}
           </details>
-          {% if quote.total %}
+          {% if quote.total and card_ready %}
+            {% comment %}Peach's card form opens on the next page, with the time held (4 Dec 2026): card details never come
+              to this page. Card only (James, 1 Dec 2026): Instant EFT stays hidden.{% endcomment %}
+            <p class="questionnaire-note">You’ll enter your card details on the next page, in our payment provider Peach Payments’ secure form. Your bank may ask you to approve the payment. We hold your time for {{ hold_minutes }} minutes while you pay.</p>
+          {% elif quote.total %}
             {# Card only (James, 1 Dec 2026): Instant EFT is hidden until the consultation fee goes through Peach. #}
             <fieldset class="questionnaire-methods">
               <legend>Card details</legend>
@@ -65,13 +80,14 @@
           {% else %}
             <p class="questionnaire-note questionnaire-note--success">Nothing to pay, so no card details are needed.</p>
           {% endif %}
+          {% endif %}
         {% else %}
           <p class="questionnaire-note">The practice has not set its consultation fee yet, so booking is unavailable.</p>
         {% endif %}
         <div class="questionnaire-checkout-actions">
-          <button class="questionnaire-button" type="submit" name="action" value="pay"{% if not pay_enabled %} disabled{% endif %}>{% if pay_enabled %}Pay R{{ quote.total|floatformat:"2" }} and Book{% else %}Pay Now{% endif %}</button>
+          <button class="questionnaire-button" type="submit" name="action" value="pay"{% if not pay_enabled %} disabled{% endif %}>{% if paid_checkout %}Book This Time{% elif quote.total and card_ready %}Continue to Payment{% elif pay_enabled %}Pay R{{ quote.total|floatformat:"2" }} and Book{% else %}Pay Now{% endif %}</button>
         </div>
-        {% if not pay_enabled and quote %}<p class="questionnaire-note">{% if quote.total %}Pay now is unavailable until online payment is connected.{% elif not slots %}Choose a time above to continue.{% elif identity == 'sign_in_required' %}Sign in above to continue.{% endif %}</p>{% endif %}
+        {% if not pay_enabled and quote %}<p class="questionnaire-note">{% if quote.total and not card_ready and not paid_checkout %}Pay now is unavailable until online payment is connected.{% elif not slots %}Choose a time above to continue.{% elif identity == 'sign_in_required' %}Sign in above to continue.{% endif %}</p>{% endif %}
         <p class="questionnaire-legal">{% if identity == 'new_account' %}Once you’ve paid you’ll choose a password for your login, {{ lead.email }}. {% endif %}A consultation does not guarantee a prescription.</p>
       </section>
     </form>

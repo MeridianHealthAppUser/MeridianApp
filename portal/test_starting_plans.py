@@ -75,7 +75,7 @@ class StartingPlanTests(TestCase):
     def test_the_dialog_offers_the_plans_by_medicine_and_starts_on_the_usual_length(self):
         self.login(self.doctor)
         page = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))
-        self.assertContains(page, 'Initiate Prescription')
+        self.assertContains(page, 'Start Dosage Plan')
         self.assertEqual(page.context['starting_plan_medicines'], ['Semaglutide', 'Tirzepatide'])
         self.assertEqual(page.context['initiate_form'].initial['weeks'], '24')
         plan = page.context['starting_plans'][0]

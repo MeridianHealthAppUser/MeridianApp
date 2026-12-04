@@ -107,7 +107,7 @@ class RecordOverviewTests(TestCase):
             self.assertContains(response, fact, html=False)
         self.assertNotContains(response, 'Date of birth')
         self.assertNotContains(response, 'Change Prescribing doctor')
-        self.assertContains(response, 'Initiate Prescription')
+        self.assertContains(response, 'Start Dosage Plan')
         self.assertContains(response, 'Renew Prescription')
         self.assertContains(response, 'Change Prescription')
         self.assertContains(response, 'Create Note')

@@ -4,6 +4,7 @@ Every operational record inherits the protected company key so querying data fro
 one practice cannot accidentally return data from another practice.
 """
 
+import secrets
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
@@ -1706,6 +1707,47 @@ class Payment(PatientCompanyScopedModel):
             related = getattr(self, field, None)
             if related and self.company_id and related.company_id != self.company_id:
                 raise ValidationError({field: f'The {field} must belong to the same company.'})
+
+
+def consult_checkout_key():
+    return secrets.token_urlsafe(24)
+
+
+class ConsultCheckout(CompanyScopedModel):
+    """The initial-consultation fee paid by card straight after the screening (Peach's card form, 4 Dec 2026), before
+    there is a patient: the time it's for, held from other enquiries while they pay (care.checkout.HOLD_MINUTES), and
+    what Peach said. Paid, it books the consultation and becomes the patient's Payment; if that time was taken
+    meanwhile, it stays Paid until they choose another (they don't pay again)."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Waiting for the payment'
+        PAID = 'paid', 'Paid, not booked yet'
+        FAILED = 'failed', 'Not paid'
+        BOOKED = 'booked', 'Paid and booked'
+
+    lead = models.ForeignKey(Lead, on_delete=models.PROTECT, related_name='consult_checkouts')
+    clinician = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    starts_at = models.DateTimeField()
+    # The login that was signed in when they paid (someone who already has one); otherwise one is made on booking.
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    provider = models.CharField(max_length=20)
+    # Peach's checkout ("checkout:…") while the card form is open, then its payment id.
+    provider_reference = models.CharField(max_length=120, blank=True)
+    # In the address Peach sends them back to, so only that address can ask how the payment went.
+    return_key = models.CharField(max_length=64, default=consult_checkout_key, editable=False)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    failure_reason = models.CharField(max_length=500, blank=True)
+    patient_reason = models.CharField(max_length=300, blank=True)
+    payment = models.OneToOneField(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name='consult_checkout')
+
+    class Meta:
+        ordering = ('-created_at', '-pk')
+        indexes = [models.Index(fields=('company', 'status', 'starts_at'))]
+
+    def __str__(self):
+        return f'Consultation payment {self.pk} for {self.lead}'
 
 
 class PayoutRun(CompanyScopedModel):

@@ -20,12 +20,12 @@ from .workflow_context import validate_workflow_context
 class StartingPlanForm(forms.Form):
     medicine = forms.ChoiceField(label='Medicine')
     name = forms.CharField(label='Name (optional)', max_length=80, required=False,
-                           help_text='Shown above the plan in Initiate prescription, e.g. “Standard start”.')
+                           help_text='Shown above the plan in Start Dosage Plan, e.g. “Standard start”.')
     then_dose = forms.ChoiceField(label='Then', help_text='The dose the plan settles on, until the prescription ends.')
     default_weeks = forms.TypedChoiceField(label='Usual length of the prescription', coerce=int,
                                            choices=[(weeks, weeks_text(weeks)) for weeks in WEEK_CHOICES],
-                                           help_text='Initiate prescription starts on this; the doctor can choose another.')
-    is_active = forms.BooleanField(label='Offer this plan in Initiate prescription', required=False, initial=True)
+                                           help_text='Start Dosage Plan starts on this; the doctor can choose another.')
+    is_active = forms.BooleanField(label='Offer this plan in Start Dosage Plan', required=False, initial=True)
 
     def __init__(self, *args, company, **kwargs):
         super().__init__(*args, **kwargs)
