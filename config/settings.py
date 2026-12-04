@@ -157,9 +157,13 @@ PAGE_NAVIGATION_ENABLED = os.getenv('PAGE_NAVIGATION_ENABLED', 'true').lower() =
 VIDEO_ENABLED = os.getenv('VIDEO_ENABLED', 'true').lower() == 'true'
 REDIS_URL = os.getenv('REDIS_URL', '')
 VIDEO_REDIS_URL = os.getenv('VIDEO_REDIS_URL', '').strip() or REDIS_URL
+# channels_redis waits up to 5s on BZPOPMIN for each message. The read timeout
+# must be longer, or idle sockets fail with "Timeout reading from ...".
+# redis-py 8 defaults it to exactly 5s.
 CHANNEL_LAYERS = {'default': (
     {'BACKEND': 'channels_redis.core.RedisChannelLayer', 'CONFIG': {
-        'hosts': [VIDEO_REDIS_URL], 'prefix': 'meridian-channels', 'expiry': 30,
+        'hosts': [{'address': VIDEO_REDIS_URL, 'socket_timeout': 15}],
+        'prefix': 'meridian-channels', 'expiry': 30,
     }} if VIDEO_REDIS_URL else {'BACKEND': 'channels.layers.InMemoryChannelLayer'}
 )}
 VIDEO_JOIN_EARLY_MINUTES = 15
