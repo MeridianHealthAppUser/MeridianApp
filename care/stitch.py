@@ -8,7 +8,7 @@ through Stitch's GraphQL API (docs.stitch.money, October 2026).
   practice's), answered at once.
 - Collecting a DebiCheck debit order: not an API call. Each collection goes in a CSV collection file, at least three
   days before its date and on the mandate's weekday; Stitch's daily OUTPUT file says which were paid. Until Stitch
-  gives the practice SFTP access, the files are downloaded and uploaded on Operations > Billing (or with
+  gives the practice SFTP access, the files are downloaded and uploaded on Shipping > Billing (or with
   `manage.py stitch_debicheck`).
 - DebiCheck mandates are weekly, monthly and so on: there is no "every 4 weeks". A weekly mandate on the collection
   weekday is used, and collected every billing period (4 weeks by default). A variable mandate's maximum can't be more

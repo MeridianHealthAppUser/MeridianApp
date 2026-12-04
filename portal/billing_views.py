@@ -1,5 +1,5 @@
 """Billing pages (care.billing): the patient's Billing and payments, the sandbox approval pages, the patient's
-delivery address, and the practice's Operations > Billing with each subscription's payments."""
+delivery address, and the practice's Shipping > Billing with each subscription's payments."""
 
 import logging
 from decimal import Decimal
@@ -28,7 +28,9 @@ from care.billing import (
 from care.models import (
     Appointment, DebitMandate, Invoice, InvoiceLine, PatientSubscription, Payment, PharmacyOrder, SubscriptionCycle,
 )
-from care.payment_providers import SandboxProvider, current_provider, debit_orders_enabled, hosted_providers, provider_named
+from care.payment_providers import (
+    PATIENT_RETRY, SandboxProvider, current_provider, debit_orders_enabled, hosted_providers, provider_named,
+)
 from care.stitch import debicheck_in_use, debicheck_waiting
 from practices.models import CompanyMembership
 
@@ -280,7 +282,8 @@ class PatientPaymentReturnView(PatientCarePage):
                 if approval.status == 'approved':
                     messages.success(request, 'Your card is saved.' if card else 'Your debit order is approved.')
                 elif approval.status == 'declined':
-                    messages.warning(request, (f'Your card wasn’t saved. {approval.reason}' if card
+                    # The patient gets plain words; the provider's own reason stays on the record for the practice.
+                    messages.warning(request, (f'Your card wasn’t saved. {approval.patient_reason or PATIENT_RETRY}' if card
                                                else f'Your debit order wasn’t approved. {approval.reason}').strip())
                 else:
                     messages.info(request, 'Your card is still being confirmed. We’ll email you if anything is needed.' if card
@@ -299,7 +302,7 @@ class PatientPaymentReturnView(PatientCarePage):
             if collection.status == 'paid':
                 messages.success(request, f'{money(payment.amount)} paid. Thank you.')
             elif collection.status == 'failed':
-                messages.warning(request, f'The card payment didn’t go through. Nothing was taken. {collection.reason}'.strip())
+                messages.warning(request, f'The card payment didn’t go through. Nothing was taken. {collection.patient_reason or PATIENT_RETRY}')
             else:
                 messages.info(request, 'Your payment is still being confirmed. This page updates once it is.')
         except ValidationError as error:
@@ -446,7 +449,7 @@ class PatientSandboxCheckoutView(PatientCarePage):
         return redirect('portal:patient-billing')
 
 
-# The practice: Operations > Billing
+# The practice: Shipping > Billing
 
 class BillingFilterForm(forms.Form):
     q = forms.CharField(label='Search billing', required=False, max_length=100)

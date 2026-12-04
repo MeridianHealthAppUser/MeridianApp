@@ -2032,7 +2032,7 @@ class PharmacyOrderItem(CompanyScopedModel):
 
 
 class HelpRequest(PatientCompanyScopedModel):
-    """A patient's "Something is wrong, help me" from their care plan. It's on Administration > Dropouts until the
+    """A patient's "Something is wrong, help me" from their care plan. It's on Leads and Dropouts > Dropouts until the
     practice confirms it's resolved, or until the patient cancels, when they move to the cancelled list there."""
 
     class Status(models.TextChoices):
@@ -2055,7 +2055,7 @@ class HelpRequest(PatientCompanyScopedModel):
 
 
 class CallbackRequest(CompanyScopedModel):
-    """"Please call me first" from the end of the screening questionnaire. It's on Administration > Dropouts (Please
+    """"Please call me first" from the end of the screening questionnaire. It's on Leads and Dropouts > Dropouts (Please
     call) until someone confirms they called, or until the person books their consultation. Kept afterwards, with the
     caller's note."""
 

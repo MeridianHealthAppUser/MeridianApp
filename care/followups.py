@@ -1,6 +1,6 @@
 """Administrative follow-ups do not alter clinical screening or create accounts.
 
-Administration > Dropouts also lists what patients and enquirers ask of the practice: a patient's "Something is
+Leads and Dropouts > Dropouts also lists what patients and enquirers ask of the practice: a patient's "Something is
 wrong, help me" (HelpRequest) until someone confirms it's resolved, and an enquirer's "Please call me" (CallbackRequest)
 until someone confirms they called, or the person books.
 """

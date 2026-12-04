@@ -75,6 +75,25 @@ class PeachTests(BillingFixture):
                             ('800.400.500', 'pending'), ('800.100.152', 'failed'), ('100.396.101', 'failed'), ('', 'failed')):
             self.assertEqual(outcome(code), state, code)
 
+    def test_patients_are_told_plainly_why_a_card_failed(self):
+        from .peach import _patient_reason
+
+        for code, words in (('100.390.115', 'Your bank couldn’t confirm it.'), ('800.400.200', 'Your bank couldn’t confirm it.'),
+                            ('100.396.101', 'cancelled before it finished'), ('100.100.303', 'The card has expired.'),
+                            ('800.100.153', 'The card details didn’t match.'), ('100.100.101', 'The card details didn’t match.'),
+                            ('800.100.155', 'may not have enough funds'), ('800.100.159', 'can’t be used'),
+                            ('700.600.000', 'can’t be used'), ('800.100.152', 'Your bank declined it.'),
+                            ('900.100.300', 'Our payment provider had a problem.'), ('', 'Try again, or use another card.')):
+            with self.subTest(code=code):
+                self.assertIn(words, _patient_reason({'result': {'code': code, 'description': 'Peach’s own words'}}))
+        # A once-off payment the bank declines: plain words for the patient, Peach's for the practice.
+        failed = (200, {'id': 'pay-9', 'result': {'code': '800.100.155', 'description': 'transaction declined (amount exceeds credit)'}})
+        payment = Payment(provider_reference='checkout:CHK3')
+        with patch('care.peach.http_call', FakePeach(checkouts_CHK3_payment=failed)), self.assertLogs('care.peach', 'WARNING'):
+            collection = PeachProvider().finish_checkout(payment, {})
+        self.assertEqual((collection.status, collection.reason), ('failed', 'transaction declined (amount exceeds credit)'))
+        self.assertTrue(collection.patient_reason.startswith('Your bank declined it: the card may not have enough funds'))
+
     def test_peach_takes_cards_only(self):
         with self.assertRaisesMessage(ValidationError, 'Pay by card.'):
             start_debit_order(subscription=self.plan, actor=self.patient_user, method='debicheck')

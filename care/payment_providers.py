@@ -77,6 +77,12 @@ class Collection:
     status: str
     reference: str = ''
     reason: str = ''
+    # What the patient is told when it failed, in plain words (the reason, in the provider's, is for the practice).
+    patient_reason: str = ''
+
+
+# What a patient is told when a card fails and the provider gives nothing plainer.
+PATIENT_RETRY = 'Try again, or use another card. If it keeps happening, message your care team.'
 
 
 @dataclass(frozen=True)
@@ -90,6 +96,8 @@ class Approval:
     reason: str = ''
     # The card's first, patient-approved transaction at the provider, which later charges name (Peach).
     initial_transaction: str = ''
+    # What the patient is told when it was declined, in plain words (the reason, in the provider's, is for the practice).
+    patient_reason: str = ''
 
 
 @dataclass(frozen=True)

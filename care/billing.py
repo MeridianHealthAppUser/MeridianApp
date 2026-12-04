@@ -17,7 +17,7 @@ How it fits together:
   collected from files a few days ahead). A debit waiting for its answer isn't sent again; one the provider never
   answered is looked up the next day (check_unanswered).
 - A failed debit is retried on the practice's retry days (Practice settings, "3,7" by default). After the last retry
-  the cycle is Failed: it waits in the failure queue (Operations > Billing) with a task for the practice, until it is
+  the cycle is Failed: it waits in the failure queue (Shipping > Billing) with a task for the practice, until it is
   paid or the practice records a payment received another way. The patient is emailed to update their details.
 - A prescription or price change that needs more than the mandate's amount marks it "New amount to confirm"; the
   patient is asked to approve a new debit order, and nothing more is collected until they do.
@@ -549,7 +549,7 @@ def _failure_task(cycle, reason):
                         description=(f'{money(cycle.amount)} due {cycle.due_on:%-d %b %Y} could not be collected after '
                                      f'{cycle.attempts} attempt{"s" if cycle.attempts != 1 else ""}: {reason} '
                                      'The patient has been emailed to update their payment details. Their parcels are held '
-                                     'until it is paid; record a payment received another way on Operations > Billing.'))
+                                     'until it is paid; record a payment received another way on Shipping > Billing.'))
     task.full_clean()
     task.save()
 
@@ -755,7 +755,7 @@ def run_debits(company, *, today=None):
 @transaction.atomic
 @block_demo_billing('cycle')
 def retry_now(*, cycle, actor, request=None):
-    """Try a failed or retrying debit again today, from Operations > Billing."""
+    """Try a failed or retrying debit again today, from Shipping > Billing."""
     require_staff(cycle.company, actor)
     cycle = SubscriptionCycle.objects.select_for_update().get(pk=cycle.pk)
     if cycle.status == SubscriptionCycle.Status.PAID:
@@ -971,7 +971,7 @@ def settle_mandate(*, mandate, approval, actor=None, request=None):
 @block_demo_billing('mandate')
 def revoke_mandate(*, mandate, reason='', actor=None, request=None):
     """The patient's bank stopped an approved debit order (the patient revoked or paused it there): nothing more is
-    collected with it, the patient is asked for a new one and the practice sees it on Operations > Billing."""
+    collected with it, the patient is asked for a new one and the practice sees it on Shipping > Billing."""
     mandate = DebitMandate.objects.select_for_update(of=('self',)).select_related('subscription').get(pk=mandate.pk)
     if mandate.status not in LIVE_MANDATES:
         return mandate
@@ -1100,7 +1100,7 @@ def parcel_payment_reason(shipment):
 # Overviews for the billing pages
 
 def billing_state(subscription):
-    """One word for where a subscription's billing stands, and its detail, for Operations > Billing."""
+    """One word for where a subscription's billing stands, and its detail, for Shipping > Billing."""
     if is_demo_record(subscription):
         return 'demo', 'Demo · billing disabled'
     mandate = current_mandate(subscription)

@@ -32,8 +32,8 @@ from django.urls import reverse
 from .demo_safety import block_demo_billing
 
 from .payment_providers import (
-    Approval, Collection, Notice, ProviderUnavailable, http_call, mandate_reference, payment_reference, record_id, return_url,
-    webhook_secret,
+    PATIENT_RETRY, Approval, Collection, Notice, ProviderUnavailable, http_call, mandate_reference, payment_reference, record_id,
+    return_url, webhook_secret,
 )
 
 # Peach's result codes (developer.peachpayments.com/docs/dashboard-response-codes).
@@ -78,6 +78,29 @@ def _reason(response):
     if DO_NOT_RETRY.match(str(result.get('code') or '')):
         description += ' The bank says not to try this card again: ask the patient for another.'
     return description[:300]
+
+
+# What the patient is told when their bank or Peach turns a card down, by Peach's result code (James, 4 Dec 2026: Peach's
+# own wording, such as "Authentication failed due to invalid message format", meant nothing to a patient). Peach's
+# wording stays on the record for the practice (Billing) and in the log. The first that matches is used.
+PATIENT_REASONS = (
+    (re.compile(r'^(100\.390|800\.400\.2)'), 'Your bank couldn’t confirm it. Try again, or use another card.'),
+    (re.compile(r'^100\.396\.101'), 'It was cancelled before it finished. Try again when you’re ready.'),
+    (re.compile(r'^100\.100\.303'), 'The card has expired. Please use another card.'),
+    (re.compile(r'^(800\.100\.(151|153|157)|100\.100)'),
+     'The card details didn’t match. Check the card number, expiry date and CVV, and try again.'),
+    (re.compile(r'^800\.100\.(155|162)'),
+     'Your bank declined it: the card may not have enough funds, or may be over its limit. Try again later, or use another card.'),
+    (re.compile(r'^(700\.60[01]|800\.100\.(159|160|165|168|170|171))'), 'Your bank says this card can’t be used. Please use another card.'),
+    (re.compile(r'^800\.100'), 'Your bank declined it. Try again, or use another card. Your bank can tell you why.'),
+    (re.compile(r'^(900\.|999\.|800\.[56]|600\.1|800\.800\.[48]|000\.400\.030)'),
+     'Our payment provider had a problem. Try again in a few minutes.'),
+)
+
+
+def _patient_reason(response):
+    code = str((response.get('result') or {}).get('code') or '')
+    return next((text for pattern, text in PATIENT_REASONS if pattern.match(code)), PATIENT_RETRY)
 
 
 def _decrypt(key, iv, sealed):
@@ -142,13 +165,17 @@ class PeachProvider:
         else:
             data = {'integrity': 'true', 'amount': f'{Decimal(record.amount):.2f}', 'currency': CURRENCY, 'paymentType': 'DB',
                     'merchantTransactionId': payment_reference(record)}
+        # Only the patient sees this page, so they're told plainly; what Peach said goes in the log.
         try:
             response = self._call('POST', '/v1/checkouts', data)
         except ProviderUnavailable as error:
-            raise ValidationError(f'Peach Payments couldn’t be reached. Try again in a minute. ({error})') from None
+            logger.warning('Peach Payments couldn’t be reached for the card form: %s', error)
+            raise ValidationError('We couldn’t reach our payment provider. Try again in a minute.') from None
         checkout = response.get('id')
         if not checkout or outcome(response['result'].get('code')) == 'failed':
-            raise ValidationError(f'Peach Payments couldn’t open the card form: {_reason(response)}')
+            _reason(response)
+            raise ValidationError('We couldn’t open the card form just now. Try again in a minute. If it keeps happening, '
+                                  'message your care team.')
         record.provider_reference = f'{CHECKOUT_PREFIX}{checkout}'
         record.save(update_fields=('provider_reference', 'updated_at'))
         return {
@@ -183,7 +210,8 @@ class PeachProvider:
         state = outcome(response['result'].get('code'))
         if state == 'paid':
             if not response.get('registrationId'):
-                return Approval('declined', reason='Peach Payments checked the card but didn’t keep it. Try again, or use another card.')
+                return Approval('declined', reason='Peach Payments checked the card but didn’t keep it. Try again, or use another card.',
+                                patient_reason='Something went wrong on our payment provider’s side. Try again, or use another card.')
             instruction = response.get('standingInstruction') or {}
             details = response.get('resultDetails') or {}
             first = instruction.get('initialTransactionId') or details.get('CardholderInitiatedTransactionID') or ''
@@ -191,7 +219,7 @@ class PeachProvider:
                             initial_transaction=str(first))
         if state == 'pending':
             return Approval('pending')
-        return Approval('declined', reason=_reason(response))
+        return Approval('declined', reason=_reason(response), patient_reason=_patient_reason(response))
 
     @block_demo_billing('payment', 'mandate')
     def collect(self, payment, mandate):
@@ -253,7 +281,9 @@ class PeachProvider:
         except ProviderUnavailable:
             return Collection('pending')
         state = outcome(response['result'].get('code'))
-        return Collection(state, response.get('id', ''), '' if state != 'failed' else _reason(response))
+        if state != 'failed':
+            return Collection(state, response.get('id', ''))
+        return Collection(state, response.get('id', ''), _reason(response), patient_reason=_patient_reason(response))
 
     # Webhooks
 

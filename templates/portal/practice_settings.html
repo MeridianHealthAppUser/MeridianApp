@@ -25,7 +25,7 @@
 <section class="staff-page-card practice-shipping-settings" id="billing-settings" aria-labelledby="billing-heading">
   <div class="staff-page-card__header"><div>
     <h2 id="billing-heading">Billing</h2>
-    <p>{% if payment_provider %}Payments are taken with {{ payment_provider.label }}.{% else %}No payment provider is connected yet: payments are recorded by hand on Operations > Billing.{% endif %} Subscription prices are set for each dose in the Catalogue, which also sets how often each is billed (every 4 weeks unless it says otherwise).</p>
+    <p>{% if payment_provider %}Payments are taken with {{ payment_provider.label }}.{% else %}No payment provider is connected yet: payments are recorded by hand on Shipping > Billing.{% endif %} Subscription prices are set for each dose in the Catalogue, which also sets how often each is billed (every 4 weeks unless it says otherwise).</p>
   </div></div>
   <form class="console-form practice-settings-form" method="post">
     {% csrf_token %}<input type="hidden" name="section" value="billing">

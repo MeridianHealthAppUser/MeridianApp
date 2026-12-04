@@ -210,7 +210,7 @@ def team_inbox_context(request, company, membership, *, selected_id=None, **over
 
 
 def compose_initial(request):
-    """A new team conversation can come prefilled from a link, such as Message doctor on Administration > Dropouts:
+    """A new team conversation can come prefilled from a link, such as Message doctor on Leads and Dropouts > Dropouts:
     ?patient=, ?members= (repeated or comma-separated) and ?subject=."""
     initial = {}
     patient = request.GET.get('patient', '')

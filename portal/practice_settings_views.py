@@ -55,11 +55,11 @@ EVENT_LOG_SECTIONS = (
         ('Messages sent to patients and colleagues', False), ('Conversations closed or reopened', False),
         ('Clinicians and colleagues added to conversations', False),
     )),
-    ('Operations', (
+    ('Catalogue and review rules', (
         ('Catalogue changes', False),
         ('Review rules changed', False),
     )),
-    ('Administration', (
+    ('Practice administration', (
         ('Staff accounts, roles and clinician types changed', False), ('Practice details and settings changed', False),
         ('Policy versions published', False), ('Privacy preferences, requests and responses', False),
         ('Passwords changed or reset, other devices signed out, and profiles or staff details updated', False), ('Activity statements created, refreshed or approved', False),

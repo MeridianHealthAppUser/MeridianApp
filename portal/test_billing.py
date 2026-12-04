@@ -402,6 +402,33 @@ class HostedProviderPageTests(BillingPageFixture):
         self.login(self.admin)
         self.assertEqual(self.client.get(reverse('portal:patient-payment-return', args=['mandate', mandate.pk])).status_code, 403)
 
+    def test_a_card_that_fails_tells_the_patient_plainly_and_the_practice_what_peach_said(self):
+        from django.contrib.messages import get_messages
+
+        from care.test_payment_providers import FakePeach
+
+        self.login(self.patient_user)
+        mandate, _ = start_debit_order(subscription=self.plan, actor=self.patient_user, method='card')
+        mandate.provider_reference = 'checkout:CHK6'
+        mandate.save()
+        # James's sandbox, 4 Dec 2026: Peach's own words meant nothing to a patient.
+        refused = FakePeach(checkouts_CHK6_payment=(200, {'result': {'code': '100.390.115', 'description': 'Authentication failed due to invalid message format'}}))
+        with patch('care.peach.http_call', refused), self.assertLogs('care.peach', 'WARNING'):
+            back = self.client.get(reverse('portal:patient-payment-return', args=['mandate', mandate.pk]))
+        self.assertEqual([str(message) for message in get_messages(back.wsgi_request)],
+                         ['Your card wasn’t saved. Your bank couldn’t confirm it. Try again, or use another card.'])
+        mandate.refresh_from_db()
+        self.assertEqual((mandate.status, mandate.failure_reason), ('failed', 'Authentication failed due to invalid message format'))
+        # A card form Peach won't open says so plainly too; Peach's reason goes in the log.
+        retry, _ = start_debit_order(subscription=self.plan, actor=self.patient_user, method='card')
+        closed = FakePeach(checkouts=(200, {'result': {'code': '200.300.404', 'description': 'invalid or missing parameter'}}))
+        with patch('care.peach.http_call', closed), self.assertLogs('care.peach', 'WARNING') as logs:
+            page = self.client.get(reverse('portal:patient-card-form', args=['mandate', retry.pk]))
+        self.assertRedirects(page, reverse('portal:patient-billing'), fetch_redirect_response=False)
+        self.assertEqual([str(message) for message in get_messages(page.wsgi_request)][-1],
+                         'We couldn’t open the card form just now. Try again in a minute. If it keeps happening, message your care team.')
+        self.assertIn('200.300.404 invalid or missing parameter', logs.output[0])
+
     def test_each_hosted_provider_has_a_webhook_that_refuses_what_it_cant_verify(self):
         # Stitch's address is closed while patients pay by card.
         self.assertEqual(self.client.post(reverse('portal:payment-webhook', args=['stitch']), 'x', content_type='text/plain').status_code, 404)

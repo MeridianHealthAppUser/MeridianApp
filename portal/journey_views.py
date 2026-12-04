@@ -103,7 +103,7 @@ KIND_GROUPS = {
 
 @method_decorator(never_cache, name='dispatch')
 class EmailLogView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
-    """Administration > Emails: the communications log, every email sent to a patient or an enquiry."""
+    """Leads and Dropouts > Emails: the communications log, every email sent to a patient or an enquiry."""
 
     admin_only = True
     http_method_names = ('get', 'head', 'options')

@@ -207,7 +207,7 @@ each payment period. DebiCheck debit orders and Stitch are hidden while `DEBIT_O
 - there is no DebiCheck choice on Start my subscription or Billing and payments, and no "Debit order outside the
   platform" when staff record a payment;
 - `PAYMENT_PROVIDER=stitch` is refused at start-up, Stitch's webhook address answers 404, and the DebiCheck collection
-  files (Operations > Billing and `manage.py stitch_debicheck`) are switched off.
+  files (Shipping > Billing and `manage.py stitch_debicheck`) are switched off.
 
 Use `PAYMENT_PROVIDER=peach` for live payments. The patient and staff wording now speaks of cards ("Add my card", "Next
 payment"), so review it before setting `DEBIT_ORDERS_ENABLED=true` to bring debit orders back. The Stitch notes below
@@ -236,12 +236,12 @@ apply only then.
     - Set `STITCH_CLIENT_ID` and `STITCH_CLIENT_SECRET`.
     - Stitch must allowlist the app's domain for the return page.
     - DebiCheck collections go to Stitch as daily collection files, and Stitch's REPLY and OUTPUT files come back.
-      Until Stitch gives SFTP access, exchange them on Operations > Billing (Super Admins), or run
+      Until Stitch gives SFTP access, exchange them on Shipping > Billing (Super Admins), or run
       `python manage.py stitch_debicheck --write DIR` and `--read FILE` beside an SFTP sync.
     - It was written from Stitch's published schema and examples. Stitch issues test clients itself, and none was
       available.
   - Empty means nothing is collected in the app, and the practice records the payments it receives on
-    Operations > Billing.
+    Shipping > Billing.
 - Moving between Peach and Stitch: `PAYMENT_PROVIDER` only decides where new debit orders and payments go. A debit
   order already set up stays with the provider that holds the card or mandate, and is collected there. Keep the old
   provider's settings (and its webhook) in place until its debit orders have all been replaced or cancelled. Sandbox
