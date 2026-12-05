@@ -187,6 +187,18 @@ class PatientWorkspaceTests(TestCase):
         self.assertContains(failed, opened)
         self.assertContains(failed, 'Kept draft')
 
+    def test_task_status_is_a_tag_and_done_reads_complete(self):
+        # James, 5 Dec 2026: the Tasks tab's Status column is a coloured tag; Done shows as a green "Complete".
+        for status, title in (('open', 'Open one'), ('in_progress', 'Busy one'), ('done', 'Finished one'), ('cancelled', 'Dropped one')):
+            ClinicalTask.objects.create(company=self.company, patient=self.patient, title=title, status=status, assigned_to=self.doctor)
+        self.login_doctor_super_admin()
+        response = self.page('tasks')
+        for status, label in (('open', 'Open'), ('in_progress', 'In progress'), ('done', 'Complete'), ('cancelled', 'Cancelled')):
+            self.assertContains(response, f'<span class="console-status task-status task-status--{status}">{label}</span>')
+        self.assertNotContains(response, '<td data-label="Status">Done</td>')
+        self.assertContains(response, '<input type="checkbox" name="status" value="done"><span>Complete</span>', html=False)
+        self.assertEqual([task.title for task in self.page('tasks', status='done').context['rows']], ['Finished one'])
+
     def test_history_filters_are_in_the_filters_menu(self):
         self.login_doctor_super_admin()
         response = self.page('history')

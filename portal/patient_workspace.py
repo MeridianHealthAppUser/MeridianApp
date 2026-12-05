@@ -42,6 +42,9 @@ TABS = (
     ('payments', 'Payments'), ('treatment', 'Treatment'), ('deliveries', 'Dispatch History'),
 )
 CLINICAL_TABS = {'consultations', 'blood-tests', 'notes', 'treatment'}
+# The Tasks tab's Status filter says "Complete" for Done, as its status tags do (task_status.html; James, 5 Dec 2026).
+TASK_STATUS_CHOICES = [(value, 'Complete' if value == ClinicalTask.Status.DONE else label)
+                       for value, label in ClinicalTask.Status.choices]
 # Doctors (the Clinician role) work from the Overview: they also see Appointments and Consultations (James, 29 Nov 2026),
 # Blood results, Treatment (James, 26 Nov 2026: the patient's subscriptions with their weekly timelines, and their
 # non-prescription orders) and, for their own patients, Messages.
@@ -297,7 +300,7 @@ def workspace_tab_context(request, company, membership, patient, tab, **override
         context.update(workspace_messages(request, company, membership, patient, **overrides))
     elif tab == 'tasks':
         tasks = scoped(ClinicalTask, company, patient).select_related('assigned_to', 'created_by', 'encounter_signing', 'lab_review_request', 'compounding_record', 'authorization_reminder', 'callback_request').prefetch_related(Prefetch('tags', queryset=RecordTag.objects.for_company(company))).order_by('-created_at', '-pk')
-        context.update(paginated(request, patient, tab, tasks, ClinicalTask.Status.choices))
+        context.update(paginated(request, patient, tab, tasks, TASK_STATUS_CHOICES))
         context['tasks'] = attach_clinical_task_links(context['rows'], request.user, membership)
         from .patient_action_context import workspace_destination
         for task in context['tasks']:
