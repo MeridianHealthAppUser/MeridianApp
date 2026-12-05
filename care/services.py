@@ -103,8 +103,10 @@ def post_patient_message(*, thread, sender, body, request=None):
 
 
 @transaction.atomic
-def complete_task(*, task: ClinicalTask, actor, request=None):
+def complete_task(*, task: ClinicalTask, actor, note='', request=None):
+    """Mark a task done. A Please Call Me task's Confirm Called also takes the caller's note, and records the call."""
     from practices.models import Company
+    from .followups import finish_call_with_task, is_call_task, record_call_on_task
     from .task_services import _staff_membership, _validate_record_actor
 
     company = Company.objects.select_for_update().get(pk=task.company_id)
@@ -115,7 +117,11 @@ def complete_task(*, task: ClinicalTask, actor, request=None):
         return task
     if task.status == ClinicalTask.Status.CANCELLED:
         raise ValidationError('A cancelled task cannot be completed.')
-    task.mark_done()
+    call = is_call_task(task)
+    if call:
+        record_call_on_task(task, actor, note)
+    else:
+        task.mark_done()
     record_audit(
         company=task.company,
         actor=actor,
@@ -127,4 +133,6 @@ def complete_task(*, task: ClinicalTask, actor, request=None):
     from .privacy import finish_request_with_task
 
     finish_request_with_task(task=task, actor=actor, request=request)
+    if call:
+        finish_call_with_task(task=task, actor=actor, note=note, request=request)
     return task

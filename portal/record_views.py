@@ -148,10 +148,14 @@ def patient_directory_context(view):
     with_plan_ends(list(authorizations.values()))
     for subscription in scoped_source(PatientSubscription, patients).order_by('-created_at', '-pk'):
         subscriptions.setdefault(subscription.patient_id, subscription)
+    from care.followups import patients_waiting_for_a_call
+    calling = patients_waiting_for_a_call(view.company, patients)
     for patient in patients:
         patient.record_authorization = authorizations.get(patient.pk)
         patient.record_subscription = subscriptions.get(patient.pk)
         patient.in_current_practice = patient.company_id == view.company.pk
+        # A phone beside the name while their Please Call Me task is open (James, 5 Dec 2026).
+        patient.wants_call = patient.pk in calling
     if own_patients_only:
         label_access(patients, view.request.user)  # "Covering" or "Past patient" beside those who aren't theirs now.
     context.update(filter_form=form, patients=patients, patient_count=patient_count, own_patients_only=own_patients_only,

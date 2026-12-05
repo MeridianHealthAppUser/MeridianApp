@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ title|default:page_title }} | {{ company.name }} | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261103a" defer></script><link rel="stylesheet" href="{% static 'css/task_list.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261103a" defer></script><link rel="stylesheet" href="{% static 'css/task_list.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% endblock %}
 
 
 {% block breadcrumbs %}{% breadcrumbs page_title %}{% endblock %}
@@ -85,7 +85,10 @@
                   <div class="staff-task-table__actions">
                     {% if task.workflow_url %}<a class="console-button console-button--secondary" href="{{ task.workflow_url }}">{{ task.workflow_label }}</a>{% if task.also_editable %}<a class="console-button console-button--secondary" href="{% url 'portal:task-edit' task.pk %}">Edit Task</a>{% endif %}{% elif task.is_clinical_workflow %}<span class="staff-task-table__due">Completed by the responsible doctor in the clinical workflow.</span>{% else %}<a class="console-button console-button--secondary" href="{% url 'portal:task-edit' task.pk %}">Edit Task</a>{% endif %}
                     {% if task.patient and active_membership.role != 'practice_admin' %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' task.patient_id %}">Open Record<span class="sr-only"> for {{ task.patient }}</span></a>{% endif %}
-                    {% if task.is_actionable %}
+                    {% if task.is_actionable and task.is_call %}
+                      {# A patient's Please Call Me: Confirm Called opens a dialog with their number and a note. #}
+                      <button class="console-button console-button--primary task-complete" type="button" data-modal-open="call-task-{{ task.pk }}" aria-haspopup="dialog" aria-label="Confirm called: {{ task.title }}" data-tooltip="Confirm Called"><svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg></button>
+                    {% elif task.is_actionable %}
                       <form method="post" action="{% url 'portal:task-complete' task.pk %}">
                         {% csrf_token %}
                         <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -102,7 +105,8 @@
           </tbody>
         </table>
       </div>
-    {% endif %}</div>
+    {% endif %}
+    {% for task in tasks %}{% if task.is_actionable and task.is_call %}{% include 'portal/includes/call_task_dialog.html' with next=request.get_full_path %}{% endif %}{% endfor %}</div>
   </section>
 
   <div data-search-region="pages">{% if is_paginated %}

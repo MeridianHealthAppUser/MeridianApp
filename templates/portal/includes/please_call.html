@@ -1,8 +1,8 @@
 {# Please call on Administration's Leads tab; the page loads backoffice.css and dialogs.css/js for it. #}
 <div class="backoffice dropouts">
   <section class="staff-page-card staff-page-card--list" aria-labelledby="please-call-heading">
-    {# People who asked for a call at the end of the questionnaire, until Confirm called or until they book. #}
-    <header class="staff-page-card__header"><div><h2 id="please-call-heading">Please Call</h2><p>People who asked for a call before booking, at the end of the questionnaire. Confirm called takes them off the list and keeps your note; booking their consultation takes them off too.</p></div><span class="staff-page-card__count">{{ call_page.paginator.count }} waiting</span></header>
+    {# People who asked for a call at the end of the questionnaire, until Confirm called; booking turns it into a task (5 Dec 2026). #}
+    <header class="staff-page-card__header"><div><h2 id="please-call-heading">Please Call</h2><p>People who asked for a call at the end of the questionnaire and haven’t booked yet. Confirm called takes them off the list and keeps your note. If they book first, the call becomes a task for the doctor they booked with.</p></div><span class="staff-page-card__count">{{ call_page.paginator.count }} waiting</span></header>
     <div class="backoffice-table-wrap"><table class="staff-phone-cards">
       <thead><tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Notes</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>{% for item in call_page %}<tr>

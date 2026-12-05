@@ -312,8 +312,8 @@ def _convert(*, company, lead, account, account_created, clinician, slot, starts
     lead.stage = Lead.Stage.CONVERTED
     lead.full_clean()
     lead.save(update_fields=('converted_patient', 'stage', 'updated_at'))
-    # Booked, so they no longer need a call: off the Please call list.
-    close_callbacks(lead)
+    # Booked, so off the Please call list. A call they asked for becomes a task for this doctor (5 Dec 2026).
+    close_callbacks(lead, appointment=appointment)
 
     record_audit(company=company, actor=account, patient=patient, target=patient, request=request,
                  action='patient.account_created' if account_created else 'patient.record_created',

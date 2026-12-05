@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ active_company.name }} | Meridian{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% if not simple_overview %}<link rel="stylesheet" href="{% static 'css/overview.css' %}?v=20261205b">{% endif %}<link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script>{% endblock %}
 {% block content %}
   <div class="meridian-console console-desktop workspace-overview">
     <div class="console-shell">
@@ -62,6 +62,7 @@
               </div>
             </section>
 
+            {% if simple_overview %}
             <section class="console-card" id="tasks" aria-labelledby="tasks-heading">
               <header class="console-card__header">
                 <div class="console-card__heading">
@@ -81,7 +82,8 @@
                         {% if task.due_at %}<time class="task-list__due" datetime="{{ task.due_at|date:'c' }}">Due {{ task.due_at|date:"j M, H:i" }}</time>{% endif %}
                       </div>
                       <div class="task-list__actions">
-                        {% if task.is_clinical_workflow %}
+                        {% if task.is_call %}<button class="console-button console-button--primary" type="button" data-modal-open="call-task-{{ task.pk }}" aria-haspopup="dialog">Confirm Called<span class="sr-only"> {{ task.patient }}</span></button>
+                        {% elif task.is_clinical_workflow %}
                           {% if task.workflow_url %}<a class="console-button console-button--quiet" href="{{ task.workflow_url }}">{{ task.workflow_label }}</a>{% else %}<span class="console-status">Clinical workflow</span>{% endif %}
                         {% else %}<form class="console-inline-form" method="post" action="{% url 'portal:task-complete' task.pk %}">
                           {% csrf_token %}
@@ -97,17 +99,97 @@
                 </ul>
               </div>
             </section>
+            {% else %}
+            {# Please Call Me (James, 5 Dec 2026): leads who asked for a call and aren't patients yet, as on Leads. A #}
+            {# patient's call is one of the open tasks below. #}
+            <section class="console-card overview-calls" id="please-call" aria-labelledby="please-call-heading">
+              <header class="console-card__header">
+                <div class="console-card__heading">
+                  <h2 id="please-call-heading">Please Call Me</h2>
+                  <p>{% if please_call_count %}{{ please_call_count }} lead{{ please_call_count|pluralize }} waiting for a call{% else %}Leads waiting for a call{% endif %}</p>
+                </div>
+                <a class="console-button console-button--quiet" href="{% url 'portal:staff-leads' %}#please-call-heading">See All</a>
+              </header>
+              <div class="console-card__body">
+                <ul class="console-list overview-calls__list">
+                  {% for item in please_calls %}
+                    <li class="overview-calls__item">
+                      <div class="overview-calls__details">
+                        <strong>{{ item.name }}</strong>
+                        <p class="overview-calls__contact">{% if item.phone %}<a href="tel:{{ item.phone|cut:' ' }}">{{ item.phone }}</a>{% endif %}{% if item.email %}<span>{{ item.email }}</span>{% endif %}</p>
+                        <time class="overview-calls__asked" datetime="{{ item.created_at|date:'c' }}">Asked {{ item.created_at|date:'j M, H:i' }}</time>
+                        {% if item.note %}<p class="overview-calls__note">{{ item.note|truncatechars:140 }}</p>{% endif %}
+                      </div>
+                      <button class="console-button console-button--primary" type="button" data-modal-open="called-{{ item.pk }}" aria-haspopup="dialog">Confirm Called<span class="sr-only"> {{ item.name }}</span></button>
+                    </li>
+                  {% empty %}
+                    <li class="console-empty"><p>No one is waiting for a call.</p></li>
+                  {% endfor %}
+                </ul>
+              </div>
+            </section>
+            {% endif %}
           </div>
 
-          {# Clinicians and practice administrators find patients in Patient Records and conversations in Messages, so their Overview doesn't list them. #}{% if not simple_overview %}
-          <section class="console-section console-card" id="patients" aria-labelledby="patients-heading">
+          {# Super Admins: the open tasks across the page, then Patients and Recent Conversations, closed until opened #}
+          {# (James, 5 Dec 2026). Clinicians and practice administrators find patients in Patient Records and #}
+          {# conversations in Messages, so their Overview doesn't list them. #}{% if not simple_overview %}
+          <section class="console-section console-card" id="tasks" aria-labelledby="tasks-heading">
             <header class="console-card__header">
+              <div class="console-card__heading">
+                <h2 id="tasks-heading">Open Tasks</h2>
+                <p>{% if open_task_count %}{{ open_task_count }} open{% if open_task_count > open_tasks|length %} · the next {{ open_tasks|length }} below{% endif %}{% else %}Keep follow-ups moving{% endif %}</p>
+              </div>
+              <a class="console-button console-button--quiet" href="{% url 'portal:staff-tasks' %}">See All</a>
+            </header>
+            <div class="patient-table-wrap">
+              <table class="staff-phone-cards patient-table overview-task-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Task</th>
+                    <th scope="col">Patient</th>
+                    <th scope="col">Assigned to</th>
+                    <th scope="col">Due</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col"><span class="sr-only">Task actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for task in open_tasks %}
+                    <tr>
+                      <td data-label="Task"><span class="overview-task-table__title">{{ task.title }}</span>{% if task.description %}<span class="patient-table__detail overview-task-table__note">{{ task.description|truncatechars:140 }}</span>{% endif %}</td>
+                      <td data-label="Patient">{% if task.patient %}<a class="patient-cell__link" href="{% url 'portal:patient-detail' task.patient_id %}">{{ task.patient }}</a>{% else %}General practice{% endif %}</td>
+                      <td data-label="Assigned to">{% if task.assigned_to %}{{ task.assigned_to.full_name }}{% else %}Unassigned{% endif %}</td>
+                      <td data-label="Due">{% if task.due_at %}<time datetime="{{ task.due_at|date:'c' }}">{{ task.due_at|date:"j M, H:i" }}</time>{% else %}-{% endif %}</td>
+                      <td data-label="Priority"><span class="staff-priority staff-priority--{{ task.priority }}">{{ task.get_priority_display }}</span></td>
+                      <td data-label="Actions" class="patient-table__action-cell">
+                        {% if task.is_call %}<button class="console-button console-button--primary" type="button" data-modal-open="call-task-{{ task.pk }}" aria-haspopup="dialog">Confirm Called<span class="sr-only"> {{ task.patient }}</span></button>
+                        {% elif task.is_clinical_workflow %}
+                          {% if task.workflow_url %}<a class="console-button console-button--quiet" href="{{ task.workflow_url }}">{{ task.workflow_label }}</a>{% else %}<span class="console-status">Clinical workflow</span>{% endif %}
+                        {% else %}<form class="console-inline-form" method="post" action="{% url 'portal:task-complete' task.pk %}">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.path }}">
+                          <button class="console-button console-button--quiet" type="submit">Complete<span class="sr-only"> {{ task.title }}</span></button>
+                        </form>{% endif %}
+                      </td>
+                    </tr>
+                  {% empty %}
+                    <tr><td colspan="6"><div class="console-empty"><p>No open clinical tasks. The care team is up to date.</p></div></td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {# Each opens on its title; its button, outside the part that opens, goes to the full list. #}
+          <section class="console-section console-card overview-accordion" id="patients" aria-labelledby="patients-heading">
+          <details>
+            <summary class="console-card__header">
               <div class="console-card__heading">
                 <h2 id="patients-heading">Patients</h2>
                 <p>People currently receiving care</p>
               </div>
-              <a class="console-button console-button--primary" href="{% url 'portal:patient-list' %}">View Patients</a>
-            </header>
+            </summary>
             <div class="patient-table-wrap">
               <table class="staff-phone-cards patient-table">
                 <thead>
@@ -125,7 +207,7 @@
                       <td data-label="Patient">
                         <div class="patient-table__person">
                           <span class="console-patient-avatar" aria-hidden="true">{{ listed_patient.first_name|slice:":1"|upper }}{{ listed_patient.last_name|slice:":1"|upper }}</span>
-                          <span>{{ listed_patient }}<span class="patient-table__detail">{{ listed_patient.user.email|default:listed_patient.phone|default:"Contact details pending" }}</span></span>
+                          <span><span class="patient-table__name">{{ listed_patient }}{% if listed_patient.wants_call %}{% include 'portal/includes/call_request_icon.html' %}{% endif %}</span><span class="patient-table__detail">{{ listed_patient.user.email|default:listed_patient.phone|default:"Contact details pending" }}</span></span>
                         </div>
                       </td>
                       <td data-label="Record">{{ listed_patient.medical_record_number|default:"Record pending" }}</td>
@@ -141,16 +223,18 @@
                 </tbody>
               </table>
             </div>
+          </details>
+            <a class="console-button console-button--primary overview-accordion__action" href="{% url 'portal:patient-list' %}">View Patients</a>
           </section>
 
-          <section class="console-section console-card" id="messages" aria-labelledby="messages-heading">
-            <header class="console-card__header">
+          <section class="console-section console-card overview-accordion" id="messages" aria-labelledby="messages-heading">
+          <details>
+            <summary class="console-card__header">
               <div class="console-card__heading">
                 <h2 id="messages-heading">Recent Conversations</h2>
                 <p>Your latest patient conversations</p>
               </div>
-              <a class="console-button console-button--quiet" href="{% url 'portal:staff-inbox' %}">View Patient Messages</a>
-            </header>
+            </summary>
             <div class="console-card__body">
               <ul class="console-list message-list">
                 {% for message in recent_messages %}
@@ -171,8 +255,26 @@
                 {% endfor %}
               </ul>
             </div>
+          </details>
+            <a class="console-button console-button--quiet overview-accordion__action" href="{% url 'portal:staff-inbox' %}">View Patient Messages</a>
           </section>
+
+          {% for item in please_calls %}
+            {# Confirm Called for a lead, as on Leads; back to this Overview afterwards. #}
+            <dialog class="app-dialog" id="called-{{ item.pk }}" aria-labelledby="called-{{ item.pk }}-title">
+              <div class="app-dialog__body">
+                <h2 id="called-{{ item.pk }}-title">Confirm Called</h2>
+                <p class="app-dialog__sub">{{ item.name }} comes off the Please call list. Your note is kept with their request.</p>
+                <form class="console-form" method="post" action="{% url 'portal:callback-called' item.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ item.called_context }}"><input type="hidden" name="next" value="{{ request.path }}#please-call">
+                  <div class="console-form__field"><label for="called-{{ item.pk }}-note">Note (optional)</label><textarea id="called-{{ item.pk }}-note" name="note" rows="3" maxlength="1000" placeholder="For example: explained prices, will book this week"></textarea></div>
+                  <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit">Confirm Called</button></div>
+                </form>
+              </div>
+            </dialog>
+          {% endfor %}
           {% endif %}
+          {# Confirm Called for a patient's Please Call Me task, from Open Tasks (every role). #}
+          {% for task in open_tasks %}{% if task.is_call %}{% include 'portal/includes/call_task_dialog.html' with next=request.path|add:'#tasks' %}{% endif %}{% endfor %}
 
           {# Only shown when the app runs more than one practice. #}{% if multi_practice_enabled %}
           <section id="insights" class="patient-summary">

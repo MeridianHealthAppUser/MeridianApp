@@ -143,7 +143,10 @@ def save_task(*, company, actor, form, request=None):
         metadata={'assigned_to_id': task.assigned_to_id, 'tag_ids': sorted(tag.pk for tag in tags), 'status': task.status},
     )
     if task.status == ClinicalTask.Status.DONE and old_status != ClinicalTask.Status.DONE:
+        from .followups import finish_call_with_task
         from .privacy import finish_request_with_task
 
         finish_request_with_task(task=task, actor=actor, request=request)
+        # A Please Call Me task set to Done records the call on its request too.
+        finish_call_with_task(task=task, actor=actor, request=request)
     return task

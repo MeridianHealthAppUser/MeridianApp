@@ -2097,8 +2097,9 @@ class HelpRequest(PatientCompanyScopedModel):
 
 
 class CallbackRequest(CompanyScopedModel):
-    """"Please call me first" from the end of the screening questionnaire. It's on Leads and Dropouts > Dropouts (Please
-    call) until someone confirms they called, or until the person books their consultation. Kept afterwards, with the
+    """"Please call me first" from the end of the screening questionnaire. It's on Leads (Please call) until someone
+    confirms they called. When the person books their consultation, a call they asked for becomes a task for the
+    doctor they booked (`task`), and the task's Confirm Called closes it (James, 5 Dec 2026). Kept afterwards, with the
     caller's note."""
 
     class Status(models.TextChoices):
@@ -2115,6 +2116,8 @@ class CallbackRequest(CompanyScopedModel):
     called_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='callback_requests_called')
     called_at = models.DateTimeField(null=True, blank=True)
     staff_note = models.CharField(max_length=1000, blank=True)
+    # Booked while still waiting: the call is now this task, on the patient's record and their doctor's task list.
+    task = models.OneToOneField(ClinicalTask, null=True, blank=True, on_delete=models.PROTECT, related_name='callback_request')
 
     class Meta:
         ordering = ('-created_at', '-pk')
@@ -2124,6 +2127,8 @@ class CallbackRequest(CompanyScopedModel):
         super().clean()
         if self.lead_id and self.company_id and self.lead.company_id != self.company_id:
             raise ValidationError({'lead': 'The enquiry must belong to the same company.'})
+        if self.task_id and self.company_id and self.task.company_id != self.company_id:
+            raise ValidationError({'task': 'The task must belong to the same company.'})
 
 
 class AdministrativeFollowUp(CompanyScopedModel):

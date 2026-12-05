@@ -296,7 +296,7 @@ def workspace_tab_context(request, company, membership, patient, tab, **override
     elif tab == 'messages':
         context.update(workspace_messages(request, company, membership, patient, **overrides))
     elif tab == 'tasks':
-        tasks = scoped(ClinicalTask, company, patient).select_related('assigned_to', 'created_by', 'encounter_signing', 'lab_review_request', 'compounding_record', 'authorization_reminder').prefetch_related(Prefetch('tags', queryset=RecordTag.objects.for_company(company))).order_by('-created_at', '-pk')
+        tasks = scoped(ClinicalTask, company, patient).select_related('assigned_to', 'created_by', 'encounter_signing', 'lab_review_request', 'compounding_record', 'authorization_reminder', 'callback_request').prefetch_related(Prefetch('tags', queryset=RecordTag.objects.for_company(company))).order_by('-created_at', '-pk')
         context.update(paginated(request, patient, tab, tasks, ClinicalTask.Status.choices))
         context['tasks'] = attach_clinical_task_links(context['rows'], request.user, membership)
         from .patient_action_context import workspace_destination

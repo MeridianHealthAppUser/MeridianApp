@@ -84,6 +84,7 @@ class StaffTaskListView(StaffPageView):
         now = timezone.now()
         queryset = visible_tasks(self.company, self.request.user, self.membership).select_related(
             'patient', 'assigned_to', 'created_by', 'encounter_signing', 'lab_review_request', 'data_request',
+            'callback_request',
         ).prefetch_related('tags')
         # Clinicians and practice administrators have the same simple list: My tasks, no count cards.
         # Administrators still see every task in the practice, as unassigned ones are theirs to pick up.

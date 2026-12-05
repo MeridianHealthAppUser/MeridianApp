@@ -156,10 +156,14 @@ def team_inbox_context(request, company, membership, *, selected_id=None, **over
         thread.latest_from = latest_from(thread, request.user, unnamed={others[0].pk} if len(others) == 1 else ())
         thread.about = person_tag(str(thread.patient), 'patient') if thread.patient_id else None
         thread.read_state_url = reverse('portal:team-thread-read-state', args=[thread.pk]) if thread.has_others_message else ''
-    composing = request.GET.get('compose') == '1' or overrides.get('failed_form') == 'thread_form' or (selected is None and not threads.exists())
+    # With no conversations yet the new-message form is already beside the empty list. On a phone, which shows one or
+    # the other, it opens only when asked for (New Team Message, or the form came back with an error).
+    asked = request.GET.get('compose') == '1' or overrides.get('failed_form') == 'thread_form'
+    composing = asked or (selected is None and not threads.exists())
     context = dict(
         company=company, active_membership=membership, nav_section='messages', page_obj=page, is_paginated=page.has_other_pages(),
         threads=listed, selected_thread=selected, composing=composing and selected is None,
+        compose_open=selected is None and (asked or (composing and bool(listed))),
         team_read_state_fields={'status': ','.join(status), 'about': ','.join(about), 'page': page.number, 'q': search},
         filter_status=','.join(status), filter_about=','.join(about), search=search,
         search_hidden={'status': ','.join(status), 'about': ','.join(about)},
