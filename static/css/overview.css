@@ -35,6 +35,11 @@
 .workspace-page .meridian-console .overview-accordion > .overview-accordion__action { position: absolute; right: 1.2rem; top: .8rem; }
 @media (prefers-reduced-motion: reduce) { .overview-accordion > details > summary::before { transition: none; } }
 
+/* Phone cards: the priority pill keeps its own width instead of filling the cell (as staff_appointments.css). */
+@media (max-width: 52rem) {
+  .workspace-page .meridian-console .overview-task-table td > .staff-priority { justify-self: start; }
+}
+
 @media (max-width: 40rem) {
   .overview-calls__item { grid-template-columns: minmax(0, 1fr); }
   .overview-calls__item > .console-button { justify-self: start; }

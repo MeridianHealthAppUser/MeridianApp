@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ active_company.name }} | Meridian{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% if not simple_overview %}<link rel="stylesheet" href="{% static 'css/overview.css' %}?v=20261205b">{% endif %}<link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script>{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% if not simple_overview %}<link rel="stylesheet" href="{% static 'css/overview.css' %}?v=20261205c">{% endif %}<link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script>{% endblock %}
 {% block content %}
   <div class="meridian-console console-desktop workspace-overview">
     <div class="console-shell">
@@ -158,7 +158,7 @@
                   {% for task in open_tasks %}
                     <tr>
                       <td data-label="Task"><span class="overview-task-table__title">{{ task.title }}</span>{% if task.description %}<span class="patient-table__detail overview-task-table__note">{{ task.description|truncatechars:140 }}</span>{% endif %}</td>
-                      <td data-label="Patient">{% if task.patient %}<a class="patient-cell__link" href="{% url 'portal:patient-detail' task.patient_id %}">{{ task.patient }}</a>{% else %}General practice{% endif %}</td>
+                      <td data-label="Patient">{% if task.patient %}<a class="staff-task-table__patient" href="{% url 'portal:patient-detail' task.patient_id %}">{% include 'portal/includes/person_tag.html' with tag=task.patient_tag %}</a>{% else %}<span class="staff-task-table__general">General practice</span>{% endif %}</td>
                       <td data-label="Assigned to">{% if task.assigned_to %}{{ task.assigned_to.full_name }}{% else %}Unassigned{% endif %}</td>
                       <td data-label="Due">{% if task.due_at %}<time datetime="{{ task.due_at|date:'c' }}">{{ task.due_at|date:"j M, H:i" }}</time>{% else %}-{% endif %}</td>
                       <td data-label="Priority"><span class="staff-priority staff-priority--{{ task.priority }}">{{ task.get_priority_display }}</span></td>

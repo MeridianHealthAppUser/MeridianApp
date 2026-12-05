@@ -180,6 +180,10 @@ class StaffDashboardContextMixin(StaffCompanyRequiredMixin):
         # They find patients in Patient Records and conversations in Messages, so Overview doesn't list them.
         if not simple:
             from care.followups import patients_waiting_for_a_call, waiting_calls
+            from .people_tags import person_tag
+            # Open Tasks names the patient as a tag, as the Tasks page does (James, 5 Dec 2026).
+            for task in context['open_tasks']:
+                task.patient_tag = person_tag(str(task.patient), 'patient') if task.patient_id else None
             from .followup_views import with_called_context
 
             listed = list(patients.select_related('assigned_doctor', 'user')[:8])
