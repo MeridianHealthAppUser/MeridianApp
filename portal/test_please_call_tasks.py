@@ -1,7 +1,7 @@
-"""Please Call Me after booking (James, 5 Dec 2026). A lead who asked for a call and books before anyone rings becomes a
-patient with a task for the doctor they booked; admins see it too. Confirm Called on the task, with a note, closes the
-call. The Please call list (Leads, and a Super Admin's Overview) is for people who aren't patients yet. The patient's
-name carries a phone in All patients while the call is owed."""
+"""Unconverted callback opt-ins stay actionable; booking closes them without creating patient tasks.
+
+Existing patient callback tasks retain their visibility, notes and completion workflow.
+"""
 
 from datetime import time, timedelta
 
@@ -84,10 +84,43 @@ class CallTaskFixture(TestCase):
         callback.refresh_from_db()
         return lead, callback
 
+    def legacy_call_task(self):
+        """A patient task saved by the previous booking workflow, still awaiting a call."""
+        lead, callback = self.asked_and_booked()
+        patient = lead.converted_patient
+        task = ClinicalTask.objects.create(company=self.company, patient=patient, assigned_to=self.doctor,
+            title=f'Call {patient} (Please Call Me)', priority=ClinicalTask.Priority.HIGH,
+            description='Legacy request: asked for a call on the screening questionnaire.\nPhone: 082 000 0000')
+        callback.task, callback.status = task, CallbackRequest.Status.OPEN
+        callback.save(update_fields=('task', 'status', 'updated_at'))
+        return lead, callback
+
 
 class PleaseCallTaskTests(CallTaskFixture):
-    def test_a_call_they_asked_for_becomes_a_task_for_the_doctor_they_booked(self):
-        lead, callback = self.asked_and_booked()
+    def test_opt_in_is_actionable_until_booking_closes_it_without_a_patient_task(self):
+        client = Client()
+        lead = self.submit_enquiry(client, wants_call='yes')
+        callback = CallbackRequest.objects.get(lead=lead)
+        self.assertEqual((callback.status, callback.task_id, lead.converted_patient_id),
+                         (CallbackRequest.Status.OPEN, None, None))
+        self.assertIn(callback, self.staff(self.admin).get(reverse('portal:staff-leads')).context['call_page'].object_list)
+        overview = self.staff(self.super_admin).get(reverse('portal:desktop-dashboard'))
+        self.assertIn(callback.pk, [item.pk for item in overview.context['please_calls']])
+        self.book(client)
+        lead.refresh_from_db()
+        callback.refresh_from_db()
+        self.assertIsNotNone(lead.converted_patient_id)
+        self.assertEqual((callback.status, callback.task_id), (CallbackRequest.Status.BOOKED, None))
+        self.assertFalse(ClinicalTask.objects.filter(title__contains='Please Call Me').exists())
+        self.assertFalse(AuditEvent.objects.filter(action='callback.task_raised').exists())
+        self.assertFalse(self.staff(self.admin).get(reverse('portal:staff-leads')).context['call_page'].object_list)
+        overview = self.staff(self.super_admin).get(reverse('portal:desktop-dashboard'))
+        self.assertNotIn(callback.pk, [item.pk for item in overview.context['please_calls']])
+        directory = self.staff(self.super_admin).get(reverse('portal:patient-list'))
+        self.assertFalse(next(row for row in directory.context['patients'] if row.pk == lead.converted_patient_id).wants_call)
+
+    def test_existing_patient_call_tasks_keep_their_staff_visibility_and_directory_indicator(self):
+        lead, callback = self.legacy_call_task()
         patient = lead.converted_patient
         task = callback.task
         self.assertIsNotNone(task)
@@ -96,8 +129,6 @@ class PleaseCallTaskTests(CallTaskFixture):
                          (patient, self.doctor, 'high', 'open', 'Call Thandi Caller (Please Call Me)'))
         self.assertIn('asked for a call on the screening questionnaire', task.description)
         self.assertIn('Phone: 082 000 0000', task.description)
-        self.assertIn('with Dr Sam Doctor', task.description)
-        self.assertTrue(AuditEvent.objects.filter(action='callback.task_raised', target_id=str(task.pk)).exists())
         # Off the Please call list: they're a patient now.
         leads = self.staff(self.admin).get(reverse('portal:staff-leads'))
         self.assertFalse(leads.context['call_page'].object_list)
@@ -117,7 +148,7 @@ class PleaseCallTaskTests(CallTaskFixture):
                 self.assertTrue(next(row for row in page.context['patients'] if row.pk == patient.pk).wants_call)
 
     def test_confirm_called_on_the_task_keeps_the_note_and_closes_the_call(self):
-        lead, callback = self.asked_and_booked()
+        lead, callback = self.legacy_call_task()
         task = callback.task
         client = self.staff(self.admin)
         response = client.post(reverse('portal:task-complete', args=[task.pk]),
@@ -138,7 +169,7 @@ class PleaseCallTaskTests(CallTaskFixture):
         self.assertEqual(callback.staff_note, 'Answered questions about the first dose.')
 
     def test_a_note_over_1000_characters_is_refused_and_nothing_changes(self):
-        lead, callback = self.asked_and_booked()
+        lead, callback = self.legacy_call_task()
         response = self.staff(self.doctor).post(reverse('portal:task-complete', args=[callback.task_id]), {'note': 'x' * 1001},
                                                 follow=True)
         self.assertContains(response, 'Keep the note to 1,000 characters or fewer.')
@@ -149,7 +180,7 @@ class PleaseCallTaskTests(CallTaskFixture):
         from care.task_services import save_task
         from portal.task_forms import TaskEditorForm
 
-        lead, callback = self.asked_and_booked()
+        lead, callback = self.legacy_call_task()
         task = callback.task
         form = TaskEditorForm({'title': task.title, 'description': task.description, 'patient': task.patient_id,
                                'assigned_to': task.assigned_to_id, 'priority': task.priority, 'status': 'done'},
@@ -160,7 +191,7 @@ class PleaseCallTaskTests(CallTaskFixture):
         self.assertEqual((callback.status, callback.called_by), ('called', self.doctor))
 
     def test_confirming_the_call_from_the_request_completes_its_task(self):
-        lead, callback = self.asked_and_booked()
+        lead, callback = self.legacy_call_task()
         confirm_called(callback=callback, actor=self.super_admin, note='Spoke to her.')
         task = ClinicalTask.objects.get(pk=callback.task_id)
         self.assertEqual(task.status, 'done')
@@ -172,7 +203,10 @@ class PleaseCallTaskTests(CallTaskFixture):
         callback = CallbackRequest.objects.get(lead=lead)
         confirm_called(callback=callback, actor=self.admin, note='Called first.')
         self.book(client)
+        callback.refresh_from_db()
+        self.assertEqual((callback.status, callback.task_id), (CallbackRequest.Status.CALLED, None))
         self.assertFalse(ClinicalTask.objects.filter(title__contains='Please Call Me').exists())
+        self.assertFalse(AuditEvent.objects.filter(action='callback.task_raised').exists())
         # Put on the list only because their card payment went through when the time was taken (care.checkout): booking
         # settles it, so it closes without a task.
         other = Client()
@@ -199,7 +233,7 @@ class OverviewAndMessagesTests(CallTaskFixture):
     staff_mobile.css)."""
 
     def test_super_admin_overview_lists_waiting_leads_and_the_open_tasks(self):
-        lead, callback = self.asked_and_booked()
+        lead, callback = self.legacy_call_task()
         waiting = Lead.objects.create(company=self.company, first_name='Pieter', last_name='Lead', email='pieter@calls.test',
                                       submission_key='4e3c2a1b-6f63-4b1c-9b21-0d1c7c3f4a11')
         call = request_callback(lead=waiting, phone='071 555 0199', note='Medical aid question')
@@ -232,7 +266,7 @@ class OverviewAndMessagesTests(CallTaskFixture):
         self.assertRedirects(response, f"{reverse('portal:staff-leads')}#please-call-heading", fetch_redirect_response=False)
 
     def test_doctor_and_practice_admin_keep_the_simple_overview_with_confirm_called(self):
-        lead, callback = self.asked_and_booked()
+        lead, callback = self.legacy_call_task()
         for user in (self.doctor, self.admin):
             with self.subTest(user=user.email):
                 page = self.staff(user).get(reverse('portal:desktop-dashboard'))

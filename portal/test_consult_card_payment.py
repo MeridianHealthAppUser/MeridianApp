@@ -14,8 +14,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from care.checkout import HOLD_MINUTES
+from care.followups import waiting_calls
 from care.models import (
-    Appointment, CallbackRequest, ConsentDocument, ConsultCheckout, DoctorWorkingPattern, Lead, Payment, PracticeSettings,
+    Appointment, AuditEvent, CallbackRequest, ClinicalTask, ConsentDocument, ConsultCheckout, DoctorWorkingPattern, Lead, Payment, PracticeSettings,
 )
 from care.test_payment_providers import FakePeach
 from practices.models import Company, CompanyMembership, Patient
@@ -95,8 +96,27 @@ class ConsultCardPaymentTests(TestCase):
         with patch('care.peach.http_call', FakePeach(checkouts_CHK1_payment=answer)):
             return (client or Client()).get(self.return_url(checkout), {'id': 'CHK1', 'resourcePath': '/v1/checkouts/CHK1/payment'})
 
+    def assert_callback_actionable(self, callback):
+        callback.refresh_from_db()
+        callback.lead.refresh_from_db()
+        self.assertEqual((callback.status, callback.task_id, callback.lead.converted_patient_id),
+                         (CallbackRequest.Status.OPEN, None, None))
+        self.assertTrue(waiting_calls(self.company).filter(pk=callback.pk).exists())
+        self.assertFalse(AuditEvent.objects.filter(action='callback.task_raised').exists())
+
+    def assert_callback_booked(self, callback):
+        callback.refresh_from_db()
+        callback.lead.refresh_from_db()
+        self.assertEqual((callback.status, callback.task_id), (CallbackRequest.Status.BOOKED, None))
+        self.assertIsNotNone(callback.lead.converted_patient_id)
+        self.assertFalse(waiting_calls(self.company).filter(pk=callback.pk).exists())
+        self.assertFalse(ClinicalTask.objects.filter(title__contains='Please Call Me').exists())
+        self.assertFalse(AuditEvent.objects.filter(action='callback.task_raised').exists())
+
     def test_a_card_payment_holds_the_time_then_books_and_signs_in(self):
-        lead = self.submit_enquiry()
+        lead = self.submit_enquiry(wants_call='yes')
+        callback = CallbackRequest.objects.get(lead=lead)
+        self.assert_callback_actionable(callback)
         page = self.times()
         self.assertTrue(page.context['card_ready'])
         self.assertTrue(page.context['pay_enabled'])
@@ -110,6 +130,7 @@ class ConsultCardPaymentTests(TestCase):
         self.assertEqual((checkout.status, checkout.amount, checkout.clinician, checkout.starts_at, checkout.user, checkout.provider),
                          (ConsultCheckout.Status.PENDING, Decimal('630'), self.doctor, chosen['starts_at'], None, 'peach'))
         self.assertFalse(Patient.objects.exists())
+        self.assert_callback_actionable(callback)
 
         # Another enquiry can't take the time while it's held.
         other = Client()
@@ -149,6 +170,7 @@ class ConsultCardPaymentTests(TestCase):
         self.assertEqual(list(payment.invoice.lines.values_list('line_total', flat=True)), [Decimal('630.00')])
         lead.refresh_from_db()
         self.assertEqual(lead.converted_patient, patient)
+        self.assert_callback_booked(callback)
         self.assertNotIn('_auth_user_id', self.client.session)
 
         # Then the browser that paid is signed in and chooses its password, as with the test code.
@@ -164,11 +186,13 @@ class ConsultCardPaymentTests(TestCase):
             again = Client(enforce_csrf_checks=True).post(self.return_url(checkout))
         self.assertEqual(again.status_code, 200)
         self.assertEqual((Payment.objects.count(), Appointment.objects.count()), (1, 1))
+        self.assert_callback_booked(callback)
         # The address only works with its key.
         self.assertEqual(Client().get(reverse('portal:questionnaire-checkout-return', args=[checkout.pk, 'wrong'])).status_code, 404)
 
     def test_a_declined_card_books_nothing_and_says_why(self):
-        lead = self.submit_enquiry()
+        lead = self.submit_enquiry(wants_call='yes')
+        callback = CallbackRequest.objects.get(lead=lead)
         chosen = self.continue_to_payment()
         checkout = ConsultCheckout.objects.get(lead=lead)
         self.open_card_form()
@@ -179,6 +203,7 @@ class ConsultCardPaymentTests(TestCase):
         self.assertEqual(checkout.status, ConsultCheckout.Status.FAILED)
         self.assertIn('amount exceeds credit', checkout.failure_reason)
         self.assertFalse(Patient.objects.exists())
+        self.assert_callback_actionable(callback)
 
         response = self.client.get(self.done_url(checkout))
         self.assertRedirects(response, f'{self.url}?date={self.day.isoformat()}', fetch_redirect_response=False)
@@ -189,9 +214,11 @@ class ConsultCardPaymentTests(TestCase):
         self.assertTrue(next(slot for slot in retry.context['slots'] if slot['starts_at'] == chosen['starts_at'])['selected'])
         self.continue_to_payment()
         self.assertEqual(ConsultCheckout.objects.filter(lead=lead).count(), 2)
+        self.assert_callback_actionable(callback)
 
     def test_a_time_taken_while_paying_waits_for_another_with_no_second_payment(self):
         lead = self.submit_enquiry()
+        self.assertFalse(CallbackRequest.objects.filter(lead=lead).exists())
         chosen = self.continue_to_payment()
         checkout = ConsultCheckout.objects.get(lead=lead)
         self.open_card_form()
@@ -206,6 +233,7 @@ class ConsultCardPaymentTests(TestCase):
         self.assertFalse(Patient.objects.filter(user__email=EMAIL).exists())
         # In case they don't come back: on the Please call list.
         call = CallbackRequest.objects.get(lead=lead, status=CallbackRequest.Status.OPEN)
+        self.assert_callback_actionable(call)
         self.assertIn(f'Paid R630.00 by card (MHC{checkout.pk:07d})', call.note)
 
         self.assertRedirects(self.client.get(self.done_url(checkout)), self.url, fetch_redirect_response=False)
@@ -223,14 +251,14 @@ class ConsultCardPaymentTests(TestCase):
         self.assertEqual((appointment.starts_at, checkout.starts_at), (page.context['slots'][0]['starts_at'],) * 2)
         self.assertEqual(list(Payment.objects.filter(patient=appointment.patient).values_list('amount', 'provider_reference')),
                          [(Decimal('630.00'), 'pay-1')])
-        call.refresh_from_db()
-        self.assertEqual(call.status, CallbackRequest.Status.BOOKED)
+        self.assert_callback_booked(call)
         self.assertContains(self.client.get(reverse('accounts:password-set')), 'Your R630.00 payment went through.')
 
     def test_peachs_webhook_books_it_when_they_never_came_back(self):
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-        lead = self.submit_enquiry()
+        lead = self.submit_enquiry(wants_call='yes')
+        callback = CallbackRequest.objects.get(lead=lead)
         self.continue_to_payment()
         self.open_card_form()
         checkout = ConsultCheckout.objects.get(lead=lead)
@@ -244,9 +272,11 @@ class ConsultCardPaymentTests(TestCase):
         checkout.refresh_from_db()
         self.assertEqual((checkout.status, checkout.payment.provider_reference), (ConsultCheckout.Status.BOOKED, 'pay-9'))
         self.assertTrue(Appointment.objects.filter(patient__user__email=EMAIL).exists())
+        self.assert_callback_booked(callback)
 
     def test_back_on_the_booking_page_peach_is_asked_again(self):
-        lead = self.submit_enquiry()
+        lead = self.submit_enquiry(wants_call='yes')
+        callback = CallbackRequest.objects.get(lead=lead)
         self.continue_to_payment()
         self.open_card_form()
         checkout = ConsultCheckout.objects.get(lead=lead)
@@ -255,6 +285,7 @@ class ConsultCardPaymentTests(TestCase):
             self.assertEqual(self.client.get(self.url).status_code, 200)
         checkout.refresh_from_db()
         self.assertEqual(checkout.status, ConsultCheckout.Status.PENDING)
+        self.assert_callback_actionable(callback)
         # Paid in the form (its answer never came back): booked, and on to signing in.
         found = {'result': {'code': '000.000.100'}, 'records': [{'id': 'pay-5', 'paymentType': 'DB', 'result': {'code': '000.100.110'}}]}
         with patch('care.peach.http_call', FakePeach(v3_query=(200, found))):
@@ -262,18 +293,23 @@ class ConsultCardPaymentTests(TestCase):
         self.assertRedirects(response, self.done_url(checkout), fetch_redirect_response=False)
         checkout.refresh_from_db()
         self.assertEqual((checkout.status, checkout.payment.provider_reference), (ConsultCheckout.Status.BOOKED, 'pay-5'))
+        self.assert_callback_booked(callback)
 
     def test_the_hold_ends_after_its_minutes(self):
-        lead = self.submit_enquiry()
+        lead = self.submit_enquiry(wants_call='yes')
+        callback = CallbackRequest.objects.get(lead=lead)
         chosen = self.continue_to_payment()
         ConsultCheckout.objects.filter(lead=lead).update(created_at=timezone.now() - timedelta(minutes=HOLD_MINUTES + 1))
         self.assertRedirects(self.client.get(reverse('portal:questionnaire-checkout-pay')), self.url, fetch_redirect_response=False)
         other = Client()
         self.submit_enquiry(other, email='other@checkout.test', id_number='8001015009087')
         self.assertIn(chosen['starts_at'], [slot['starts_at'] for slot in self.times(other).context['slots']])
+        self.assert_callback_actionable(callback)
 
     def test_the_test_code_still_books_at_r0_with_no_card(self):
-        self.submit_enquiry()
+        lead = self.submit_enquiry(wants_call='yes')
+        callback = CallbackRequest.objects.get(lead=lead)
+        self.assert_callback_actionable(callback)
         page = self.times()
         fake = FakePeach()
         with patch('care.peach.http_call', fake):
@@ -283,6 +319,26 @@ class ConsultCardPaymentTests(TestCase):
         self.assertEqual(fake.calls, [])
         self.assertFalse(ConsultCheckout.objects.exists())
         self.assertEqual(Payment.objects.get().provider_reference, 'test-code:devtest')
+        self.assert_callback_booked(callback)
+
+    def test_late_paid_but_unbooked_handler_cannot_reopen_a_successfully_booked_callback(self):
+        from care.checkout import _ask_for_a_call
+
+        lead = self.submit_enquiry(wants_call='yes')
+        callback = CallbackRequest.objects.get(lead=lead)
+        self.continue_to_payment()
+        stale_checkout = ConsultCheckout.objects.get(lead=lead)
+        # Keep both the pre-booking checkout status and its unconverted lead cached,
+        # as a losing payment-return worker could after another worker booked it.
+        stale_checkout.lead = lead
+        self.open_card_form()
+        self.come_back(stale_checkout, PAID)
+        self.assert_callback_booked(callback)
+        self.assertIsNone(stale_checkout.lead.converted_patient_id)
+        _ask_for_a_call(stale_checkout, 'This worker saw the old slot as unavailable.')
+        self.assert_callback_booked(callback)
+        self.assertFalse(CallbackRequest.objects.filter(lead=lead, status=CallbackRequest.Status.OPEN).exists())
+        self.assertEqual((Payment.objects.count(), Appointment.objects.count()), (1, 1))
 
     @override_settings(PEACH_ENTITY_ID='')
     def test_without_peachs_keys_it_is_the_test_code_only(self):

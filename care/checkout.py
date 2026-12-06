@@ -312,8 +312,7 @@ def _convert(*, company, lead, account, account_created, clinician, slot, starts
     lead.stage = Lead.Stage.CONVERTED
     lead.full_clean()
     lead.save(update_fields=('converted_patient', 'stage', 'updated_at'))
-    # Booked, so off the Please call list. A call they asked for becomes a task for this doctor (5 Dec 2026).
-    close_callbacks(lead, appointment=appointment)
+    close_callbacks(lead)
 
     record_audit(company=company, actor=account, patient=patient, target=patient, request=request,
                  action='patient.account_created' if account_created else 'patient.record_created',
@@ -435,15 +434,20 @@ def book_paid_checkout(*, checkout, clinician_id=None, starts_at=None, request=N
     return result
 
 
+@transaction.atomic
 def _ask_for_a_call(checkout, reason):
     """Paid, but not booked: on the Please call list, in case they don't come back to choose another time."""
-    lead = checkout.lead
+    # The return page and webhook may race to settle the same payment.
+    lead = Lead.objects.select_for_update().get(pk=checkout.lead_id, company_id=checkout.company_id)
+    if lead.converted_patient_id:
+        return
     when = timezone.localtime(checkout.starts_at, SAST)
     note = (f'Paid {money(checkout.amount)} by card ({consult_reference(checkout)}) for an initial consultation on '
             f'{when:%-d %b at %H:%M}, but it couldn’t be booked: {reason} They can choose another time on the booking '
             'page without paying again.')[:1000]
-    callback = CallbackRequest.objects.filter(company_id=checkout.company_id, lead=lead,
-                                              status=CallbackRequest.Status.OPEN).first()
+    callback = CallbackRequest.objects.select_for_update().filter(
+        company_id=checkout.company_id, lead=lead, status=CallbackRequest.Status.OPEN,
+    ).first()
     if callback is None:
         CallbackRequest.objects.create(company_id=checkout.company_id, lead=lead, name=str(lead), phone=lead.phone or 'Not given',
                                        email=lead.email, note=note)

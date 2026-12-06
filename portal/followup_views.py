@@ -91,8 +91,7 @@ class ResolveForm(forms.Form):
 
 
 def please_call(request, company):
-    """Please call, on the Leads tab: people who asked for a call at the end of the questionnaire and aren't patients
-    yet (a patient's call is a task), with its pages keeping the rest of the address."""
+    """Paginate the Please Call queue on Leads, keeping the other query parameters."""
     page = Paginator(waiting_calls(company), 20).get_page(request.GET.get('call_page'))
     with_called_context(request, company, page)
     query = request.GET.copy()

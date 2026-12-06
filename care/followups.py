@@ -2,9 +2,7 @@
 
 Leads and Dropouts also lists what patients and enquirers ask of the practice: a patient's "Something is wrong, help
 me" (HelpRequest) on Dropouts until someone confirms it's resolved, and an enquirer's "Please call me" (CallbackRequest)
-on Leads until someone confirms they called. Someone who books and pays while still waiting is a patient now: their call
-becomes a task for the doctor they booked with, which admins see too, and Confirm Called on the task closes it
-(James, 5 Dec 2026). The Please call list is for people who aren't patients yet.
+on Leads until someone confirms they called or the lead books and pays for a consultation.
 """
 
 import uuid
@@ -19,7 +17,6 @@ from practices.models import Company, Patient
 from .messaging import add_participant, practice_administrators
 from .models import (
     AdministrativeFollowUp, CallbackRequest, ClinicalTask, HelpRequest, Lead, MessageThread, PatientSubscription,
-    ScreeningQuestionnaire,
 )
 from .operations import require_operations_actor
 from .services import post_patient_message, record_audit
@@ -30,7 +27,7 @@ OPEN_TASK = (ClinicalTask.Status.OPEN, ClinicalTask.Status.IN_PROGRESS)
 
 
 def waiting_calls(company):
-    """The Please call list: people waiting for a call who aren't patients yet. A patient's call is a task instead."""
+    """Open callback requests for people who haven't converted to patients."""
     return CallbackRequest.objects.for_company(company).filter(status=CallbackRequest.Status.OPEN).filter(
         Q(lead__isnull=True) | Q(lead__converted_patient__isnull=True))
 
@@ -244,41 +241,8 @@ def finish_call_with_task(*, task, actor, note='', request=None):
     return callback
 
 
-def wanted_a_call(lead):
-    """Whether they answered "Yes please" to "Would you like us to call you?" on the questionnaire, as last sent."""
-    answers = ScreeningQuestionnaire.objects.filter(company_id=lead.company_id, lead=lead, stage=1).values_list(
-        'answers', flat=True).first()
-    return isinstance(answers, dict) and answers.get('wants_call') == 'yes'
-
-
-def call_task_title(patient):
-    return f'Call {patient} (Please Call Me)'
-
-
-def close_callbacks(lead, *, appointment=None):
-    """Someone who books their consultation leaves the Please call list. If they asked for a call and nobody has called
-    yet, the call becomes a task for the doctor they booked with (practice administrators and Super Admins see every
-    task), so it isn't lost now that they're a patient (James, 5 Dec 2026). A call only the practice put them down for
-    (their card payment went through but the time was taken) closes: booking settles it."""
-    open_calls = CallbackRequest.objects.select_for_update().filter(company_id=lead.company_id, lead=lead,
-                                                                    status=CallbackRequest.Status.OPEN)
-    callback = open_calls.filter(task__isnull=True).first()
-    if appointment is None or callback is None or not wanted_a_call(lead):
-        return open_calls.update(status=CallbackRequest.Status.BOOKED, updated_at=timezone.now())
-    patient, when = appointment.patient, timezone.localtime(appointment.starts_at)
-    asked = timezone.localtime(callback.created_at)
-    description = (f'{patient.first_name} asked for a call on the screening questionnaire ({asked:%-d %b %Y} at '
-                   f'{asked:%H:%M}), then booked and paid for their initial consultation on {when:%-d %b %Y} at '
-                   f'{when:%H:%M} with {appointment.clinician.titled_name}.\nPhone: {patient.phone or callback.phone}\n'
-                   'Confirm Called once someone has spoken to them; your note is kept with the task.')
-    task = ClinicalTask(company_id=lead.company_id, patient=patient, title=call_task_title(patient), description=description,
-                        assigned_to=appointment.clinician, priority=ClinicalTask.Priority.HIGH)
-    task.full_clean()
-    task.save()
-    callback.task = task
-    callback.save(update_fields=('task', 'updated_at'))
-    record_audit(company=lead.company, actor=None, patient=patient, action='callback.task_raised', target=task,
-                 metadata={'callback_id': callback.pk, 'lead_id': lead.pk, 'assigned_to_id': appointment.clinician_id})
-    # Any other request still open (there's normally one) closes: the task carries the call.
-    open_calls.exclude(pk=callback.pk).update(status=CallbackRequest.Status.BOOKED, updated_at=timezone.now())
-    return 1
+def close_callbacks(lead):
+    """Resolve outstanding callback requests as part of the paid booking transaction."""
+    return CallbackRequest.objects.filter(
+        company_id=lead.company_id, lead=lead, status=CallbackRequest.Status.OPEN,
+    ).update(status=CallbackRequest.Status.BOOKED, updated_at=timezone.now())

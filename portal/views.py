@@ -190,8 +190,7 @@ class StaffDashboardContextMixin(StaffCompanyRequiredMixin):
             calling = patients_waiting_for_a_call(self.company, listed)
             for patient in listed:
                 patient.wants_call = patient.pk in calling
-            # Please Call Me beside the appointments: leads waiting for a call who aren't patients yet; a patient's
-            # call is one of the open tasks (James, 5 Dec 2026).
+            # Show the lead callback queue beside appointments.
             calls = waiting_calls(self.company)
             context.update(patients=listed, recent_messages=self.tagged(recent_threads[:6]),
                            please_calls=with_called_context(self.request, self.company, list(calls[:8])),

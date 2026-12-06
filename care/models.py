@@ -2097,10 +2097,7 @@ class HelpRequest(PatientCompanyScopedModel):
 
 
 class CallbackRequest(CompanyScopedModel):
-    """"Please call me first" from the end of the screening questionnaire. It's on Leads (Please call) until someone
-    confirms they called. When the person books their consultation, a call they asked for becomes a task for the
-    doctor they booked (`task`), and the task's Confirm Called closes it (James, 5 Dec 2026). Kept afterwards, with the
-    caller's note."""
+    """A lead awaiting a call about screening or an unfinished booking, with the outcome and caller's note."""
 
     class Status(models.TextChoices):
         OPEN = 'open', 'Waiting for a call'
@@ -2116,7 +2113,7 @@ class CallbackRequest(CompanyScopedModel):
     called_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='callback_requests_called')
     called_at = models.DateTimeField(null=True, blank=True)
     staff_note = models.CharField(max_length=1000, blank=True)
-    # Booked while still waiting: the call is now this task, on the patient's record and their doctor's task list.
+    # Older bookings linked a patient task here. Completing it still records the call.
     task = models.OneToOneField(ClinicalTask, null=True, blank=True, on_delete=models.PROTECT, related_name='callback_request')
 
     class Meta:
