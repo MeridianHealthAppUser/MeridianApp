@@ -82,6 +82,9 @@ class InventoryCatalogueTests(OperationsPortalFixture):
                     self.assertEqual(tabs[0]['href'], reverse('portal:inventory'))
                     self.assertEqual(tabs[1]['href'], reverse('portal:inventory-consumption'))
                     self.assertEqual(tabs[2]['href'], reverse('portal:ops-catalogue'))
+                    if route == 'inventory-consumption':
+                        self.assertEqual(response.context['consumption_view'], 'graph')
+                        self.assertEqual(response.context['graph_form']['period'].value(), 'all')
                     self.assert_inventory_sidebar_active(response)
 
     def test_catalogue_has_inventory_heading_breadcrumb_and_no_operations_tabs(self):

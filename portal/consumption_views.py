@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 
-from care.consumption import consumption_graph_report, consumption_report, three_months_ago, weekly_items
+from care.consumption import consumption_date_bounds, consumption_graph_report, consumption_report, three_months_ago, weekly_items
 from care.models import MedicationProduct
 from care.services import record_audit
 from .filter_menus import TickedChoiceField, list_tools, ticked_sections, ticked_values
@@ -25,7 +25,7 @@ class ConsumptionFilterForm(forms.Form):
                                   coerce=int, required=False, empty_value=8)
     end_week = forms.DateField(label='Week ending in this range', required=False,
                               widget=forms.DateInput(attrs={'type': 'date'}))
-    view = forms.ChoiceField(choices=(('weekly', 'By week'), ('averages', 'Averages'), ('graph', 'Graph')), required=False)
+    view = forms.ChoiceField(choices=(('graph', 'Graph'), ('weekly', 'By week'), ('averages', 'Averages')), required=False)
 
     def clean_end_week(self):
         value = self.cleaned_data['end_week']
@@ -41,18 +41,30 @@ class ConsumptionFilterForm(forms.Form):
 
 class ConsumptionGraphFilterForm(forms.Form):
     products = TickedChoiceField(label='Products')
+    period = forms.ChoiceField(choices=(('all', 'All time'), ('3m', 'Last 3 months'), ('custom', 'Custom range')))
     grouping = forms.ChoiceField(label='Group by', choices=(('weeks', 'Weeks'), ('months', 'Months')))
     date_from = forms.DateField(label='From', widget=forms.DateInput(attrs={'type': 'date'}))
     date_to = forms.DateField(label='To', widget=forms.DateInput(attrs={'type': 'date'}))
 
-    def __init__(self, data, *, company):
+    def __init__(self, data, *, company, as_of):
         self.available_products = list(MedicationProduct.objects.filter(company=company).order_by('name', 'strength', 'pk'))
         data = data.copy()
-        today = timezone.localdate()
-        for name, value in (('grouping', 'weeks'), ('date_from', three_months_ago(today).isoformat()),
-                            ('date_to', today.isoformat())):
-            if name not in data:
-                data[name] = value
+        today = timezone.localdate(as_of)
+        data.setdefault('grouping', 'weeks')
+        # Existing date-filtered links predate the period selector.
+        if 'period' not in data:
+            if 'date_from' in data or 'date_to' in data:
+                data['period'] = 'custom'
+                data.setdefault('date_from', three_months_ago(today).isoformat())
+                data.setdefault('date_to', today.isoformat())
+            else:
+                data['period'] = 'all'
+        period = data['period']
+        if period == 'all':
+            first, last = consumption_date_bounds(company, as_of=as_of)
+            data['date_from'], data['date_to'] = first.isoformat(), last.isoformat()
+        elif period == '3m':
+            data['date_from'], data['date_to'] = three_months_ago(today).isoformat(), today.isoformat()
         # An initial visit selects every product; submitting an empty selection
         # deliberately shows an empty graph rather than silently selecting all.
         if 'products' not in data and 'products_set' not in data:
@@ -76,13 +88,17 @@ class ConsumptionGraphFilterForm(forms.Form):
         return values
 
 
-GRAPH_QUERY_FIELDS = ('products', 'products_set', 'grouping', 'date_from', 'date_to')
+GRAPH_QUERY_FIELDS = ('products', 'products_set', 'grouping', 'period', 'date_from', 'date_to')
 
 
 def graph_query(data):
     """Keep graph controls when moving through the other consumption tabs."""
-    return {name: ticked_values(data.getlist(name)) if name == 'products' else data[name]
-            for name in GRAPH_QUERY_FIELDS if name in data}
+    query = {name: ticked_values(data.getlist(name)) if name == 'products' else data[name]
+             for name in GRAPH_QUERY_FIELDS if name in data}
+    if query.get('period') in ('all', '3m'):
+        query.pop('date_from', None)
+        query.pop('date_to', None)
+    return query
 
 
 def report_for(company, form):
@@ -107,7 +123,13 @@ class ConsumptionView(OperationsView):
     http_method_names = ('get', 'head', 'options')
 
     def get(self, request):
-        if request.GET.get('view') == 'graph':
+        view = request.GET.get('view')
+        if not view:
+            # Older table bookmarks carry these filters without a view parameter.
+            table_filters = ('q', 'category', 'end_week', 'weeks', 'page')
+            view = 'weekly' if any(key in request.GET for key in table_filters) and not any(
+                key in request.GET for key in GRAPH_QUERY_FIELDS) else 'graph'
+        if view == 'graph':
             return self.graph(request)
         form = ConsumptionFilterForm(request.GET)
         valid = form.is_valid()
@@ -115,7 +137,7 @@ class ConsumptionView(OperationsView):
         rows = report['rows'] if report else []
         page = Paginator(rows, 25).get_page(request.GET.get('page'))
         view = form.cleaned_data.get('view') or 'weekly'
-        query = {**(report_query(form) if valid else {}), **graph_query(request.GET)}
+        query = {**(report_query(form) if valid else {}), **graph_query(request.GET), 'view': view}
         tools = list_tools(action=reverse('portal:inventory-consumption'), data=request.GET,
             sections=ticked_sections(form, request.GET, ('category',)), label='Filter consumption', form=form,
             placeholder='Product, strength or category')
@@ -158,13 +180,14 @@ class ConsumptionView(OperationsView):
         return render(request, 'portal/inventory_consumption.html', context, status=200 if valid else 400)
 
     def graph(self, request):
-        form = ConsumptionGraphFilterForm(request.GET, company=self.company)
+        as_of = timezone.now()
+        form = ConsumptionGraphFilterForm(request.GET, company=self.company, as_of=as_of)
         valid = form.is_valid()
         report = None
         if valid:
             report = consumption_graph_report(self.company, date_from=form.cleaned_data['date_from'],
                 date_to=form.cleaned_data['date_to'], grouping=form.cleaned_data['grouping'],
-                product_ids=form.cleaned_data['products'])
+                product_ids=form.cleaned_data['products'], as_of=as_of)
         data = {**report, 'date_from': report['date_from'].isoformat(), 'date_to': report['date_to'].isoformat()} if report else None
         # Keep the independent table settings while using the graph controls.
         table_form = ConsumptionFilterForm(request.GET)
@@ -178,7 +201,7 @@ class ConsumptionView(OperationsView):
                    for product in form.available_products]
         context = self.context(inventory_view='consumption', consumption_view='graph',
             filter_form=form, graph_form=form, graph_product_options=options,
-            graph_report=report, graph_data=data, graph_as_of=timezone.localdate(),
+            graph_report=report, graph_data=data, graph_as_of=timezone.localdate(as_of),
             graph_table_rows=[{'label': period['label'], 'values': [series['values'][index] for series in report['series']]}
                               for index, period in enumerate(report['periods'])] if report else [],
             graph_hidden=[(key, value) for key, values in table_query.items()
@@ -218,7 +241,7 @@ class ConsumptionDetailView(OperationsView):
         context = self.context(inventory_view='consumption', product=product, week_start=start,
             week_end=start + timedelta(days=6), total=total, items=page.object_list, page_obj=page,
             current_partial=start <= timezone.localdate() <= start + timedelta(days=6), detail_export_url=export,
-            detail_back_url=url_with('portal:inventory-consumption', {'end_week': start.isoformat()}),
+            detail_back_url=url_with('portal:inventory-consumption', {'view': 'weekly', 'end_week': start.isoformat()}),
             **numbered_pagination(page, base_url=path))
         fragment = request.GET.get('fragment') == '1'
         response = render(request, 'portal/includes/consumption_detail.html' if fragment else 'portal/inventory_consumption_detail.html', context)

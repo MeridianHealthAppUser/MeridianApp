@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Sum
 from django.utils import timezone
 
-from .consumption import (consumption_graph_report, consumption_items, consumption_report,
+from .consumption import (consumption_date_bounds, consumption_graph_report, consumption_items, consumption_report,
                           period_items, three_months_ago, weekly_items)
 from .models import Shipment, ShipmentItem
 from .test_operations import OperationsFixture
@@ -241,12 +241,14 @@ class ConsumptionReportTests(OperationsFixture):
             self.assertEqual(report['total_units'], 8)
         self.assertEqual(consumption_graph_report(self.company, product_ids=[], as_of=self.as_of)['series'], [])
 
-    def test_graph_defaults_use_three_calendar_months_and_validate_ranges(self):
+    def test_graph_defaults_use_all_dispatch_history_and_validate_manual_ranges(self):
         self.assertEqual(three_months_ago(date(2026, 5, 31)), date(2026, 2, 28))
         self.assertEqual(three_months_ago(date(2024, 5, 31)), date(2024, 2, 29))
+        self.dispatched(date(2024, 3, 12), 6)
         report = consumption_graph_report(self.company, as_of=self.as_of)
         self.assertEqual((report['date_from'], report['date_to'], report['grouping']),
-                         (date(2026, 8, 4), self.as_of, 'weeks'))
+                         (date(2024, 3, 12), self.as_of, 'weeks'))
+        self.assertEqual(report['total_units'], 6)
         for params in ({'date_from': date(2026, 11, 5)}, {'date_to': date(2026, 11, 5)},
                        {'date_from': date(1899, 12, 31)}, {'date_from': '2026-10-01'}, {'grouping': 'days'}):
             with self.subTest(params=params), self.assertRaises(ValidationError):
@@ -262,3 +264,79 @@ class ConsumptionReportTests(OperationsFixture):
             date_to=self.as_of, product_ids=[self.product.pk], as_of=self.at(self.as_of, time(10)))
         self.assertEqual(report['series'][0]['values'], [4, 9, 0])
         self.assertEqual(report['total_units'], 13)
+
+    def test_all_history_bounds_use_first_actual_dispatch_and_include_archived_history_and_quiet_time(self):
+        first = date(2024, 2, 16)
+        self.dispatched(first, 4, status=Shipment.Status.DELIVERED,
+                        scheduled_for=self.as_of+timedelta(days=20))
+        self.dispatched(date(2026, 1, 5), 2, product=self.open_product)
+        self.product.is_active = False
+        self.product.save(update_fields=('is_active',))
+        self.patient.is_active = False
+        self.patient.save(update_fields=('is_active',))
+        with self.assertNumQueries(1):
+            bounds = consumption_date_bounds(self.company, as_of=self.as_of)
+        self.assertEqual(bounds, (first, self.as_of))
+        for grouping in ('weeks', 'months'):
+            report = consumption_graph_report(self.company, date_from=bounds[0], date_to=bounds[1],
+                grouping=grouping, product_ids=[self.product.pk], as_of=self.as_of)
+            with self.subTest(grouping=grouping):
+                self.assertEqual(report['total_units'], 4)
+                self.assertEqual(report['periods'][0]['date_from'], first.isoformat())
+                self.assertEqual(report['periods'][-1]['date_to'], self.as_of.isoformat())
+                self.assertGreater(len(report['periods']), 24)
+
+    def test_all_history_bounds_ignore_unfinished_missing_future_and_cross_practice_dispatches(self):
+        first = date(2026, 10, 30)
+        self.dispatched(first, 4)
+        earlier = date(2024, 1, 1)
+        for status in (Shipment.Status.DRAFT, Shipment.Status.HELD, Shipment.Status.READY, Shipment.Status.CANCELLED):
+            self.dispatched(earlier, 90, status=status)
+        self.dispatched(earlier, 90, dispatched_at=None)
+        self.dispatched(self.as_of+timedelta(days=1), 90)
+        self.dispatched(earlier, 90, company=self.beta, patient=self.beta_patient, product=self.beta_product)
+        self.dispatched(earlier, 90, patient=self.beta_patient)
+        self.dispatched(earlier, 90, product=self.beta_product)
+        wrong_item = self.dispatched(earlier, 90)
+        wrong_item.items.update(company=self.beta)
+        wrong_shipment = self.dispatched(earlier, 90, company=self.beta)
+        wrong_shipment.items.update(company=self.company)
+        self.assertEqual(consumption_date_bounds(self.company, as_of=self.as_of), (first, self.as_of))
+
+    def test_all_history_bounds_use_local_dispatch_day_and_the_same_exclusive_instant_cutoff(self):
+        timestamp = datetime(2026, 10, 26, 22, 30, tzinfo=datetime_timezone.utc)
+        self.dispatched(date(2026, 10, 26), 4, dispatched_at=timestamp)
+        self.assertEqual(consumption_date_bounds(self.company, as_of=timestamp),
+                         (date(2026, 10, 27), date(2026, 10, 27)))
+        cutoff = timestamp+timedelta(seconds=1)
+        self.assertEqual(consumption_date_bounds(self.company, as_of=cutoff),
+                         (date(2026, 10, 27), date(2026, 10, 27)))
+        # Including a date means through that local day's end; the preceding date excludes this line.
+        self.assertEqual(consumption_date_bounds(self.company, as_of=date(2026, 10, 26)),
+                         (date(2026, 10, 26), date(2026, 10, 26)))
+
+    def test_empty_all_history_bounds_have_one_empty_day_and_invalid_cutoffs_are_rejected(self):
+        self.assertEqual(consumption_date_bounds(self.company, as_of=self.as_of), (self.as_of, self.as_of))
+        report = consumption_graph_report(self.company, date_from=self.as_of, date_to=self.as_of, as_of=self.as_of)
+        self.assertEqual((len(report['periods']), report['total_units']), (1, 0))
+        with self.assertRaises(ValidationError):
+            consumption_date_bounds(self.company, as_of='2026-11-04')
+
+    def test_graph_date_to_only_before_first_history_or_without_history_is_an_empty_single_day(self):
+        end = date(2026, 3, 1)
+        for has_history in (False, True):
+            if has_history:
+                self.dispatched(date(2026, 10, 30), 4)
+            report = consumption_graph_report(self.company, date_to=end, as_of=self.as_of)
+            with self.subTest(has_history=has_history):
+                self.assertEqual((report['date_from'], report['date_to']), (end, end))
+                self.assertEqual((len(report['periods']), report['total_units']), (1, 0))
+
+    def test_explicit_graph_range_avoids_history_lookup_and_keeps_its_exact_boundaries(self):
+        self.dispatched(date(2024, 1, 1), 90)
+        self.dispatched(date(2026, 10, 30), 4)
+        with self.assertNumQueries(2):
+            report = consumption_graph_report(self.company, date_from=date(2026, 10, 28),
+                date_to=self.as_of, product_ids=[self.product.pk], as_of=self.as_of)
+        self.assertEqual((report['date_from'], report['date_to'], report['total_units']),
+                         (date(2026, 10, 28), self.as_of, 4))

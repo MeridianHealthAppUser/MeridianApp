@@ -18,7 +18,7 @@ class ProductForm(forms.ModelForm):
     class Meta:
         model = MedicationProduct
         fields = ('name', 'strength', 'description', 'category', 'price', 'allowance', 'allowance_group',
-                  'requires_authorisation', 'requires_cold_chain', 'is_compounded', 'is_active')
+                  'requires_authorisation', 'is_active')
         widgets = {'description': forms.Textarea(attrs={'rows': 3})}
         labels = {'is_active': 'Active in the catalogue', 'allowance_group': 'Shared allowance group (optional)'}
 
@@ -59,7 +59,7 @@ class ProductForm(forms.ModelForm):
             raise ValidationError('This practice already has a product with this name and strength.')
         if self.instance.pk and (self.instance.authorizations.exists() or self.instance.shipment_items.exists()
                                 or self.instance.order_items.exists()):
-            locked_fields = {'name', 'strength', 'category', 'requires_authorisation', 'requires_cold_chain', 'is_compounded', 'allowance_group'}
+            locked_fields = {'name', 'strength', 'category', 'requires_authorisation', 'allowance_group'}
             if locked_fields.intersection(self.changed_data):
                 raise ValidationError('This product has clinical/supply history. Create a new product for medicine, strength or safety-rule changes. Price, description and visibility remain editable.')
         return data

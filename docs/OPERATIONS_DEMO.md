@@ -127,9 +127,12 @@ movements show **Product** and **Category**, matching Catalogue. Inventory and t
 collapsed or expanded; their current expanded defaults are preserved. Its **Catalogue**
 tab keeps products, prescribed doses and starting plans together, with their record breadcrumbs returning there.
 
-The **Consumption** tab shows actual dispatched units by product and Monday–Sunday week. Choose 4, 8 or 12 weeks,
-search by product/strength/category, or filter by category. The default is the last eight completed weeks; selecting
-the current week marks it as in progress. Click any quantity to load its contributing dispatch lines in a paginated
+**Consumption** opens on **Graph** with **All time** selected. The graph shows units from the practice’s first
+recorded dispatch through today. Choose **Last 3 months** or **Custom range** to narrow the dates.
+
+**By Week** opens on the last eight completed shipping weeks. Choose 4, 8 or 12 weeks,
+search by product, strength or category, or filter by category. Selecting the current week marks it as in progress.
+Click any quantity to load its contributing dispatch lines in a paginated
 popup, including patient, doctor, actual dispatch date, units and shipment/waybill. The source is dispatched and
 delivered shipment lines, counted once by actual dispatch date; stock receipts and reservations do not contribute.
 

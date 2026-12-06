@@ -4,10 +4,23 @@
   const listen = lifecycle ? lifecycle.on : (target, ...args) => target.addEventListener(...args);
   const fromDate = host.querySelector('input[name="date_from"]');
   const toDate = host.querySelector('input[name="date_to"]');
+  const period = host.querySelector('[data-graph-period]');
+  const customDates = [...host.querySelectorAll('[data-graph-custom-date]')];
   const validateDates = () => {
-    toDate.setCustomValidity(fromDate.value && toDate.value && fromDate.value > toDate.value
+    toDate.setCustomValidity(!toDate.disabled && fromDate.value && toDate.value && fromDate.value > toDate.value
       ? 'Choose a to date on or after the from date.' : '');
   };
+  const updatePeriod = () => {
+    const custom = !period || period.value === 'custom';
+    customDates.forEach(field => { field.hidden = !custom; });
+    for (const input of [fromDate, toDate]) {
+      input.disabled = !custom;
+      input.required = custom;
+    }
+    validateDates();
+  };
+  updatePeriod();
+  if (period) listen(period, 'change', updatePeriod);
   for (const input of [fromDate, toDate]) {
     listen(input, 'input', validateDates);
     listen(input, 'change', validateDates);

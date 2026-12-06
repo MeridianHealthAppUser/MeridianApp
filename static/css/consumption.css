@@ -82,6 +82,7 @@
 .consumption-card a:focus-visible,.consumption-card input:focus-visible,.consumption-card select:focus-visible,.consumption-sparkline a:focus-visible { outline:2px solid var(--c-1a4457); outline-offset:3px; }
 .consumption-graph-filters { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.9rem; padding:1.2rem; background:var(--c-f7fbfc); border-bottom:1px solid var(--c-deeaef); }
 .consumption-graph-field { display:grid; gap:.4rem; min-width:0; color:var(--console-muted); font-size:.72rem; font-weight:650; }
+.consumption-graph-filters [data-graph-custom-date][hidden] { display:none; }
 .consumption-graph-field > input,.consumption-graph-select > select,.consumption-product-picker > summary { box-sizing:border-box; min-height:2.65rem; border:1px solid var(--c-dde8ec); border-radius:.65rem; background:var(--c-ffffff); color:var(--console-ink); font:inherit; font-size:.82rem; padding:.65rem .8rem; }
 .consumption-graph-field > input { width:10.5rem; max-width:100%; }
 .consumption-graph-select { display:block; position:relative; width:10.5rem; max-width:100%; }
@@ -116,6 +117,7 @@
 .consumption-heading .consumption-graph-select > select { min-height:2.6rem; padding:.55rem 2.3rem .55rem .7rem; border-radius:.6rem; font-size:.8rem; }
 .consumption-heading .consumption-graph-products { flex:0 1 14rem; max-width:16rem; }
 .consumption-heading .consumption-graph-select { width:8.5rem; }
+.consumption-heading .consumption-graph-period > .consumption-graph-select { width:10.5rem; }
 .consumption-heading .consumption-graph-field > input { width:9.5rem; }
 .consumption-heading .consumption-graph-filters > .console-button { min-height:2.6rem; padding:.55rem .85rem; }
 .consumption-heading .consumption-graph-reset { align-self:flex-end; margin:0 0 .8rem; }
@@ -178,6 +180,7 @@
   .consumption-heading .consumption-graph-filters { width:100%; }
   .consumption-heading .consumption-graph-products { max-width:none; }
   .consumption-heading .consumption-graph-field > input,.consumption-heading .consumption-graph-select { width:100%; }
+  .consumption-heading .consumption-graph-period > .consumption-graph-select { width:100%; }
   .consumption-heading .consumption-graph-reset { align-self:center; margin:0; }
   .consumption-toolbar { padding:.8rem 1rem; }
   .consumption-toolbar .staff-list-tools { width:100%; }

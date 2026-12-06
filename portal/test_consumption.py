@@ -61,7 +61,7 @@ class ConsumptionPortalTests(OperationsPortalFixture):
         self.addCleanup(workbook.close)
         return workbook
 
-    def test_default_eight_completed_weeks_reconciles_to_drilldown_and_ignores_starting_awc(self):
+    def test_explicit_by_week_defaults_to_eight_completed_weeks_and_reconciles_to_drilldown(self):
         MedicationProduct.objects.filter(pk=self.product.pk).update(starting_awc=Decimal('999.00'))
         first = self.supplied(4, self.previous_week)
         second = self.supplied(6, self.previous_week + timedelta(days=6), status=Shipment.Status.DELIVERED)
@@ -69,7 +69,8 @@ class ConsumptionPortalTests(OperationsPortalFixture):
         self.supplied(50, self.previous_week, status=Shipment.Status.READY)
         self.shipment(quantity=70, status=Shipment.Status.DISPATCHED, subscription=None)
 
-        response = self.report()
+        response = self.report(view='weekly')
+        self.assertEqual(response.context['consumption_view'], 'weekly')
         row = self.row(response)
         cell = next(cell for cell in row['cells'] if cell['start'] == self.previous_week)
         self.assertEqual((cell['quantity'], row['total'], row['avg_8']), (10, 10, Decimal('1.25')))
@@ -89,7 +90,7 @@ class ConsumptionPortalTests(OperationsPortalFixture):
         blue = MedicationProduct.objects.create(company=self.company, name='Blue Cream', strength='2 mg',
             category=MedicationProduct.Category.OTHER, price=10, is_active=False)
         self.supplied(3, product=blue)
-        response = self.report(q='blue OTHER', category='other')
+        response = self.report(view='weekly', q='blue OTHER', category='other')
         self.assertEqual([row['product'].pk for row in response.context['rows']], [blue.pk])
         export = self.workbook(self.client.get(self.url('inventory-consumption-export'),
                                               {'q': 'blue OTHER', 'category': 'other'}))
@@ -148,7 +149,7 @@ class ConsumptionPortalTests(OperationsPortalFixture):
     def test_current_week_is_explicitly_partial_and_future_dispatches_are_excluded(self):
         self.supplied(3, self.current_week)
         self.supplied(60, self.current_week + timedelta(days=2))
-        response = self.report(end_week=self.current_week.isoformat(), weeks='4')
+        response = self.report(view='weekly', end_week=self.current_week.isoformat(), weeks='4')
         week = response.context['report']['weeks'][-1]
         self.assertTrue(week['is_partial'])
         self.assertEqual(self.row(response)['cells'][-1]['quantity'], 3)
@@ -158,26 +159,90 @@ class ConsumptionPortalTests(OperationsPortalFixture):
         for params in ({'q': 'x' * 101}, {'category': 'foreign-category'}, {'weeks': '52'},
                        {'end_week': 'not-a-date'}, {'end_week': '2026-11-16'}, {'view': 'unknown'}):
             with self.subTest(params=params):
-                response = self.client.get(self.url(), params)
+                response = self.client.get(self.url(), {'view': 'weekly', **params})
                 self.assertEqual(response.status_code, 400)
                 self.assertTrue(response.context['filter_form'].errors)
                 self.assertEqual(response.context['rows'], [])
                 self.assertEqual(self.client.get(self.url('inventory-consumption-export'), params).status_code, 400)
 
-    def test_graph_defaults_to_three_months_weekly_and_all_company_products(self):
+    def test_bare_consumption_opens_graph_first_for_all_time_and_all_company_products(self):
         MedicationProduct.objects.filter(pk=self.open_product.pk).update(is_active=False)
         self.supplied(3)
-        response = self.report(view='graph')
+        first_dispatch = date(2025, 1, 15)
+        self.supplied(5, first_dispatch, product=self.open_product)
+        self.supplied(100, date(2020, 1, 1), company=self.beta, patient=self.beta_patient, product=self.beta_product)
+        response = self.report()
         report = response.context['graph_report']
         self.assertEqual(response.context['consumption_view'], 'graph')
+        self.assertEqual(response.context['graph_form']['period'].value(), 'all')
         self.assertEqual((report['date_from'], report['date_to'], report['grouping']),
-                         (date(2026, 8, 4), date(2026, 11, 4), 'weeks'))
+                         (first_dispatch, date(2026, 11, 4), 'weeks'))
+        self.assertEqual(report['total_units'], 8)
         self.assertEqual({series['id'] for series in report['series']}, {self.product.pk, self.open_product.pk})
         self.assertTrue(all(option['selected'] for option in response.context['graph_product_options']))
-        self.assertEqual(response.context['graph_data']['date_from'], '2026-08-04')
+        self.assertEqual(response.context['graph_data']['date_from'], first_dispatch.isoformat())
         self.assertEqual(len(response.context['graph_table_rows']), len(report['periods']))
+        content = response.content.decode()
+        nav = content[content.index('aria-label="Consumption view"'):]
+        nav = nav[:nav.index('</nav>')]
+        self.assertLess(nav.index('>Graph</a>'), nav.index('>By Week</a>'))
+        self.assertLess(nav.index('>By Week</a>'), nav.index('>Averages</a>'))
+        self.assertRegex(nav, r'<a [^>]*aria-current="page"[^>]*>Graph</a>')
+        self.assertContains(response, 'name="period"')
+        self.assertContains(response, 'value="all" selected')
         self.assertNotContains(response, self.beta_product.name)
         self.assertIn('no-store', response['Cache-Control'])
+        explicit = self.report(view='graph')
+        self.assertEqual(explicit.context['graph_report']['date_from'], first_dispatch)
+        self.assertEqual(explicit.context['graph_form']['period'].value(), 'all')
+
+    def test_all_time_graph_without_dispatches_has_a_valid_today_only_range(self):
+        response = self.report()
+        self.assertEqual(response.context['consumption_view'], 'graph')
+        self.assertEqual(response.context['graph_form']['period'].value(), 'all')
+        report = response.context['graph_report']
+        self.assertEqual((report['date_from'], report['date_to'], report['total_units']),
+                         (date(2026, 11, 4), date(2026, 11, 4), 0))
+
+    def test_all_time_and_three_month_presets_ignore_custom_bounds_and_remain_selectable(self):
+        first_dispatch = date(2025, 1, 15)
+        self.supplied(5, first_dispatch)
+        self.supplied(3)
+        for period, start, total in (('all', first_dispatch, 8), ('3m', date(2026, 8, 4), 3)):
+            with self.subTest(period=period):
+                response = self.report(view='graph', period=period, date_from='not-a-date', date_to='1900-01-01')
+                self.assertEqual(response.context['graph_form']['period'].value(), period)
+                report = response.context['graph_report']
+                self.assertEqual((report['date_from'], report['date_to'], report['total_units']),
+                                 (start, date(2026, 11, 4), total))
+                weekly = self.client.get(response.context['weekly_url'])
+                self.assertEqual(weekly.context['consumption_view'], 'weekly')
+                back_query = parse_qs(urlsplit(weekly.context['graph_url']).query)
+                self.assertEqual(back_query['period'], [period])
+                self.assertEqual(self.client.get(weekly.context['graph_url']).context['graph_report']['date_from'], start)
+
+    def test_legacy_table_filter_links_still_open_by_week_and_detail_back_link_is_explicit(self):
+        self.supplied(3)
+        response = self.client.get(self.url(), {'q': 'Explicit', 'weeks': '4', 'end_week': '2026-10-27'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['consumption_view'], 'weekly')
+        self.assertEqual(self.row(response)['total'], 3)
+        self.assertEqual(len(response.context['report']['weeks']), 4)
+        detail = self.client.get(self.url('inventory-consumption-detail'))
+        query = parse_qs(urlsplit(detail.context['detail_back_url']).query)
+        self.assertEqual(query, {'view': ['weekly'], 'end_week': [self.previous_week.isoformat()]})
+        self.assertEqual(self.client.get(detail.context['detail_back_url']).context['consumption_view'], 'weekly')
+
+    def test_bare_excel_export_keeps_eight_completed_weeks_despite_graph_default(self):
+        self.supplied(4)
+        self.supplied(100, date(2025, 1, 15))
+        self.assertEqual(self.report().context['graph_report']['total_units'], 104)
+        workbook = self.workbook(self.client.get(self.url('inventory-consumption-export')))
+        values = list(workbook['Weekly consumption'].values)
+        heading = next(row for row in values if 'Period total' in row)
+        self.assertEqual(len(heading), 12)  # Product, strength, category, total and eight weeks.
+        product_row = next(row for row in values if row[0] == self.product.name)
+        self.assertEqual(product_row[3], 4)
 
     def test_graph_multiple_products_and_monthly_range_survive_tabs_and_search(self):
         third = MedicationProduct.objects.create(company=self.company, name='Third product', price=1)
@@ -188,6 +253,7 @@ class ConsumptionPortalTests(OperationsPortalFixture):
             date_from='2026-10-15', date_to='2026-11-02')
         self.assertEqual({series['id'] for series in response.context['graph_report']['series']}, set(selected))
         self.assertEqual(response.context['graph_report']['total_units'], 10)
+        self.assertEqual(response.context['graph_form']['period'].value(), 'custom')
         weekly = self.client.get(response.context['weekly_url'])
         self.assertEqual(weekly.status_code, 200)
         self.assertEqual(parse_qs(urlsplit(weekly.context['graph_url']).query)['products'], [str(pk) for pk in selected])
@@ -196,11 +262,19 @@ class ConsumptionPortalTests(OperationsPortalFixture):
             date_from='2026-10-15', date_to='2026-11-02', products_set='1')
         self.assertEqual(len(searched.context['graph_report']['series']), 3)
         self.assertNotIn('products', parse_qs(urlsplit(weekly.context['table_export_url']).query))
+        self.assertNotIn('period', parse_qs(urlsplit(weekly.context['table_export_url']).query))
+        self.assertEqual(parse_qs(urlsplit(weekly.context['graph_url']).query)['period'], ['custom'])
+        custom = self.report(view='graph', period='custom', products=selected, products_set='1', grouping='months',
+            date_from='2026-10-15', date_to='2026-11-02')
+        self.assertEqual(custom.context['graph_report']['total_units'], 10)
+        self.assertEqual((custom.context['graph_report']['date_from'], custom.context['graph_report']['date_to']),
+                         (date(2026, 10, 15), date(2026, 11, 2)))
 
     def test_graph_invalid_ranges_and_foreign_products_show_errors_without_data(self):
         for params in ({'date_from': '2026-11-04', 'date_to': '2026-10-01'},
                        {'date_from': 'bad'}, {'date_from': ''}, {'date_to': '2026-11-05'},
-                       {'grouping': 'days'}, {'products': [self.beta_product.pk]}, {'products': ['unknown']}):
+                       {'grouping': 'days'}, {'products': [self.beta_product.pk]}, {'products': ['unknown']},
+                       {'period': 'unknown'}, {'period': 'custom'}, {'period': 'custom', 'date_from': ''}):
             with self.subTest(params=params):
                 response = self.client.get(self.url(), {'view': 'graph', **params})
                 self.assertEqual(response.status_code, 400)
@@ -245,7 +319,7 @@ class ConsumptionPortalTests(OperationsPortalFixture):
     def test_company_parameter_cannot_change_scope_and_foreign_product_is_404(self):
         self.supplied(500, company=self.beta, patient=self.beta_patient, product=self.beta_product)
         self.supplied(10)
-        response = self.report(company=self.beta.pk)
+        response = self.report(view='weekly', company=self.beta.pk)
         self.assertEqual(self.row(response)['total'], 10)
         self.assertNotContains(response, self.beta_product.name)
         for name in ('inventory-consumption-detail', 'inventory-consumption-detail-export'):
@@ -260,7 +334,7 @@ class ConsumptionPortalTests(OperationsPortalFixture):
         foreign = self.supplied(4, company=self.beta, patient=self.beta_patient, product=self.beta_product)
         ShipmentItem.objects.create(company=self.company, shipment=foreign, product=self.product, quantity=100, dose='bad')
         ShipmentItem.objects.create(company=self.company, shipment=local, product=self.beta_product, quantity=100, dose='bad')
-        response = self.report()
+        response = self.report(view='weekly')
         self.assertEqual(self.row(response)['total'], 3)
         detail = self.client.get(self.url('inventory-consumption-detail'))
         self.assertEqual(detail.context['total'], 3)
@@ -287,6 +361,7 @@ class ConsumptionPortalTests(OperationsPortalFixture):
         shipments_before = list(Shipment.objects.values())
         items_before = list(ShipmentItem.objects.values())
         self.report()
+        self.report(view='weekly')
         self.client.get(self.url('inventory-consumption-detail'))
         self.assertEqual(list(StockMovement.objects.values()), stock_before)
         self.assertEqual(list(Shipment.objects.values()), shipments_before)

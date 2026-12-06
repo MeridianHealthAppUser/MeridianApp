@@ -65,6 +65,19 @@ def consumption_items(company, *, as_of=None):
     )
 
 
+def consumption_date_bounds(company, *, as_of=None):
+    """The practice's entire eligible dispatch history through the report's current local day.
+
+    Keep these bounds practice-wide so changing the graph's product selection
+    does not silently change its time axis. An empty history uses one empty day.
+    The cutoff and relationship checks exactly match consumption totals.
+    """
+    cutoff = _cutoff(as_of)
+    today = as_of if isinstance(as_of, date) and not isinstance(as_of, datetime) else timezone.localtime(cutoff).date()
+    first = consumption_items(company, as_of=cutoff).aggregate(first=Min('shipment__dispatched_at'))['first']
+    return (timezone.localtime(first).date() if first is not None else today), today
+
+
 def period_items(company, start, end, *, as_of=None):
     """Eligible lines in an inclusive local date range, with deterministic ordering."""
     return consumption_items(company, as_of=as_of).filter(
@@ -84,17 +97,22 @@ def consumption_graph_report(company, *, date_from=None, date_to=None, grouping=
                              product_ids=None, as_of=None):
     """Zero-filled product series for an exact, inclusive local date range.
 
+    Omitted dates cover the practice's first eligible dispatch through today.
+    Product selection changes the series, not the practice-wide history bounds.
     Weekly buckets use the same shipping weeks as the consumption matrix. The
     first and last buckets only count dates inside the requested range.
     """
     cutoff = _cutoff(as_of)
     today = as_of if isinstance(as_of, date) and not isinstance(as_of, datetime) else timezone.localtime(cutoff).date()
-    date_from = date_from if date_from is not None else three_months_ago(today)
     date_to = date_to if date_to is not None else today
     if grouping not in ('weeks', 'months'):
         raise ValidationError('Choose weeks or months.')
-    if any(type(day) is not date for day in (date_from, date_to)):
+    if type(date_to) is not date or (date_from is not None and type(date_from) is not date):
         raise ValidationError('Choose valid from and to dates.')
+    if date_from is None:
+        history_as_of = as_of if isinstance(as_of, date) and not isinstance(as_of, datetime) else cutoff
+        first, _ = consumption_date_bounds(company, as_of=history_as_of)
+        date_from = min(first, date_to)
     if date_from < date(1900, 1, 1) or date_to < date_from or date_to > today:
         raise ValidationError('Choose a date range from January 1900 through today, with the from date first.')
 

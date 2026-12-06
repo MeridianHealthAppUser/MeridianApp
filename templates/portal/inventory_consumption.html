@@ -1,6 +1,6 @@
 {% extends 'portal/operations_base.html' %}{% load static %}
 {% block title %}Consumption | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><link rel="stylesheet" href="{% static 'css/inventory.css' %}?v=20261106a"><link rel="stylesheet" href="{% static 'css/consumption.css' %}?v=20261127e"><script src="{% static 'js/consumption.js' %}?v=20261128b" defer></script><script src="{% static 'js/consumption_graph.js' %}?v=20261128b" defer></script><script src="{% static 'js/shipping_help.js' %}?v=20261102b" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><link rel="stylesheet" href="{% static 'css/inventory.css' %}?v=20261106a"><link rel="stylesheet" href="{% static 'css/consumption.css' %}?v=20261206a"><script src="{% static 'js/consumption.js' %}?v=20261128b" defer></script><script src="{% static 'js/consumption_graph.js' %}?v=20261206a" defer></script><script src="{% static 'js/shipping_help.js' %}?v=20261102b" defer></script>{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Inventory</h1><p>Manage your stock and medication catalogue.</p></div></header>{% endblock %}
 {% block operations_content %}
 {% include 'portal/includes/inventory_tabs.html' %}
@@ -15,7 +15,7 @@
     </form>{% else %}{% include 'portal/includes/consumption_graph_filters.html' %}{% endif %}
   </header>
   <div class="consumption-toolbar">
-    <nav class="patient-order-subtabs" aria-label="Consumption view" data-search-region="consumption-tabs"><a href="{{ weekly_url }}"{% if consumption_view == 'weekly' %} class="is-active" aria-current="page"{% endif %}>By Week</a><a href="{{ averages_url }}"{% if consumption_view == 'averages' %} class="is-active" aria-current="page"{% endif %}>Averages</a><a href="{{ graph_url }}"{% if consumption_view == 'graph' %} class="is-active" aria-current="page"{% endif %}>Graph</a></nav>
+    <nav class="patient-order-subtabs" aria-label="Consumption view" data-search-region="consumption-tabs"><a href="{{ graph_url }}"{% if consumption_view == 'graph' %} class="is-active" aria-current="page"{% endif %}>Graph</a><a href="{{ weekly_url }}"{% if consumption_view == 'weekly' %} class="is-active" aria-current="page"{% endif %}>By Week</a><a href="{{ averages_url }}"{% if consumption_view == 'averages' %} class="is-active" aria-current="page"{% endif %}>Averages</a></nav>
     {% if consumption_view != 'graph' %}{% include 'portal/includes/list_tools.html' with search_label='Search consumption' %}{% endif %}
   </div>
   <div data-search-region="list">

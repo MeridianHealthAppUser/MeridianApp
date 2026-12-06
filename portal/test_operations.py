@@ -123,6 +123,55 @@ class OperationsPortalTests(OperationsPortalFixture):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(MedicationProduct.objects.get(name='New catalogue product').company, self.company)
 
+    def test_product_add_and_edit_forms_hide_cold_chain_and_compounding_controls(self):
+        self.login(self.super_admin)
+        for name, args in (('ops-product-create', None), ('ops-product-detail', [self.product.pk])):
+            response = self.page(name, args)
+            with self.subTest(page=name):
+                for field in ('requires_cold_chain', 'is_compounded'):
+                    self.assertNotIn(field, response.context['form'].fields)
+                    self.assertNotContains(response, f'name="{field}"')
+
+    def test_product_edits_preserve_stored_hidden_flags_even_when_an_old_form_posts_opposite_values(self):
+        self.login(self.super_admin)
+        for cold_chain, compounded in ((True, False), (False, True)):
+            product = MedicationProduct.objects.create(company=self.company,
+                name=f'Existing flags {cold_chain}', strength='Preserved', price=10,
+                requires_cold_chain=cold_chain, is_compounded=compounded)
+            for old_form in (False, True):
+                data = self.product_data(name=product.name, strength=product.strength, category=product.category,
+                    price='42.50' if not old_form else '43.50', description=f'Updated from old form: {old_form}',
+                    workflow_context=self.token('ops-product-detail', [product.pk]))
+                data.pop('requires_cold_chain')
+                if old_form:
+                    data.update(requires_cold_chain='' if cold_chain else 'on',
+                                is_compounded='' if compounded else 'on')
+                response = self.client.post(reverse('portal:ops-product-detail', args=[product.pk]), data)
+                with self.subTest(flags=(cold_chain, compounded), old_form=old_form):
+                    self.assertEqual(response.status_code, 302)
+                    product.refresh_from_db()
+                    self.assertEqual((product.requires_cold_chain, product.is_compounded), (cold_chain, compounded))
+                    self.assertEqual(str(product.price), data['price'])
+                    self.assertEqual(product.description, data['description'])
+                    changed = AuditEvent.objects.filter(action='catalogue.updated', target_id=str(product.pk)).latest('pk')
+                    self.assertTrue({'requires_cold_chain', 'is_compounded'}.isdisjoint(changed.metadata['changed_fields']))
+
+    def test_new_product_uses_existing_hidden_flag_defaults_despite_old_form_values(self):
+        self.login(self.super_admin)
+        defaults = tuple(MedicationProduct._meta.get_field(field).get_default()
+                         for field in ('requires_cold_chain', 'is_compounded'))
+        for old_form in (False, True):
+            data = self.product_data(name=f'New hidden defaults {old_form}',
+                                     workflow_context=self.token('ops-product-create'))
+            data.pop('requires_cold_chain')
+            if old_form:
+                data.update(requires_cold_chain='', is_compounded='on')
+            response = self.client.post(reverse('portal:ops-product-create'), data)
+            with self.subTest(old_form=old_form):
+                self.assertEqual(response.status_code, 302)
+                product = MedicationProduct.objects.get(company=self.company, name=data['name'])
+                self.assertEqual((product.requires_cold_chain, product.is_compounded), defaults)
+
     def test_duplicate_catalogue_product_is_a_form_error_not_server_error(self):
         self.login(self.super_admin)
         response = self.client.post(reverse('portal:ops-product-create'), self.product_data(
