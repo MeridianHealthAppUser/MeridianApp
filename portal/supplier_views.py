@@ -99,6 +99,7 @@ class SuppliersView(OperationsView):
                 delete_supplier = selected_supplier(self.company, data['delete'])
         supplier_form = form if form is not None else SupplierForm(initial=supplier_initial(supplier) if supplier else None)
         product_formset = formset if formset is not None else supplier_product_forms(self.company, supplier=supplier)
+        supplier_form.set_licence_required(product_formset.requires_licence)
         tools = list_tools(action=reverse('portal:supplier-list'), data=data, sections=[], form=search_form,
             label='Search suppliers', placeholder='Supplier, contact, product or code')
         tools.update(filter_menu=None, count_label=f'{page.paginator.count} supplier' + ('' if page.paginator.count == 1 else 's'),

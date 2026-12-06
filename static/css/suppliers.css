@@ -26,6 +26,8 @@
 .supplier-empty { padding:2rem 1.2rem; color:var(--console-muted); text-align:center; }
 .supplier-empty p { margin:.5rem 0 0; font-size:.8rem; }
 .supplier-editor { max-width:min(54rem,calc(100vw - 2rem)); }
+.supplier-required { color:var(--c-a3322b); font-size:.85em; font-weight:700; margin-inline-start:.2rem; }
+.supplier-required-note { color:var(--console-muted); font-size:.75rem; margin:0 0 1rem; }
 .supplier-editor-heading { display:flex; align-items:flex-start; gap:1rem; justify-content:space-between; }
 .supplier-editor-heading h2 { margin-bottom:1rem; }
 .supplier-fields { display:grid; grid-template-columns:1fr 1fr; gap:.9rem 1rem; align-items:start; }

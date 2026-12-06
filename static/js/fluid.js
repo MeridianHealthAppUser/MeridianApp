@@ -429,7 +429,9 @@
     if (bar?.suppressClick) { event.preventDefault(); event.stopImmediatePropagation(); return; }
 
     const dialog = target.closest?.('dialog.app-dialog[open]');
-    if (dialog && dialog.matches(':modal') && (target === dialog || target.closest('[data-dialog-close]'))) {
+    if (dialog && dialog.matches(':modal') && (
+      (target === dialog && dialog.dataset.dialogBackdrop !== 'static') || target.closest('[data-dialog-close]')
+    )) {
       // Instead of dialogs.js closing it at once, it goes back where it came from first.
       event.preventDefault(); event.stopImmediatePropagation();
       dismiss(dialog);

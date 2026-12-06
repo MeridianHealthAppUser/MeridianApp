@@ -1,6 +1,6 @@
 <div class="supplier-product-row" data-supplier-product-row{% if line.DELETE.value %} hidden{% endif %}>
-  <div class="ops-form-field supplier-product-row__product">{{ line.product.label_tag }}{{ line.product }}{{ line.product.errors }}</div>
-  <div class="ops-form-field supplier-product-row__code">{{ line.supplier_code.label_tag }}{{ line.supplier_code }}{{ line.supplier_code.errors }}</div>
+  <div class="ops-form-field supplier-product-row__product">{% include 'portal/includes/supplier_label.html' with field=line.product required_when='product' required_now=line.requires_product_details %}{{ line.product }}{{ line.product.errors }}</div>
+  <div class="ops-form-field supplier-product-row__code">{% include 'portal/includes/supplier_label.html' with field=line.supplier_code required_when='product' required_now=line.requires_product_details %}{{ line.supplier_code }}{{ line.supplier_code.errors }}</div>
   <div class="ops-form-field supplier-product-row__description">{{ line.description.label_tag }}{{ line.description }}{{ line.description.errors }}</div>
   <div class="ops-form-field supplier-product-row__size">{{ line.pack_size.label_tag }}{{ line.pack_size }}{{ line.pack_size.errors }}</div>
   <div class="ops-form-field supplier-product-row__price">{{ line.unit_price.label_tag }}{{ line.unit_price }}{{ line.unit_price.errors }}</div>

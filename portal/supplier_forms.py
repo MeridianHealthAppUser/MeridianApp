@@ -1,6 +1,7 @@
 """Supplier details and the practice-scoped products they can supply."""
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils.functional import cached_property
 
 from care.models import PROVINCES, MedicationProduct
 from care.suppliers import SUPPLIER_DETAIL_FIELDS, normalise_vat_number
@@ -13,6 +14,15 @@ class SupplierSearchForm(forms.Form):
 # What each product row saves besides the product itself (care.suppliers.save_supplier).
 PRODUCT_LINK_FIELDS = ('supplier_code', 'description', 'pack_size', 'unit_price')
 ORDER_FORM_CHOICES = (('false', 'Meridian-generated PDF'), ('true', 'Supplier-generated PDF'))
+
+
+def widget_requirement(field, required):
+    """Expose conditional requirements to the browser without changing server validation."""
+    if required:
+        field.widget.attrs['required'] = True
+    else:
+        field.widget.attrs.pop('required', None)
+    field.widget.attrs['aria-required'] = 'true' if required else 'false'
 
 
 class SupplierForm(forms.Form):
@@ -42,6 +52,17 @@ class SupplierForm(forms.Form):
                                             widget=forms.DateInput(attrs={'type': 'date'}))
     uses_own_order_form = forms.TypedChoiceField(label='Purchase order PDF', choices=ORDER_FORM_CHOICES,
         coerce=lambda value: value == 'true', initial='false', widget=forms.RadioSelect)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.vat_required = self.fields['vat_registered'].to_python(self['vat_registered'].value())
+        widget_requirement(self.fields['vat_number'], self.vat_required)
+        self.set_licence_required(False)
+
+    def set_licence_required(self, required):
+        self.licence_required = required
+        for name in ('sahpra_licence_number', 'sahpra_licence_expiry'):
+            widget_requirement(self.fields[name], required)
 
     def clean(self):
         cleaned = super().clean()
@@ -94,9 +115,27 @@ class SupplierProductForm(forms.Form):
         super().__init__(*args, **kwargs)
         # Hidden products remain selectable so their supplier references can still be maintained.
         self.fields['product'].queryset = MedicationProduct.objects.filter(company=company).order_by('name', 'strength', 'pk')
+        for name in ('product', 'supplier_code'):
+            widget_requirement(self.fields[name], self.requires_product_details)
+
+    @property
+    def requires_product_details(self):
+        values = (self[name].value() for name in ('product', *PRODUCT_LINK_FIELDS))
+        return any(value is not None and str(value).strip() for value in values)
 
 
 class SupplierProductFormSet(forms.BaseFormSet):
+    @cached_property
+    def prescription_product_ids(self):
+        return [str(pk) for pk in MedicationProduct.objects.filter(
+            company=self.form_kwargs['company'], requires_authorisation=True).values_list('pk', flat=True)]
+
+    @property
+    def requires_licence(self):
+        prescription_products = set(self.prescription_product_ids)
+        return any(not line['DELETE'].value() and str(line['product'].value()) in prescription_products
+                   for line in self.forms)
+
     def clean(self):
         super().clean()
         if any(self.errors):

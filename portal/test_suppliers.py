@@ -83,6 +83,12 @@ class SupplierPortalTests(OperationsPortalFixture):
         self.assertEqual(self.post_supplier({**data, 'phone': 'different'}).status_code, 400)
 
     def test_create_without_products_and_blank_extra_row_is_allowed(self):
+        editor = self.listing(create='1')
+        row = editor.context['product_formset'].forms[0]
+        # An untouched optional product row must not make an otherwise valid supplier unsaveable in the browser.
+        for name in ('product', 'supplier_code'):
+            self.assertNotIn(' required', str(row[name]))
+            self.assertIn('aria-required="false"', str(row[name]))
         data = self.supplier_data(products=[(None, '')], name='Contact only')
         self.assertEqual(self.post_supplier(data).status_code, 302)
         self.assertFalse(Supplier.objects.get(name='Contact only').product_links.exists())
@@ -255,12 +261,31 @@ class SupplierPortalTests(OperationsPortalFixture):
         self.assertIn('registered_name', response.context['supplier_form'].errors)
         self.assertIn('payment_terms', response.context['supplier_form'].errors)
         self.assertFalse(Supplier.objects.filter(name='New Supplier').exists())
+        html = response.content.decode()
+        for name in ('name', 'registered_name', 'address_street', 'address_city', 'address_province',
+                     'address_postal_code', 'email', 'payment_terms'):
+            field = response.context['supplier_form'][name]
+            self.assertInHTML(f'<label for="{field.id_for_label}">{field.label}'
+                              '<span class="supplier-required" aria-hidden="true" data-supplier-required>*</span></label>', html)
+        for name in ('registration_number', 'address_suburb', 'accounts_email', 'contact_name', 'phone', 'account_number'):
+            field = response.context['supplier_form'][name]
+            self.assertInHTML(f'<label for="{field.id_for_label}">{field.label}</label>', html)
 
     def test_licence_required_only_when_a_prescription_product_is_linked(self):
         response = self.post_supplier(self.supplier_data(sahpra_licence_number='', sahpra_licence_expiry=''))
         self.assertEqual(response.status_code, 400)
         self.assertIn('sahpra_licence_number', response.context['supplier_form'].errors)
         self.assertIn('sahpra_licence_expiry', response.context['supplier_form'].errors)
+        for name in ('sahpra_licence_number', 'sahpra_licence_expiry'):
+            field = response.context['supplier_form'][name]
+            self.assertIn(' required', str(field))
+            self.assertInHTML(f'<label for="{field.id_for_label}">{field.label}'
+                              '<span class="supplier-required" aria-hidden="true" data-supplier-required>*</span></label>',
+                              response.content.decode())
+        create = self.listing(create='1')
+        self.assertFalse(create.context['supplier_form'].licence_required)
+        self.assertNotIn(' required', str(create.context['supplier_form']['sahpra_licence_number']))
+        self.assertEqual(set(create.context['product_formset'].prescription_product_ids), {str(self.product.pk)})
         ok = self.supplier_data(products=[(self.open_product, 'OPEN-1')], name='Open Only',
                                 sahpra_licence_number='', sahpra_licence_expiry='')
         self.assertEqual(self.post_supplier(ok).status_code, 302)
@@ -269,10 +294,14 @@ class SupplierPortalTests(OperationsPortalFixture):
         response = self.post_supplier(self.supplier_data(vat_number=''))
         self.assertEqual(response.status_code, 400)
         self.assertIn('vat_number', response.context['supplier_form'].errors)
+        self.assertIn(' required', str(response.context['supplier_form']['vat_number']))
         data = self.supplier_data(name='No VAT', vat_number='')
         del data['vat_registered']
         self.assertEqual(self.post_supplier(data).status_code, 302)
         self.assertFalse(Supplier.objects.get(name='No VAT').vat_registered)
+        editor = self.listing(edit=Supplier.objects.get(name='No VAT').pk)
+        self.assertFalse(editor.context['supplier_form'].vat_required)
+        self.assertNotIn(' required', str(editor.context['supplier_form']['vat_number']))
 
     def test_order_form_choice_saves_and_edit_form_shows_saved_details(self):
         self.assertEqual(self.post_supplier(self.supplier_data(name='Own Form', uses_own_order_form='true')).status_code, 302)

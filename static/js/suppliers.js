@@ -8,7 +8,26 @@
     const initial = form.querySelector('[name="products-INITIAL_FORMS"]');
     const add = form.querySelector('[data-add-supplier-product]');
     const count = form.querySelector('[data-supplier-product-count]');
+    const prescriptionProducts = new Set(JSON.parse(document.getElementById('supplier-prescription-products')?.textContent || '[]'));
     const rows = () => [...container.querySelectorAll('[data-supplier-product-row]')];
+    function setRequired(control, required) {
+      if (!control) return;
+      control.required = required;
+      control.setAttribute('aria-required', String(required));
+      const marker = control.labels?.[0]?.querySelector('[data-supplier-required]');
+      if (marker) marker.hidden = !required;
+    }
+    function syncProductRequirements() {
+      rows().forEach(row => {
+        const hasDetails = [...row.querySelectorAll('select,input:not([type="hidden"]):not([type="checkbox"]),textarea')]
+          .some(control => control.value.trim() !== '');
+        setRequired(row.querySelector('select'), hasDetails);
+        setRequired(row.querySelector('[name$="-supplier_code"]'), hasDetails);
+      });
+      const needsLicence = rows().some(row => prescriptionProducts.has(row.querySelector('select')?.value));
+      setRequired(form.querySelector('[name="sahpra_licence_number"]'), needsLicence);
+      setRequired(form.querySelector('[name="sahpra_licence_expiry"]'), needsLicence);
+    }
     // This is a complete replacement list, rather than a ModelFormSet with persisted row IDs.
     rows().filter(row => row.querySelector('[name$="-DELETE"]')?.checked).forEach(row => row.remove());
     function update() {
@@ -22,16 +41,21 @@
       add.disabled=rows().length>=100;
       const selected=rows().filter(row=>row.querySelector('select')?.value).length;
       count.textContent=`${selected} product${selected===1?'':'s'}`;
+      syncProductRequirements();
     }
     listen(add,'click',()=>{if(rows().length>=100)return;container.append(template.content.cloneNode(true));update();rows().at(-1).querySelector('select')?.focus();});
     listen(container,'click',event=>{const remove=event.target.closest('[data-remove-supplier-product]');if(!remove)return;remove.closest('[data-supplier-product-row]').remove();update();});
     listen(container,'change',event=>{if(event.target.matches('select'))update();});
+    listen(container, 'input', syncProductRequirements);
     update();
     // A supplier that isn't VAT-registered has no VAT number to enter (the server clears it as well).
     const vatRegistered = form.querySelector('[name="vat_registered"]');
     const vatNumber = form.querySelector('[name="vat_number"]');
     if (vatRegistered && vatNumber) {
-      const syncVat = () => { vatNumber.disabled = !vatRegistered.checked; };
+      const syncVat = () => {
+        vatNumber.disabled = !vatRegistered.checked;
+        setRequired(vatNumber, vatRegistered.checked);
+      };
       listen(vatRegistered, 'change', syncVat);
       syncVat();
     }

@@ -3,7 +3,8 @@
   const listen = lifecycle ? lifecycle.on : (target, ...args) => target?.addEventListener(...args);
 /* Modal dialogs. A [data-modal-open="id"] button or link opens <dialog class="app-dialog" id="id"> as a modal;
    without scripts the link goes to a page with the same form instead. A dialog the server opened (after a form
-   error) becomes a modal too. Cancel ([data-dialog-close]) or a click on the backdrop closes it. A dialog opens
+   error) becomes a modal too. Cancel ([data-dialog-close]) or a click on the backdrop closes it, unless it has
+   data-dialog-backdrop="static" to protect a long form from accidental dismissal. A dialog opens
    scrolled to its [data-dialog-scroll] element, if it has one. Opening one fires "dialog:open" on it, so a form
    inside can wait until it's shown (static/js/appointment_booking.js). */
 (() => {
@@ -37,7 +38,9 @@
       event.preventDefault();
       dialog.close();
     }));
-    listen(dialog, 'click', (event) => { if (event.target === dialog) dialog.close(); });
+    listen(dialog, 'click', (event) => {
+      if (event.target === dialog && dialog.dataset.dialogBackdrop !== 'static') dialog.close();
+    });
     if (dialog.hasAttribute('open')) open(dialog);
   });
 

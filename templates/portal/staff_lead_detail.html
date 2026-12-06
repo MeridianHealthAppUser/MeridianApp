@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ lead }} | Leads | {{ company.name }}{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/leads.css' %}?v=20261126a"><link rel="stylesheet" href="{% static 'css/privacy.css' %}?v=20261126a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/leads.css' %}?v=20261126a"><link rel="stylesheet" href="{% static 'css/privacy.css' %}?v=20261126a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script>{% endblock %}
 
 {% block breadcrumbs %}{% with lead.first_name|add:' '|add:lead.last_name as lead_name %}{% breadcrumbs 'Leads' 'portal:staff-leads' lead_name %}{% endwith %}{% endblock %}
 {% block page_heading %}
