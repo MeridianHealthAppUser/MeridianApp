@@ -91,7 +91,7 @@ class InventoryView(OperationsView):
         week = shipping_week(self.company)
         can_edit_awc = self.membership.role == 'super_admin'
         can_edit_metrics = can_edit_awc
-        can_edit_stock = can_edit_awc
+        can_edit_stock = self.membership.is_admin
         modal_rows = [row for row in stock_rows(self.company) if row['product'].is_active]
         search_data = inventory_search_data(request)
         search_form = InventorySearchForm(search_data)
@@ -209,7 +209,7 @@ class InventoryStockOnHandView(InventoryView):
         from practices.models import Company
 
         self.company = Company.objects.select_for_update().get(pk=self.company.pk)
-        require_operations_actor(self.company, request.user, catalogue=True)
+        require_operations_actor(self.company, request.user)
         product = get_object_or_404(MedicationProduct.objects.select_for_update(), company=self.company, pk=pk, is_active=True)
         form = StockOnHandForm(request.POST)
         try:

@@ -72,10 +72,10 @@ def stock_rows(company):
 @transaction.atomic
 def set_stock_on_hand(*, company, actor, product, quantity, reason, expected_revision,
                       submission_key=None, request=None):
-    """Record a Super Admin's physical count as a corrective movement, keeping ledger history."""
+    """Record a practice administrator's physical count as a corrective stock movement."""
     from .operations import _lock_company
 
-    company = _lock_company(company, actor, catalogue=True)
+    company = _lock_company(company, actor)
     product = MedicationProduct.objects.select_for_update().filter(company=company, pk=product.pk, is_active=True).first()
     if product is None:
         raise ValidationError('Choose an active product from this practice. Restore an archived product before editing it.')

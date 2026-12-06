@@ -104,11 +104,9 @@ configured Django email backend: local development logs messages to the server c
 Signed submissions prevent retries from creating duplicate orders, receipts or known successful email sends.
 
 Inventory keeps live on-hand, available and reserved balances, the Add stock modal and reservation popups.
-Super Admins can click the pencil beside **On hand** to set the actual total count, including zero,
-with a required reason. Corrections append a stock movement and audit record with the user and before/after
-counts; previous receipts and dispatches are preserved. Reserved shipments stay unchanged, so a count below
-the reserved quantity shows a shortage. If stock moves while the form is open, reload before saving the count.
-Practice Administrators can still receive stock but cannot edit the on-hand count.
+Practice Admins and Super Admins can click the pencil beside **On hand**, enter the physical count
+(including zero) and give a reason. Each correction records who made it and the counts before and after.
+A count below the reserved quantity shows a shortage. If stock moves while the form is open, reload before saving.
 
 **Settings → Archived Records** has Patients, Catalogue, Doctors and Practice Admins tabs. Super Admins
 open **Archive** from the record's management screen, then confirm in a popup. The popup blocks the action

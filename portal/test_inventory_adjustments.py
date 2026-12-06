@@ -1,4 +1,4 @@
-"""Super Admin stock counts create corrections without replacing the stock ledger."""
+"""Practice administrators and Super Admins correct stock counts without replacing the ledger."""
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -33,19 +33,46 @@ class InventoryStockAdjustmentTests(OperationsPortalFixture):
         return StockMovement.objects.filter(company=self.company, product=product or self.product).aggregate(
             total=Sum('quantity'))['total'] or 0
 
-    def test_only_super_admin_has_stock_editor_and_practice_admin_keeps_receipt_access(self):
+    def test_super_admin_and_practice_admin_have_stock_editor_and_receipt_access(self):
         page = self.page('inventory')
         self.assertTrue(page.context['can_edit_stock'])
         self.assertContains(page, f'data-modal-open="inventory-on-hand-{self.product.pk}"')
         self.assertEqual(self.row(page)['stock_form']['quantity'].value(), 100)
         self.login(self.admin)
         page = self.page('inventory', **{'on-hand': self.product.pk})
-        self.assertFalse(page.context['can_edit_stock'])
-        self.assertNotContains(page, 'data-modal-open="inventory-on-hand-')
-        self.assertNotContains(page, 'id="inventory-on-hand-')
-        self.assertNotIn('stock_context', self.row(page))
-        self.assertNotIn('stock_form', self.row(page))
+        self.assertTrue(page.context['can_edit_stock'])
+        self.assertTrue(self.row(page)['stock_open'])
+        self.assertContains(page, f'data-modal-open="inventory-on-hand-{self.product.pk}"')
+        self.assertContains(page, f'id="inventory-on-hand-{self.product.pk}"')
+        self.assertTrue(self.row(page)['stock_context'])
+        self.assertEqual(self.row(page)['stock_form']['quantity'].value(), 100)
         self.assertContains(page, 'data-modal-open="receive-stock"')
+        # Editing the physical count does not grant catalogue planning permissions.
+        self.assertFalse(page.context['can_edit_awc'])
+        self.assertFalse(page.context['can_edit_metrics'])
+        self.assertNotIn('awc_context', self.row(page))
+        self.assertNotIn('safety_stock_context', self.row(page))
+
+    def test_practice_admin_can_submit_modal_count_and_adjustment_is_recorded_under_their_name(self):
+        self.login(self.admin)
+        query = 'Explicit prescribed'
+        page = self.page('inventory', q=query, **{'on-hand': self.product.pk})
+        self.assertTrue(self.row(page)['stock_open'])
+        self.assertFalse(page.context['receipt_open'])
+        self.assertContains(page, f'action="{reverse("portal:inventory-on-hand", args=[self.product.pk])}"')
+        before = StockMovement.objects.count()
+        response = self.update('87', reason='Practice administrator counted the shelf',
+                               token=self.row(page)['stock_context'], q=query)
+        self.assertEqual(response.status_code, 302)
+        target = urlsplit(response['Location'])
+        self.assertEqual(target.path, reverse('portal:inventory'))
+        self.assertEqual(parse_qs(target.query), {'q': [query]})
+        self.assertEqual((self.balance(), StockMovement.objects.count()), (87, before + 1))
+        movement = StockMovement.objects.filter(product=self.product).latest('pk')
+        self.assertEqual((movement.quantity, movement.actor, movement.reason),
+                         (-13, self.admin, 'Practice administrator counted the shelf'))
+        event = AuditEvent.objects.get(action='inventory.stock_adjusted')
+        self.assertEqual((event.actor, event.metadata['before'], event.metadata['after']), (self.admin, 100, 87))
 
     def test_counts_increase_decrease_and_zero_append_adjustments_and_preserve_search(self):
         original = list(StockMovement.objects.order_by('pk').values())
@@ -158,12 +185,15 @@ class InventoryStockAdjustmentTests(OperationsPortalFixture):
         self.assertEqual((row['on_hand'], row['reserved'], row['available'], row['shortage']), (2, 4, -2, 2))
         self.assertEqual((list(Shipment.objects.order_by('pk').values()), list(shipment.items.values())), before)
 
-    def test_endpoint_enforces_current_super_admin_foreign_product_login_and_csrf(self):
+    def test_endpoint_enforces_authorised_roles_signed_actor_foreign_product_login_and_csrf(self):
         token = self.row(self.page('inventory'))['stock_context']
         self.assertEqual(self.update('90', token=token, product=self.beta_product).status_code, 404)
-        for actor in (self.admin, self.doctor, self.patient_user):
+        for actor in (self.doctor, self.patient_user):
             self.login(actor)
             self.assertEqual(self.update('90', token=token).status_code, 403)
+        # A newly authorised administrator still cannot submit a Super Admin's form.
+        self.login(self.admin)
+        self.assertEqual(self.update('90', token=token).status_code, 400)
         self.login(self.super_admin)
         CompanyMembership.objects.filter(company=self.company, user=self.super_admin).update(is_active=False)
         self.assertEqual(self.update('90', token=token).status_code, 403)
@@ -174,6 +204,18 @@ class InventoryStockAdjustmentTests(OperationsPortalFixture):
         self.login(self.super_admin, client=client)
         self.assertEqual(client.post(reverse('portal:inventory-on-hand', args=[self.product.pk]),
             {'quantity': '90', 'reason': 'Count', 'workflow_context': token}).status_code, 403)
+        self.assertEqual(self.balance(), 100)
+
+    def test_practice_admin_form_does_not_authorise_a_revoked_or_demoted_membership(self):
+        self.login(self.admin)
+        token = self.row(self.page('inventory'))['stock_context']
+        membership = CompanyMembership.objects.get(company=self.company, user=self.admin)
+        before = StockMovement.objects.count(), AuditEvent.objects.count()
+        CompanyMembership.objects.filter(pk=membership.pk).update(is_active=False)
+        self.assertEqual(self.update('90', token=token).status_code, 403)
+        CompanyMembership.objects.filter(pk=membership.pk).update(is_active=True, role='doctor')
+        self.assertEqual(self.update('90', token=token).status_code, 403)
+        self.assertEqual((StockMovement.objects.count(), AuditEvent.objects.count()), before)
         self.assertEqual(self.balance(), 100)
 
     def test_switching_practice_rejects_previous_context(self):

@@ -160,30 +160,55 @@ class StockOnHandAdjustmentTests(OperationsFixture):
         self.assertEqual(self.row()['on_hand'], 105)
         self.assertEqual(self.snapshot(), before)
 
-    def test_only_active_practice_super_admin_can_correct_stock_or_replay(self):
-        PracticeSettings.objects.filter(company=self.company).update(doctors_ship=True)
-        self.adjust(90, submission_key='restricted-replay')
+    def test_practice_admin_can_correct_stock_with_an_audit_and_replay_without_reapplying(self):
+        revision = self.row()['stock_revision']
+        movement = self.adjust(90, actor=self.admin, reason='Practice administrator shelf count',
+                               expected_revision=revision, submission_key='practice-admin-count')
+        self.assertEqual((movement.company, movement.product, movement.actor, movement.quantity),
+                         (self.company, self.product, self.admin, -10))
+        audit = self.audits().get()
+        self.assertEqual((audit.company, audit.actor, audit.target_type, audit.target_id),
+                         (self.company, self.admin, 'care.medicationproduct', str(self.product.pk)))
+        self.assertEqual(audit.metadata, {'before': 100, 'after': 90, 'product_id': self.product.pk,
+            'reason': 'Practice administrator shelf count', 'submission_key': 'practice-admin-count',
+            'movement_id': movement.pk})
+        receive_stock(company=self.company, actor=self.admin, product=self.product, quantity=5)
         before = self.snapshot()
-        for actor in (self.admin, self.doctor, self.patient_user, self.beta_admin):
-            with self.subTest(actor=actor.pk), self.assertRaises(PermissionDenied):
-                self.adjust(80, actor=actor)
-        CompanyMembership.objects.filter(company=self.company, user=self.super_admin).update(is_active=False)
-        with self.assertRaises(PermissionDenied):
-            self.adjust(90, submission_key='restricted-replay')
+        replayed = self.adjust(90, actor=self.admin, reason='Practice administrator shelf count',
+                               expected_revision=revision, submission_key='practice-admin-count')
+        self.assertEqual(replayed.pk, movement.pk)
+        self.assertEqual(self.row()['on_hand'], 95)
         self.assertEqual(self.snapshot(), before)
 
-    def test_inactive_actor_or_company_cannot_correct_stock(self):
-        self.super_admin.is_active = False
-        self.super_admin.save(update_fields=('is_active',))
+    def test_only_active_practice_administrators_or_super_admins_can_correct_stock_or_replay(self):
+        PracticeSettings.objects.filter(company=self.company).update(doctors_ship=True)
         before = self.snapshot()
-        with self.assertRaises(PermissionDenied):
-            self.adjust(80)
-        self.super_admin.is_active = True
-        self.super_admin.save(update_fields=('is_active',))
+        for actor in (self.doctor, self.patient_user, self.other_user, self.beta_admin):
+            with self.subTest(actor=actor.pk), self.assertRaises(PermissionDenied):
+                self.adjust(80, actor=actor)
+        self.assertEqual(self.snapshot(), before)
+        for actor in (self.admin, self.super_admin):
+            key = f'restricted-replay-{actor.pk}'
+            self.adjust(90, actor=actor, submission_key=key)
+            before = self.snapshot()
+            CompanyMembership.objects.filter(company=self.company, user=actor).update(is_active=False)
+            with self.subTest(inactive_actor=actor.pk), self.assertRaises(PermissionDenied):
+                self.adjust(90, actor=actor, submission_key=key)
+            self.assertEqual(self.snapshot(), before)
+
+    def test_inactive_actor_or_company_cannot_correct_stock(self):
+        before = self.snapshot()
+        for actor in (self.admin, self.super_admin):
+            # A caller holding an old active User instance cannot bypass current account state.
+            type(actor).objects.filter(pk=actor.pk).update(is_active=False)
+            with self.subTest(inactive_actor=actor.pk), self.assertRaises(PermissionDenied):
+                self.adjust(80, actor=actor)
+            type(actor).objects.filter(pk=actor.pk).update(is_active=True)
         self.company.is_active = False
         self.company.save(update_fields=('is_active',))
-        with self.assertRaises(PermissionDenied):
-            self.adjust(80)
+        for actor in (self.admin, self.super_admin):
+            with self.subTest(inactive_company_actor=actor.pk), self.assertRaises(PermissionDenied):
+                self.adjust(80, actor=actor)
         self.assertEqual(self.snapshot(), before)
 
     def test_foreign_or_missing_product_is_rejected_without_writes(self):
