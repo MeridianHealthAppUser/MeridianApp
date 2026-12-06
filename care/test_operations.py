@@ -228,18 +228,34 @@ class ShipmentOperationsTests(OperationsFixture):
         with self.assertRaises(ValidationError):
             self.ready(shipment)
 
-    def test_explicit_product_auth_and_shared_group_cap_never_infer_permission_for_other_strength(self):
-        self.product.allowance_group = 'shared-clinical-cap'
-        self.product.save()
+    def test_each_product_requires_its_own_authorization_and_has_its_own_supply_limit(self):
         second = MedicationProduct.objects.create(company=self.company, name='Second strength', strength='Dose B',
-                                                  price=100, allowance_group='shared-clinical-cap')
+                                                  price=100)
         self.assertEqual(product_allowance(self.patient, second)[1], 0)
         TreatmentAuthorization.objects.create(company=self.company, patient=self.patient, product=second,
             prescribed_by=self.doctor, max_dose='Second explicit dose', quantity_per_cycle=3,
             starts_on=self.today, expires_on=self.today + timedelta(days=90))
         self.shipment(quantity=2)
+        self.assertEqual(product_allowance(self.patient, second)[1], 3)
+        self.assertEqual(product_allowance(self.patient, self.product)[1], 2)
+        self.shipment(product=second, quantity=2)
         self.assertEqual(product_allowance(self.patient, second)[1], 1)
-        self.assertEqual(product_allowance(self.patient, self.product)[1], 1)
+        self.assertEqual(product_allowance(self.patient, self.product)[1], 2)
+
+    def test_parcel_checks_products_separately_and_combines_repeated_product_lines(self):
+        second = MedicationProduct.objects.create(company=self.company, name='Second strength', strength='Dose B', price=100)
+        TreatmentAuthorization.objects.create(company=self.company, patient=self.patient, product=second,
+            prescribed_by=self.doctor, max_dose='Second explicit dose', quantity_per_cycle=3,
+            starts_on=self.today, expires_on=self.today + timedelta(days=90))
+        shipment = self.shipment(quantity=4)
+        ShipmentItem.objects.create(company=self.company, shipment=shipment, product=second,
+                                    quantity=3, dose='Second explicit dose')
+        self.assertEqual(self.ready(shipment).status, 'ready')
+
+        ShipmentItem.objects.create(company=self.company, shipment=shipment, product=second,
+                                    quantity=1, dose='Second explicit dose')
+        with self.assertRaisesMessage(ValidationError, 'remaining authorised quantity'):
+            self.ready(shipment)
 
     def test_allowance_windows_anchor_to_plan_and_cancelled_or_foreign_shipments_do_not_consume(self):
         start, end = allowance_window(self.patient, self.auth, self.today)

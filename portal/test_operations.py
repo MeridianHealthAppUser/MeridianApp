@@ -52,7 +52,7 @@ class OperationsPortalFixture(OperationsFixture):
 
     def product_data(self, **extra):
         return {'name': 'New catalogue product', 'strength': 'Product variant', 'category': 'other',
-                'price': '120.00', 'description': '', 'allowance': '', 'allowance_group': '',
+                'price': '120.00', 'description': '', 'allowance': '',
                 'requires_authorisation': 'on', 'requires_cold_chain': 'on', 'is_active': 'on', **extra}
 
     def basket(self):
@@ -123,12 +123,12 @@ class OperationsPortalTests(OperationsPortalFixture):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(MedicationProduct.objects.get(name='New catalogue product').company, self.company)
 
-    def test_product_add_and_edit_forms_hide_cold_chain_and_compounding_controls(self):
+    def test_product_add_and_edit_forms_omit_removed_catalogue_controls(self):
         self.login(self.super_admin)
         for name, args in (('ops-product-create', None), ('ops-product-detail', [self.product.pk])):
             response = self.page(name, args)
             with self.subTest(page=name):
-                for field in ('requires_cold_chain', 'is_compounded'):
+                for field in ('requires_cold_chain', 'is_compounded', 'allowance_group'):
                     self.assertNotIn(field, response.context['form'].fields)
                     self.assertNotContains(response, f'name="{field}"')
 

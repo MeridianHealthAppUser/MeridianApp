@@ -431,7 +431,6 @@ class MedicationProduct(CompanyScopedModel):
     is_active = models.BooleanField(default=True)
     requires_cold_chain = models.BooleanField(default=True)
     is_compounded = models.BooleanField(default=False)
-    allowance_group = models.CharField(max_length=80, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=('company', 'name', 'strength'), name='unique_product_strength_per_company')]

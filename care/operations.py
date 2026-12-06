@@ -128,15 +128,7 @@ def product_allowance(patient, product, *, on_date=None, exclude_shipment=None, 
     authorization = current_product_authorization(patient, product, on_date)
     if authorization is None:
         return None, 0, 'A current doctor authorisation for this product is required.'
-    group = MedicationProduct.objects.filter(company_id=patient.company_id)
-    group = group.filter(allowance_group=product.allowance_group) if product.allowance_group else group.filter(pk=product.pk)
     cap = authorization.quantity_per_cycle
-    if product.allowance_group:
-        authorizations = TreatmentAuthorization.objects.filter(
-            company_id=patient.company_id, patient=patient, product__in=group, status='active',
-            starts_on__lte=on_date, expires_on__gte=on_date,
-        ).select_related('company', 'patient', 'product', 'prescribed_by')
-        cap = min([cap, *(a.quantity_per_cycle for a in authorizations if authorization_is_current(a, on_date))])
     start, end = allowance_window(patient, authorization, on_date)
     dispatched = (Shipment.Status.DISPATCHED, Shipment.Status.DELIVERED)
     # Actual supply consumes the actual dispatch cycle, not an editable/planned
@@ -148,7 +140,7 @@ def product_allowance(patient, product, *, on_date=None, exclude_shipment=None, 
                         (~Q(shipment__status__in=dispatched) | Q(shipment__dispatched_at__isnull=True)))
     items = ShipmentItem.objects.filter(
         company_id=patient.company_id, shipment__company_id=patient.company_id,
-        shipment__patient=patient, product__in=group,
+        shipment__patient=patient, product=product,
     ).filter(supplied_in_window | planned_in_window).exclude(shipment__status=Shipment.Status.CANCELLED)
     if exclude_shipment:
         items = items.exclude(shipment=exclude_shipment)
@@ -157,7 +149,7 @@ def product_allowance(patient, product, *, on_date=None, exclude_shipment=None, 
                                              status=PharmacyOrder.Status.SUBMITTED)
     if exclude_order:
         requested = requested.exclude(pk=exclude_order.pk)
-    requested_quantity = requested.filter(items__product__in=group).aggregate(total=Sum('items__quantity'))['total'] or 0
+    requested_quantity = requested.filter(items__product=product).aggregate(total=Sum('items__quantity'))['total'] or 0
     return authorization, max(0, cap - used - requested_quantity), ''
 
 
@@ -196,7 +188,7 @@ def shipment_hold_reason(shipment, on_date=None):
     items = list(shipment.items.select_related('product'))
     if not items:
         return 'Add at least one product before preparing a shipment.'
-    grouped = defaultdict(int)
+    quantities = defaultdict(int)
     for item in items:
         if item.company_id != shipment.company_id or item.product.company_id != shipment.company_id or not item.product.is_active:
             return 'A shipment product is inactive or belongs to another practice.'
@@ -210,9 +202,8 @@ def shipment_hold_reason(shipment, on_date=None):
             return reason
         if auth and item.dose != auth.max_dose:
             return 'The recorded dose does not match the current explicit doctor authorisation.'
-        key = ('group', item.product.allowance_group) if item.product.allowance_group else ('product', item.product_id)
-        grouped[key] += item.quantity
-        if grouped[key] > remaining:
+        quantities[item.product_id] += item.quantity
+        if quantities[item.product_id] > remaining:
             return 'This shipment exceeds the remaining authorised quantity for the supply cycle.'
     return ''
 

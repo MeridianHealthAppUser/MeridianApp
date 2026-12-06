@@ -96,7 +96,7 @@ External prescribing and Zoom aren't connected. Payments run through the sandbox
 7. Delivery addresses: patients add theirs when they start their subscription, and can change it under Profile or Billing and payments. The practice team can enter or change it from the patient's parcel row. A parcel uses the address it was locked with.
 8. Who ships: Practice Admins and Super Admins. Doctors don't (Practice settings no longer offers it), and a parcel always waits for its payment.
 
-Invalid authorisations hold unshipped parcels, never rewrite dispatched history. Shared allowance groups combine quantities but do not imply authorisation for other products or doses.
+Invalid authorisations hold unshipped parcels, never rewrite dispatched history. Prescription quantities are checked against the prescribed product's own allowance and supply period.
 
 ## Suppliers and purchase orders
 

@@ -79,18 +79,21 @@ class PharmacyRequestTests(OperationsFixture):
         with self.assertRaises(ValidationError):
             self.basket(product=unknown)
 
-    def test_grouped_authorized_products_share_the_lowest_explicit_quantity_cap(self):
-        self.product.allowance_group = 'combined'
-        self.product.save()
-        second = MedicationProduct.objects.create(company=self.company, name='Explicit alternative', price=100, allowance_group='combined')
+    def test_basket_checks_each_products_own_authorized_quantity(self):
+        second = MedicationProduct.objects.create(company=self.company, name='Explicit alternative', price=100)
         TreatmentAuthorization.objects.create(company=self.company, patient=self.patient, product=second,
             prescribed_by=self.doctor, max_dose='Alternative clinician instruction', quantity_per_cycle=3,
             starts_on=self.today, expires_on=self.today + timedelta(days=100))
-        self.basket(quantity=2)
+        self.basket(quantity=4)
         with self.assertRaises(ValidationError):
-            self.basket(product=second, quantity=2)
-        order = self.basket(product=second, quantity=1)
-        self.assertEqual(order.items.count(), 2)
+            self.basket(product=second, quantity=4)
+        order = self.basket(product=second, quantity=3)
+        self.assertEqual(dict(order.items.values_list('product_id', 'quantity')), {
+            self.product.pk: 4, second.pk: 3,
+        })
+        self.submit(order)
+        self.assertEqual(product_allowance(self.patient, self.product)[1], 0)
+        self.assertEqual(product_allowance(self.patient, second)[1], 0)
 
     def test_submission_requires_confirmation_fresh_revision_complete_address_and_no_card_fields(self):
         order = self.basket()
@@ -207,15 +210,16 @@ class PharmacyRequestTests(OperationsFixture):
         with self.assertRaises(PermissionDenied):
             accept_order(order=beta_order, actor=self.admin, scheduled_for=self.today, confirm=True)
 
-    def test_numeric_named_allowance_group_does_not_collide_with_unrelated_product_primary_key(self):
-        second = MedicationProduct.objects.create(company=self.company, name='Independent cap', price=100,
-                                                  allowance_group=str(self.product.pk))
+    def test_submitted_request_only_reserves_the_requested_product(self):
+        second = MedicationProduct.objects.create(company=self.company, name='Independent cap', price=100)
         TreatmentAuthorization.objects.create(company=self.company, patient=self.patient, product=second,
             prescribed_by=self.doctor, max_dose='Independent clinician instruction', quantity_per_cycle=4,
             starts_on=self.today, expires_on=self.today + timedelta(days=100))
-        self.basket(quantity=3)
-        order = self.basket(product=second, quantity=3)
-        self.assertEqual(order.items.count(), 2)
+        self.submit(self.basket(quantity=3))
+        self.assertEqual(product_allowance(self.patient, self.product)[1], 1)
+        self.assertEqual(product_allowance(self.patient, second)[1], 4)
+        order = self.basket(product=second, quantity=4)
+        self.assertEqual(order.items.get().quantity, 4)
 
     def test_inactive_patient_blocks_basket_and_inactive_account_cannot_cancel_existing_order(self):
         order = self.submit()

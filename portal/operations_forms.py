@@ -17,10 +17,10 @@ from .filter_menus import TickedChoiceField
 class ProductForm(forms.ModelForm):
     class Meta:
         model = MedicationProduct
-        fields = ('name', 'strength', 'description', 'category', 'price', 'allowance', 'allowance_group',
+        fields = ('name', 'strength', 'description', 'category', 'price', 'allowance',
                   'requires_authorisation', 'is_active')
         widgets = {'description': forms.Textarea(attrs={'rows': 3})}
-        labels = {'is_active': 'Active in the catalogue', 'allowance_group': 'Shared allowance group (optional)'}
+        labels = {'is_active': 'Active in the catalogue'}
 
     def __init__(self, *args, company, **kwargs):
         super().__init__(*args, **kwargs)
@@ -31,7 +31,6 @@ class ProductForm(forms.ModelForm):
             self.fields['is_active'].disabled = True
             self.initial['is_active'] = self.instance.is_active
             self.fields['is_active'].help_text = 'Use Archive product or Restore product above to confirm a status change.'
-        self.fields['allowance_group'].help_text = 'Products in this group share a quantity allowance. Each product still requires its own explicit authorisation.'
         self.fields['strength'].help_text = 'For a main medicine, the pen: e.g. 0.25 mg. The doses a doctor prescribes are kept below the products.'
 
     def clean_price(self):
@@ -39,9 +38,6 @@ class ProductForm(forms.ModelForm):
         if value < 0:
             raise ValidationError('The price cannot be negative.')
         return value
-
-    def clean_allowance_group(self):
-        return self.cleaned_data['allowance_group'].strip().casefold()
 
     def clean(self):
         data = super().clean()
@@ -59,7 +55,7 @@ class ProductForm(forms.ModelForm):
             raise ValidationError('This practice already has a product with this name and strength.')
         if self.instance.pk and (self.instance.authorizations.exists() or self.instance.shipment_items.exists()
                                 or self.instance.order_items.exists()):
-            locked_fields = {'name', 'strength', 'category', 'requires_authorisation', 'allowance_group'}
+            locked_fields = {'name', 'strength', 'category', 'requires_authorisation'}
             if locked_fields.intersection(self.changed_data):
                 raise ValidationError('This product has clinical/supply history. Create a new product for medicine, strength or safety-rule changes. Price, description and visibility remain editable.')
         return data

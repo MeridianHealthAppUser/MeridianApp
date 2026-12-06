@@ -29,7 +29,7 @@ def _patient_context(company, patient, actor):
 
 
 def _check_items(order, *, extra_product=None, extra_quantity=None, on_date=None):
-    grouped = defaultdict(int)
+    quantities = defaultdict(int)
     products = list(order.items.select_related('product'))
     if extra_product is not None:
         products = [item for item in products if item.product_id != extra_product.pk]
@@ -43,9 +43,8 @@ def _check_items(order, *, extra_product=None, extra_quantity=None, on_date=None
         _, remaining, reason = product_allowance(order.patient, product, exclude_order=order, on_date=on_date)
         if reason:
             raise ValidationError(f'{product}: {reason}')
-        group = ('group', product.allowance_group) if product.allowance_group else ('product', product.pk)
-        grouped[group] += item.quantity
-        if grouped[group] > remaining:
+        quantities[product.pk] += item.quantity
+        if quantities[product.pk] > remaining:
             raise ValidationError(f'{product}: your request exceeds the remaining supply allowance ({remaining}).')
 
 
