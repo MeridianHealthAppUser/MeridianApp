@@ -127,7 +127,7 @@ class SinglePracticeBoundaryTests(TestCase):
         self.assertEqual(Patient.objects.filter(user=self.patient_user).count(), 2)
 
     def test_clinical_and_operations_service_guards_reject_disabled_practice(self):
-        from care.availability import _lock_own_doctor
+        from care.availability import _lock_diary
         from care.clinical import _lock_context, _require_doctor
         from care.operations import require_operations_actor
         from care.patient_care import _own_active_patient
@@ -141,7 +141,7 @@ class SinglePracticeBoundaryTests(TestCase):
             lambda: _own_active_patient(self.other, self.hidden_patient, self.patient_user),
             lambda: _lock_practice(self.other, self.hidden_user),
             lambda: _staff_membership(self.other, self.doctor),
-            lambda: _lock_own_doctor(self.other, self.doctor, self.doctor),
+            lambda: _lock_diary(self.other, self.doctor, self.doctor),
         )
         for check in checks:
             with self.subTest(check=check), self.assertRaises(PermissionDenied):

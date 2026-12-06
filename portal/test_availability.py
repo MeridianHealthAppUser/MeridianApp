@@ -62,9 +62,9 @@ class AvailabilityPortalTests(TestCase):
         request.user = actor or self.doctor
         return make_schedule_context(request, company or self.company, clinician or self.doctor)
 
-    def pattern_data(self):
+    def pattern_data(self, **token):
         data = {
-            'schedule_context': self.token(),
+            'schedule_context': self.token(**token),
             'pattern-TOTAL_FORMS': '7', 'pattern-INITIAL_FORMS': '7',
             'pattern-MIN_NUM_FORMS': '7', 'pattern-MAX_NUM_FORMS': '7',
         }
@@ -138,14 +138,12 @@ class AvailabilityPortalTests(TestCase):
                 self.assertEqual(browser.post(url, data).status_code, 403)
         self.assertEqual(self.mutation_snapshot(), before)
 
-    def test_admins_cannot_set_a_working_pattern_and_patients_cannot_change_availability(self):
+    def test_practice_admins_cannot_set_a_working_pattern_and_patients_cannot_change_availability(self):
         leave = self.leave()
         before = self.mutation_snapshot()
-        for user in (self.admin, self.super_admin):
-            self.login(user)
-            with self.subTest(user=user.email):
-                url = f'{reverse("portal:availability-working-pattern")}?clinician={self.doctor.pk}'
-                self.assertEqual(self.client.post(url, self.pattern_data()).status_code, 403)
+        self.login(self.admin)
+        url = f'{reverse("portal:availability-working-pattern")}?clinician={self.doctor.pk}'
+        self.assertEqual(self.client.post(url, self.pattern_data()).status_code, 403)
         self.login(self.patient_user)
         for url, data in (
             (reverse('portal:availability-working-pattern'), self.pattern_data()),
@@ -156,6 +154,29 @@ class AvailabilityPortalTests(TestCase):
         ):
             with self.subTest(user='patient', url=url):
                 self.assertEqual(self.client.post(url, data).status_code, 403)
+        self.assertEqual(self.mutation_snapshot(), before)
+
+    def test_super_admin_saves_the_chosen_doctors_working_hours(self):
+        self.login(self.super_admin)
+        query = f'?date={self.monday.isoformat()}&clinician={self.doctor.pk}&section=availability'
+        response = self.client.post(reverse('portal:availability-working-pattern') + query,
+                                    self.pattern_data(actor=self.super_admin))
+        self.assert_schedule_redirect(response, day=self.monday)
+        self.assertEqual(parse_qs(urlsplit(response.url).query)['clinician'], [str(self.doctor.pk)])
+        rows = DoctorWorkingPattern.objects.filter(company=self.company)
+        self.assertEqual(set(rows.values_list('clinician_id', flat=True)), {self.doctor.pk})
+        self.assertEqual(rows.filter(is_working=True).count(), 5)
+        self.assertEqual(AuditEvent.objects.get(action='availability.pattern_updated').actor_id, self.super_admin.pk)
+        page = self.client.get(response.url)
+        self.assertContains(page, f"{self.doctor.titled_name}&#x27;s regular working hours have been saved.")
+        # Without choosing a clinician there is no diary to change; a token for another doctor is refused.
+        DoctorWorkingPattern.objects.all().delete()
+        before = self.mutation_snapshot()
+        self.assertEqual(self.client.post(reverse('portal:availability-working-pattern'),
+                                          self.pattern_data(actor=self.super_admin)).status_code, 403)
+        response = self.client.post(reverse('portal:availability-working-pattern') + query,
+                                    self.pattern_data(actor=self.super_admin, clinician=self.colleague))
+        self.assertEqual(response.status_code, 200)
         self.assertEqual(self.mutation_snapshot(), before)
 
     def test_super_admins_manage_days_off_and_special_days_for_the_chosen_doctor(self):
@@ -457,17 +478,17 @@ class AvailabilityPortalTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="schedule_context"')
         self.assertEqual(self.mutation_snapshot(), before)
-        # Super Admins add leave and special days for the doctor they choose; practice administrators only read them.
-        for user, manages_days in ((self.admin, False), (self.super_admin, True)):
+        # Super Admins set working hours, leave and special days for the doctor they choose (6 Dec 2026); practice
+        # administrators only read them.
+        for user, manages in ((self.admin, False), (self.super_admin, True)):
             self.login(user)
             response = self.client.get(reverse('portal:staff-schedule'), {'date': self.monday.isoformat(), 'clinician': self.doctor.pk,
                                                                           'section': 'availability'})
             self.assertEqual(response.status_code, 200)
-            self.assertFalse(response.context['can_manage_availability'])
-            self.assertEqual(response.context['can_manage_days'], manages_days)
-            self.assertNotContains(response, f'action="{reverse("portal:availability-working-pattern")}')
-            for name in ('availability-time-off-create', 'availability-special-day-set'):
-                (self.assertContains if manages_days else self.assertNotContains)(response, f'action="{reverse(f"portal:{name}")}')
+            self.assertEqual(response.context['can_manage_availability'], manages)
+            self.assertEqual(response.context['can_manage_days'], manages)
+            for name in ('availability-working-pattern', 'availability-time-off-create', 'availability-special-day-set'):
+                (self.assertContains if manages else self.assertNotContains)(response, f'action="{reverse(f"portal:{name}")}')
 
     def test_existing_booking_is_not_moved_when_doctor_adds_time_off(self):
         appointment = Appointment.objects.create(

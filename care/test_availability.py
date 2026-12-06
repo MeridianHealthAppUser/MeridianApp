@@ -98,16 +98,26 @@ class DoctorAvailabilityTests(AvailabilityTestData, TestCase):
         with self.assertRaises(ValidationError):
             self.assert_allowed(self.at(10), company=self.beta)
 
-    def test_only_active_self_doctor_may_change_a_working_pattern(self):
-        for actor in (self.colleague, self.admin, self.super_admin, self.patient_user):
+    def test_only_the_active_doctor_or_a_super_admin_may_change_a_working_pattern(self):
+        beta_super = get_user_model().objects.create_user(email='availability-beta-super@example.test')
+        CompanyMembership.objects.create(company=self.beta, user=beta_super, role=CompanyMembership.Role.SUPER_ADMIN)
+        # Practice administrators only read working hours; a Super Admin of another practice can't change them here.
+        for actor in (self.colleague, self.admin, beta_super, self.patient_user):
             with self.subTest(actor=actor.email):
                 with self.assertRaises(PermissionDenied):
                     self.pattern(actor=actor)
         self.assertFalse(DoctorWorkingPattern.objects.exists())
         self.assertFalse(AuditEvent.objects.exists())
+        # A Super Admin sets the doctor's working hours (6 Dec 2026); the audit names the Super Admin.
+        self.pattern(actor=self.super_admin)
+        self.assertEqual(set(DoctorWorkingPattern.objects.values_list('clinician_id', flat=True)), {self.doctor.pk})
+        self.assert_allowed(self.at(10))
+        event = AuditEvent.objects.get(action='availability.pattern_updated')
+        self.assertEqual(event.actor_id, self.super_admin.pk)
         CompanyMembership.objects.filter(company=self.company, user=self.doctor).update(is_active=False)
-        with self.assertRaises(PermissionDenied):
-            self.pattern()
+        for actor in (self.doctor, self.super_admin):
+            with self.subTest(actor=actor.email, doctor='inactive'), self.assertRaises(PermissionDenied):
+                self.pattern(actor=actor)
 
     def test_invalid_or_incomplete_week_is_rejected_atomically(self):
         self.pattern()

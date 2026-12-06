@@ -1,4 +1,5 @@
-"""Doctors set their own working pattern; days off and special days are theirs or a practice administrator's."""
+"""A doctor's regular working hours, days off and special days are theirs or a Super Admin's to change; practice
+administrators only read them."""
 
 from datetime import date, time, timedelta
 from urllib.parse import urlencode
@@ -58,10 +59,10 @@ def _day_range(entry):
 
 def schedule_availability_context(request, company, membership, clinician, selected_date, mode, section='bookings'):
     """No mutations during a schedule GET, including availability generation."""
-    # The working pattern is the doctor's own; days off and special days may also be set by a Super Admin. Practice
-    # administrators only read them.
-    can_manage = bool(clinician and clinician.pk == request.user.pk and membership.is_clinician)
-    can_manage_days = bool(clinician and (can_manage or membership.role == membership.Role.SUPER_ADMIN))
+    # Regular working hours, days off and special days: the doctor's own, or a Super Admin's for the clinician chosen
+    # in the Clinician list (6 Dec 2026). Practice administrators only read them.
+    own_clinician_diary = bool(clinician and clinician.pk == request.user.pk and membership.is_clinician)
+    can_manage = can_manage_days = bool(clinician and (own_clinician_diary or membership.role == membership.Role.SUPER_ADMIN))
     rows_by_day = {}
     for row in (DoctorWorkingPattern.objects.for_company(company).filter(clinician=clinician) if clinician else ()):
         rows_by_day.setdefault(row.weekday, []).append(row)
@@ -148,16 +149,11 @@ def schedule_availability_context(request, company, membership, clinician, selec
 class DoctorAvailabilityMixin(LoginRequiredMixin, StaffCompanyRequiredMixin):
     http_method_names = ('post',)
 
-    def require_own_diary(self):
-        if not self.membership.is_clinician:
-            raise PermissionDenied('Only a clinician can change their own working hours.')
-        self.diary = self.request.user
-
     def require_diary(self):
         """The doctor's own diary, or for a Super Admin the clinician chosen in the Clinician list. Practice
-        administrators read leave and special days but don't change them."""
+        administrators read working hours, leave and special days but don't change them."""
         if self.membership.role == CompanyMembership.Role.PRACTICE_ADMIN:
-            raise PermissionDenied('Leave and special days are read-only for practice administrators.')
+            raise PermissionDenied('Working hours, leave and special days are read-only for practice administrators.')
         if self.membership.is_admin:
             raw = self.request.GET.get('clinician', '')
             doctor = practice_doctors(self.company).filter(pk=int(raw)).first() if raw.isdigit() and len(raw) < 12 else None
@@ -167,7 +163,7 @@ class DoctorAvailabilityMixin(LoginRequiredMixin, StaffCompanyRequiredMixin):
         if self.membership.is_clinician:
             self.diary = self.request.user
             return self.diary
-        raise PermissionDenied('Choose a clinician in the Clinician list before changing their leave or special days.')
+        raise PermissionDenied('Choose a clinician in the Clinician list before changing their working hours, leave or special days.')
 
     def invalid(self, **overrides):
         from .staff_views import StaffScheduleView
@@ -186,20 +182,21 @@ class DoctorAvailabilityMixin(LoginRequiredMixin, StaffCompanyRequiredMixin):
 
 class WorkingPatternUpdateView(DoctorAvailabilityMixin, View):
     def post(self, request):
-        self.require_own_diary()
+        doctor = self.require_diary()
         formset = WorkingPatternFormSet(request.POST, prefix='pattern')
         context_error = None
         try:
-            validate_schedule_context(request, self.company, request.user)
+            validate_schedule_context(request, self.company, doctor)
         except ValidationError as error:
             context_error = ' '.join(error.messages)
         if not formset.is_valid() or context_error:
             return self.invalid(working_pattern_formset=formset, working_pattern_error=context_error)
         try:
-            save_working_pattern(company=self.company, clinician=request.user, actor=request.user, days=formset.days(), request=request)
+            save_working_pattern(company=self.company, clinician=doctor, actor=request.user, days=formset.days(), request=request)
         except ValidationError as error:
             return self.invalid(working_pattern_formset=formset, working_pattern_error=' '.join(error.messages))
-        messages.success(request, 'Your regular working hours have been saved. Existing appointments have not been changed.')
+        whose = 'Your' if doctor.pk == request.user.pk else f"{doctor.titled_name}'s"
+        messages.success(request, f'{whose} regular working hours have been saved. Existing appointments have not been changed.')
         return self.success()
 
 

@@ -38,23 +38,9 @@ class OpenTimeSlot:
         return self.clinician.pk
 
 
-def _lock_own_doctor(company, clinician, actor):
-    require_enabled_company(company)
-    # This is the same first lock acquired by booking/proposal acceptance.
-    if not getattr(actor, 'is_active', False) or actor.pk != clinician.pk:
-        raise PermissionDenied('Only the doctor can change their own availability.')
-    doctor = get_user_model().objects.select_for_update().get(pk=clinician.pk)
-    if not doctor.is_active or not CompanyMembership.objects.filter(
-        company=company, company__is_active=True, user=doctor,
-        clinician_type__in=CompanyMembership.CLINICIAN_TYPES, is_active=True,
-    ).exists():
-        raise PermissionDenied('You need an active clinician membership in this practice.')
-    return doctor
-
-
 def _lock_diary(company, clinician, actor):
-    """Days off and special days: the doctor themselves, or a Super Admin for any doctor here. Practice
-    administrators only read them."""
+    """Regular working hours, days off and special days: the doctor themselves, or a Super Admin for any doctor
+    here. Practice administrators only read them."""
     require_enabled_company(company)
     if not getattr(actor, 'is_active', False):
         raise PermissionDenied('An active practice staff account is required.')
@@ -79,7 +65,7 @@ def day_bounds(day):
 
 @transaction.atomic
 def save_working_pattern(*, company, clinician, actor, days, request=None):
-    doctor = _lock_own_doctor(company, clinician, actor)
+    doctor = _lock_diary(company, clinician, actor)
     if (
         not isinstance(days, (list, tuple)) or len(days) != 7
         or any(not isinstance(day, dict) or type(day.get('weekday')) is not int for day in days)
