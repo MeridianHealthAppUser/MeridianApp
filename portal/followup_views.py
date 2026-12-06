@@ -11,12 +11,13 @@ from django.template.defaultfilters import pluralize
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.decorators.cache import never_cache
 
 from urllib.parse import urlencode
 
-from care.followups import append_follow_up, confirm_called, resolve_help_request
+from care.followups import append_follow_up, confirm_called, resolve_help_request, waiting_calls
 from care.messaging import is_participant
 from care.models import AdministrativeFollowUp, CallbackRequest, HelpRequest, Lead, PatientSubscription
 from care.services import record_audit
@@ -90,15 +91,20 @@ class ResolveForm(forms.Form):
 
 
 def please_call(request, company):
-    """Please call, on the Leads tab: people who asked for a call at the end of the questionnaire, with its pages
-    keeping the rest of the address."""
-    page = Paginator(CallbackRequest.objects.for_company(company).filter(status=CallbackRequest.Status.OPEN),
-                     20).get_page(request.GET.get('call_page'))
-    for item in page:
-        item.called_context = make_workflow_context(request, company, 'callback-called', item)
+    """Please call, on the Leads tab: people who asked for a call at the end of the questionnaire and aren't patients
+    yet (a patient's call is a task), with its pages keeping the rest of the address."""
+    page = Paginator(waiting_calls(company), 20).get_page(request.GET.get('call_page'))
+    with_called_context(request, company, page)
     query = request.GET.copy()
     query.pop('call_page', None)
     return {'call_page': page, 'call_query': query.urlencode()}
+
+
+def with_called_context(request, company, calls):
+    """Each waiting call with the token its Confirm Called dialog posts (Leads, and a Super Admin's Overview)."""
+    for item in calls:
+        item.called_context = make_workflow_context(request, company, 'callback-called', item)
+    return calls
 
 
 class DropoutListView(AdminFollowUpView):
@@ -190,6 +196,10 @@ class CallbackCalledView(AdminFollowUpView):
             messages.success(request, f'Call to {item.name} confirmed and taken off the Please call list.')
         except ValidationError as error:
             messages.error(request, ' '.join(error.messages))
+        # Back where it was confirmed: Leads, or a Super Admin's Overview.
+        next_url = request.POST.get('next', '')
+        if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+            return redirect(next_url)
         return redirect(f"{reverse('portal:staff-leads')}#please-call-heading")
 
 

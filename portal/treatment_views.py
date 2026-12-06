@@ -70,7 +70,7 @@ STATUS_MESSAGES = {
 class AuthorizationListView(StaffClinicalView):
     http_method_names = ('get', 'head', 'options')
     nav_section = 'authorisations'
-    page_title = 'Treatment authorisations'
+    page_title = 'Treatment Authorisations'
     # Doctors too (James, 26 Nov 2026: a doctor's Authorisation history button led nowhere), with only the patients
     # whose records they can open.
 
@@ -178,7 +178,7 @@ def authorisation_listing(data, company, patients=None):
 
 class AuthorizationEditorView(StaffClinicalView):
     nav_section = 'authorisations'
-    page_title = 'Authorise treatment'
+    page_title = 'Authorise Treatment'
 
     def records(self, patient_pk=None, pk=None):
         if pk is None:
@@ -211,7 +211,7 @@ class AuthorizationEditorView(StaffClinicalView):
         )
         context.update(patient_action_context(self, patient, 'treatment',
             content_template='portal/includes/authorisation_form_content.html', stylesheets=('css/treatment.css', 'css/record_overview.css'),
-            title='Review and renew' if previous else 'Authorise treatment'))
+            title='Review and Renew' if previous else 'Authorise Treatment'))
         return render(request, 'portal/patient_workspace_action.html' if context.get('patient_workspace') else 'portal/treatment_authorisation_form.html', context, status=status)
 
     def get(self, request, patient_pk=None, pk=None):
@@ -246,7 +246,7 @@ def _state(authorization, replaced, revoke, today):
         return {'key': 'replaced', 'label': 'Replaced', 'tone': 'none', 'note': None}
     if authorization.status == TreatmentAuthorization.Status.CANCELLED:
         if revoke is not None:
-            by = f' by {revoke.actor.titled_name}' if revoke.actor_id else ''
+            by = f' by {revoke.actor.titled_name}' if revoke.actor else ''
             return {'key': 'revoked', 'label': 'Revoked', 'tone': 'cancelled', 'warning': True,
                     'note': f'Revoked on {timezone.localdate(revoke.created_at):%-d %b %Y}{by}, so it is no longer valid for dispensing.'}
         return {'key': 'cancelled', 'label': 'Cancelled', 'tone': 'cancelled', 'warning': True,
@@ -292,7 +292,7 @@ def authorization_state(company, authorization, replacement=None, today=None):
 class AuthorizationDetailView(StaffClinicalView):
     http_method_names = ('get', 'head', 'options')
     nav_section = 'authorisations'
-    page_title = 'Treatment authorisation'
+    page_title = 'Treatment Authorisation'
 
     def display(self, request, authorization, form=None, status=200):
         replacement_event = AuditEvent.objects.for_company(self.company).filter(
@@ -390,7 +390,7 @@ class SubscriptionTimelineView(LoginRequiredMixin, StaffCompanyRequiredMixin, Vi
     http_method_names = ('get', 'head', 'options')
 
     def get(self, request, pk):
-        from .patient_summary import treatment_timeline
+        from .patient_summary import prescription_changes, treatment_timeline
         from .patient_workspace import workspace_url
         from .record_access import require_record_view
 
@@ -403,9 +403,16 @@ class SubscriptionTimelineView(LoginRequiredMixin, StaffCompanyRequiredMixin, Vi
         if not back.startswith('/') or back.startswith('//') or not url_has_allowed_host_and_scheme(
                 back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
             back = reverse('portal:treatment-subscriptions') if self.membership.is_admin else workspace_url(plan.patient, 'treatment')
+        # Prescription changes, as the patient sees them (James, 28 Nov 2026): a decision on the timeline opens its card.
+        # Without scripts the timeline's page opens with them (?changes=1, ?change= outlining one), Close back to it.
+        page = f"{reverse('portal:subscription-timeline', args=[plan.pk])}?{urlencode({'return_to': back})}"
+        changes = request.GET.get('changes') == '1'
         context = dict(company=self.company, active_membership=self.membership, nav_section='subscriptions',
-                       timeline_plan=plan, timeline_return=back,
-                       timeline=treatment_timeline(self.company, plan.patient, plan.authorization) if plan.authorization_id else None)
+                       timeline_plan=plan, timeline_return=back, timeline_page=page, changes_url=f'{page}&changes=1',
+                       timeline=treatment_timeline(self.company, plan.patient, plan.authorization) if plan.authorization_id else None,
+                       prescription_changes=prescription_changes(self.company, plan.patient, plan.authorization, staff=True)
+                       if plan.authorization_id else [],
+                       changes_open=changes, changes_selected=request.GET.get('change', '') if changes else '')
         if request.GET.get('fragment') == '1':
             return render(request, 'portal/includes/staff_treatment_timeline.html', context)
         return render(request, 'portal/subscription_timeline.html', context)

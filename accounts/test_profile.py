@@ -185,7 +185,7 @@ class AccountProfileTests(TestCase):
         self.assertEqual(self.client.get(f'{self.url}{self.other.pk}/').status_code, 404)
 
     def test_staff_names_are_read_only_and_cannot_be_posted(self):
-        """Staff read their names here; a Super Admin keeps them in Users and roles."""
+        """Staff read their names here; a Super Admin keeps them in Users and Roles."""
         get_user_model().objects.filter(pk=self.doctor.pk).update(contact_number='082 441 7730', hpcsa_number='MP 0728145',
                                                                    note_signature='S. Example, MBChB')
         for user in (self.doctor, self.admin, self.super_admin):
@@ -204,13 +204,13 @@ class AccountProfileTests(TestCase):
                 self.assertNotEqual(user.first_name, 'Changed')
         self.login(self.doctor)
         response = self.client.get(self.url)
-        for value in ('082 441 7730', 'MP 0728145', 'HPCSA registration number', 'Your month to date'):
+        for value in ('082 441 7730', 'MP 0728145', 'HPCSA registration number', 'Your Month to Date'):
             self.assertContains(response, value)
         # Clinician-only rows and the month so far are not shown to a practice administrator.
         self.login(self.admin)
         response = self.client.get(self.url)
         self.assertNotContains(response, 'HPCSA registration number')
-        self.assertNotContains(response, 'Your month to date')
+        self.assertNotContains(response, 'Your Month to Date')
         self.assertFalse(AuditEvent.objects.filter(action='account.profile_updated').exists())
 
     def test_staff_title_shows_above_first_name_and_is_not_editable(self):

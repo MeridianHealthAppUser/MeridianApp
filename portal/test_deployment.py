@@ -57,3 +57,39 @@ class HealthCheckTests(TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('DJANGO_SECRET_KEY must be set', result.stderr)
+
+
+class ProductionLoggingTests(SimpleTestCase):
+    """With debug off, crashes and warnings reach stderr (DigitalOcean's runtime logs) once each, with their time,
+    level and source, in the web service and the scheduled jobs alike (go-live review, 3 Dec 2026)."""
+
+    code = (
+        'import logging, django; django.setup()\n'
+        'try:\n    raise RuntimeError("probe crash")\n'
+        'except RuntimeError:\n    logging.getLogger("django.request").error("Internal Server Error: /probe/", exc_info=True)\n'
+        'logging.getLogger("care.billing").warning("probe app warning")\n'
+        'logging.getLogger("care.billing").info("probe app detail")\n'
+    )
+
+    def run_production(self, prelude=''):
+        environment = {key: value for key, value in os.environ.items()
+                       if key not in ('PAYMENT_PROVIDER', 'PAYMENT_SANDBOX_IN_PRODUCTION', 'DJANGO_LOG_LEVEL')}
+        environment.update(DJANGO_DEBUG='false', DJANGO_SECRET_KEY='logging-test-only-' + 'x' * 40,
+                           DJANGO_SETTINGS_MODULE='config.settings', DATABASE_URL='sqlite:///unused-logging-test.sqlite3')
+        result = subprocess.run([sys.executable, '-c', prelude + self.code], env=environment,
+                                capture_output=True, text=True, check=True, timeout=20)
+        return result.stderr
+
+    def test_a_scheduled_job_logs_errors_with_their_source_and_traceback(self):
+        stderr = self.run_production()
+        self.assertRegex(stderr, r'\d{4}-\d\d-\d\d [\d:,]+ ERROR django\.request: Internal Server Error: /probe/')
+        self.assertIn('RuntimeError: probe crash', stderr)
+        self.assertRegex(stderr, r'WARNING care\.billing: probe app warning')
+        self.assertNotIn('probe app detail', stderr)
+
+    def test_the_web_service_under_daphne_logs_each_error_once(self):
+        # daphne sets up its own logging before it loads the app; the app's settings take over from it.
+        stderr = self.run_production('import logging; logging.basicConfig(level=logging.WARNING)\n')
+        self.assertEqual(stderr.count('Internal Server Error: /probe/'), 1)
+        self.assertEqual(stderr.count('probe app warning'), 1)
+        self.assertIn('WARNING care.billing: probe app warning', stderr)

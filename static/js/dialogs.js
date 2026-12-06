@@ -32,7 +32,8 @@
   document.querySelectorAll('dialog.app-dialog').forEach((dialog) => {
     if (typeof dialog.showModal !== 'function') return;
     lifecycle?.cleanup(() => { if (dialog.open) dialog.close(); });
-    dialog.querySelectorAll('[data-dialog-close]').forEach((button) => listen(button, 'click', (event) => {
+    // A dialog inside this one (Prescription changes over a subscription's timeline) closes only itself.
+    dialog.querySelectorAll('[data-dialog-close]').forEach((button) => button.closest('dialog') === dialog && listen(button, 'click', (event) => {
       event.preventDefault();
       dialog.close();
     }));

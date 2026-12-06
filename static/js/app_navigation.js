@@ -97,7 +97,7 @@
     const message = document.createElement('p');
     message.textContent = 'Your unsaved changes are still here. Return to the editor’s address to continue editing safely.';
     const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'console-button console-button--primary';
-    retry.textContent = 'Return to editor'; retry.addEventListener('click', restoreRenderedEntry);
+    retry.textContent = 'Return to Editor'; retry.addEventListener('click', restoreRenderedEntry);
     panel.append(message, retry);
     historyRecovery = { panel, wasInert: root().inert };
     root().inert = true;
@@ -229,7 +229,7 @@
     const box = document.createElement('section'); box.className = 'page-navigation-error'; box.dataset.navigationError = '';
     box.setAttribute('role', 'alert');
     const h1 = document.createElement('h1');
-    h1.textContent = status === 403 ? 'Access unavailable' : status === 404 ? 'Page not found' : 'We couldn’t load this page';
+    h1.textContent = status === 403 ? 'Access Unavailable' : status === 404 ? 'Page Not Found' : 'We Couldn’t Load This Page';
     const text = document.createElement('p');
     text.textContent = status === 403 ? 'Your account does not have access to this page.'
       : status === 404 ? 'This page is unavailable or its address has changed.' : 'Check your connection and try again.';
@@ -237,11 +237,11 @@
     const actions = document.createElement('div'); actions.className = 'page-navigation-error__actions';
     if (![401, 403, 404].includes(status)) {
       const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'console-button console-button--primary';
-      retry.dataset.navigationRetry = ''; retry.textContent = 'Try again';
+      retry.dataset.navigationRetry = ''; retry.textContent = 'Try Again';
       retry.addEventListener('click', () => navigate(url, { replace: true })); actions.append(retry);
     }
     const fallback = document.createElement('a'); const destination = new URL(url); destination.searchParams.set('__full', '1');
-    fallback.href = destination.href; fallback.dataset.nativeNavigation = ''; fallback.textContent = 'Open full page'; actions.append(fallback);
+    fallback.href = destination.href; fallback.dataset.nativeNavigation = ''; fallback.textContent = 'Open Full Page'; actions.append(fallback);
     box.append(actions); content.replaceChildren(box); h1.tabIndex = -1; h1.focus({ preventScroll: true });
     // Header/menu behavior remains available while a destination is in an error state.
     window.MeridianPages?.mount(document);
@@ -370,7 +370,7 @@
           if (current !== generation || !target.isConnected) return;
           target.removeAttribute('aria-busy');
           const text = document.createElement('p'); text.className = 'page-navigation-loading__label'; text.textContent = 'This section could not load.';
-          const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'console-button console-button--quiet'; retry.textContent = 'Try again';
+          const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'console-button console-button--quiet'; retry.textContent = 'Try Again';
           target.dataset.deferredFailed = '';
           retry.addEventListener('click', () => loadDeferred(current, target), { once: true });
           target.replaceChildren(text, retry);

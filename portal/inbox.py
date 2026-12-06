@@ -76,7 +76,7 @@ SEARCH_LENGTH = 100
 # A Super Admin's My messages (the default), the conversations they're in, and Other messages (?scope=other), the
 # rest of the practice's, which they may read without being in them (James, 20 Nov 2026). Everyone else only ever
 # sees their own.
-SCOPES = (('mine', 'My messages'), ('other', 'Other messages'))
+SCOPES = (('mine', 'My Messages'), ('other', 'Other Messages'))
 
 
 def inbox_scope(value, membership):

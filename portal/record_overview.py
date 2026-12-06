@@ -93,7 +93,7 @@ def clinical_log(company, patient, membership=None, viewer=None):
             continue
         revoked = event.action == 'treatment.revoke'
         entries.append({'id': f'stopped-{event.pk}', 'kind': 'prescription', 'at': event.created_at,
-                        'by': event.actor.titled_name if event.actor_id else '', 'tag': 'Prescription',
+                        'by': event.actor.titled_name if event.actor else '', 'tag': 'Prescription',
                         'text': f'Prescription {"revoked" if revoked else "paused"}: {prescription_label(authorization)}. '
                                 'The subscription is paused and parcels not yet sent are held.'
                                 + (' A new prescription restarts treatment.' if revoked else '')})

@@ -142,7 +142,7 @@
       }
     }
     if (opened && !document.hidden && announcement) {
-      announcement.textContent = 'Your meeting room is open. Use Open meeting room to join.';
+      announcement.textContent = 'Your meeting room is open. Use Open Meeting Room to join.';
     }
     scheduleExpiry();
   }

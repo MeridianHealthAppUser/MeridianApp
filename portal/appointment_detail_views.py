@@ -21,6 +21,7 @@ from care.availability import bookable_start_times, start_slots
 from care.forms import BOOKING_DURATIONS, AppointmentForm
 from care.widgets import QUARTER_HOUR_CHOICES
 from care.models import Appointment, ClinicalEncounter, MessageThread
+from care.patient_care import is_late_follow_up, staff_follow_up_warning
 from practices.models import Patient
 from .clinical_forms import ConsultationForm, make_clinical_context
 from .record_access import limit_patient_choices, limited_by_assignment, require_record_view
@@ -37,6 +38,8 @@ class BookingTimesForm(forms.Form):
     patient = forms.ModelChoiceField(queryset=None, required=False)
     # Change time: the appointment being moved doesn't block times near its own.
     appointment = forms.ModelChoiceField(queryset=None, required=False)
+    # A follow-up for a patient warns when it goes beyond what patients can book (care.patient_care).
+    type = forms.ChoiceField(choices=Appointment.Type.choices, required=False)
 
     def __init__(self, *args, company, **kwargs):
         super().__init__(*args, **kwargs)
@@ -58,18 +61,11 @@ def labelled_slots(slots, *, patient=False):
     return [dict(slot, label=SLOT_LABELS[slot['state']]) for slot in slots]
 
 
-# What a practice administrator books; six-month reviews and ad-hoc appointments are the clinician's (Dr Czech, 4 Nov 2026).
-PRACTICE_ADMIN_TYPES = (Appointment.Type.INITIAL, Appointment.Type.FOLLOW_UP)
-
-
 def staff_booking_form(company, *args, membership, **kwargs):
-    """The booking form as staff see it: no external meeting link, as the native video room is used, and for a
-    practice administrator, only initial consultations and follow-ups."""
+    """The booking form as staff see it: no external meeting link, as the native video room is used. Everyone books
+    initial consultations and follow-ups, the only types since 29 Nov 2026."""
     form = AppointmentForm(*args, company=company, **kwargs)
     form.fields['video_link'].widget = forms.HiddenInput()
-    if membership.role == membership.Role.PRACTICE_ADMIN:
-        field = form.fields['appointment_type']
-        field.choices = [(value, label) for value, label in field.choices if value in ('', *PRACTICE_ADMIN_TYPES)]
     return form
 
 
@@ -88,8 +84,11 @@ class BookingTimesView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
         times = bookable_start_times(company=self.company, clinician=data['clinician'], day=data['date'],
                                      duration_minutes=data['duration'], patient=data['patient'],
                                      exclude_appointment=data['appointment'])
+        warning = ''
+        if data['patient'] and data['type'] == Appointment.Type.FOLLOW_UP:
+            warning = staff_follow_up_warning(data['patient'], data['date'], exclude=data['appointment'])
         # The free times for the list, and the whole day for the grid that shows it.
-        return JsonResponse({'times': times, 'slots': labelled_slots(start_slots(
+        return JsonResponse({'times': times, 'warning': warning, 'slots': labelled_slots(start_slots(
             company=self.company, clinician=data['clinician'], day=data['date'], duration_minutes=data['duration'],
             free_times=times, exclude_appointment=data['appointment']))})
 
@@ -126,22 +125,26 @@ def can_record_attendance(membership, user, appointment, now=None):
 class AppointmentTimeForm(forms.Form):
     """Edit appointment (Change time until Nov 2026): the type, the length, and a date with one of the clinician's free
     quarter hours on it, all starting as the appointment is now, so changing only the type or length keeps its time
-    (19 Nov 2026). Same clinician and patient. A practice administrator chooses Initial consultation or Follow-up, as
-    when booking, or keeps the type it has. Without a type or length, as older forms send, they stay as they are."""
+    (19 Nov 2026). Same clinician and patient. Without a type or length, as older forms send, they stay as they are."""
 
     appointment_type = forms.ChoiceField(label='Appointment type', required=False, choices=Appointment.Type.choices)
     date = forms.DateField(label='Date', widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}))
     time = forms.ChoiceField(label='Time', choices=[('', 'Choose a time'), *QUARTER_HOUR_CHOICES])
     duration_minutes = forms.TypedChoiceField(label='Duration', required=False, coerce=int, empty_value=None,
                                               choices=[(minutes, f'{minutes} minutes') for minutes in BOOKING_DURATIONS])
+    # Moving a follow-up less than 24 hours before it (James, 3 Dec 2026): the patient asking for it uses that month's
+    # follow-up; the practice needing it doesn't. Shown, and needed for a new time, only then (late_follow_up).
+    asked_by = forms.ChoiceField(label='Who asked for this change?', required=False, widget=forms.RadioSelect,
+                                 choices=(('patient', 'The patient'), ('practice', 'The practice')))
 
     def __init__(self, *args, appointment, membership, **kwargs):
         super().__init__(*args, **kwargs)
         self.appointment = appointment
-        if membership.role == membership.Role.PRACTICE_ADMIN:
-            self.fields['appointment_type'].choices = [
-                (value, label) for value, label in Appointment.Type.choices
-                if value in PRACTICE_ADMIN_TYPES or value == appointment.appointment_type]
+        self.late_follow_up = is_late_follow_up(appointment)
+        self.late_month = f'{timezone.localtime(appointment.starts_at):%B}'
+        self.fields['asked_by'].choices = (
+            ('patient', f'The patient: it counts as their {self.late_month} follow-up, and another one that month is charged'),
+            ('practice', 'The practice: their follow-ups aren’t affected'))
         if appointment.duration_minutes not in BOOKING_DURATIONS:
             self.fields['duration_minutes'].choices = sorted(
                 [*self.fields['duration_minutes'].choices, (appointment.duration_minutes, f'{appointment.duration_minutes} minutes')])
@@ -150,13 +153,21 @@ class AppointmentTimeForm(forms.Form):
                             ('time', f'{local:%H:%M}'), ('duration_minutes', appointment.duration_minutes)):
             self.initial.setdefault(name, value)
 
+    def clean(self):
+        cleaned = super().clean()
+        if (self.late_follow_up and not cleaned.get('asked_by') and cleaned.get('date') and cleaned.get('time')
+                and self.starts_at() != self.appointment.starts_at):
+            self.add_error('asked_by', 'Say who asked for this change.')
+        return cleaned
+
     def starts_at(self):
         return timezone.make_aware(datetime.combine(self.cleaned_data['date'], time_of_day.fromisoformat(self.cleaned_data['time'])))
 
     def changes(self):
         """What reschedule_appointment changes: the time, and the type and length when they were sent."""
         return dict(starts_at=self.starts_at(), appointment_type=self.cleaned_data.get('appointment_type') or None,
-                    duration_minutes=self.cleaned_data.get('duration_minutes') or None)
+                    duration_minutes=self.cleaned_data.get('duration_minutes') or None,
+                    asked_by_patient={'patient': True, 'practice': False}.get(self.cleaned_data.get('asked_by')))
 
 
 class AppointmentStatusForm(forms.Form):
@@ -284,7 +295,7 @@ class AppointmentDetailMixin:
         from .record_access import no_records
 
         company = self.company
-        context = dict(company=company, active_membership=self.membership, nav_section='schedule', page_title='Appointment details')
+        context = dict(company=company, active_membership=self.membership, nav_section='schedule', page_title='Appointment Details')
         context.update(appointment=appointment, can_edit=self.can_edit(appointment),
             # Staff reach only their own conversations with the patient.
             conversation=MessageThread.objects.for_company(company).filter(

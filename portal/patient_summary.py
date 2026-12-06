@@ -644,7 +644,7 @@ def _days_of_pens(prescriptions):
     return days
 
 
-def prescription_changes(company, patient, authorization, today=None):
+def prescription_changes(company, patient, authorization, today=None, staff=False):
     """The doctor's decisions on the treatment the patient is on, oldest first as on the timeline, for Prescription
     changes (James, 25 Nov 2026: the patient menu has no Updates page). Each is a short card: the week it was made in,
     what it was (started, renewed, changed) with the doctor and day, one line for what changed, and a few facts, as
@@ -654,7 +654,7 @@ def prescription_changes(company, patient, authorization, today=None):
     doctor's reason stays on the clinical record. Each is {'date', 'week' (of the timeline, 0 before the first pens),
     'title', 'by', 'change', 'facts': [(label, value, week)], 'key'}, where a fact's week is the timeline week of its day
     (None when it has no day: shown as a grey pill beside it); a decision's key is the one its chip on the timeline
-    opens it with."""
+    opens it with. The practice sees the same cards from a subscription's timeline (staff: in its words, 28 Nov 2026)."""
     if authorization is None or not authorization.dose_id:
         return []
     from care.parcels import first_shipping_day
@@ -714,7 +714,7 @@ def prescription_changes(company, patient, authorization, today=None):
                 Q(status=Shipment.Status.CANCELLED) & ~Q(hold_reason__startswith='Missed: ')).order_by(
                 'scheduled_for').values_list('scheduled_for', flat=True).first()
             facts.append(('First shipment', *(on(sent) if sent and not not_started else
-                                              ('After your first payment' if not_started else 'Being planned', None))))
+                                              (('After the first payment' if staff else 'After your first payment') if not_started else 'Being planned', None))))
         if schedule and kind != 'renewed':
             facts.append(('Payment schedule', schedule, None))
         if kind == 'started' and due:
@@ -894,7 +894,7 @@ def patient_tasks(*, authorization, plan, consult, weight, labs, lab_context=Non
             f'Your authorisation for {authorization.product} ends on {expires}. Your follow-up consult with '
             f'{authorization.prescribed_by.full_name} is where it can be renewed. If it lapses, deliveries are held '
             'until your doctor renews it.',
-            [('Book a follow-up consult', book_url, True)], urgent=True,
+            [('Book a Follow-Up Consult', book_url, True)], urgent=True,
         ))
     elif authorization is None and plan is not None and consult is not None:
         # Already booked (James, 26 Nov 2026): nothing to do but go to it, so no Book a consult.
@@ -910,7 +910,7 @@ def patient_tasks(*, authorization, plan, consult, weight, labs, lab_context=Non
             'Your treatment authorisation has ended',
             'Deliveries on your plan are held until your doctor renews your authorisation. Book a consult so they '
             'can review your treatment.',
-            [('Book a consult', book_url, True)], urgent=True,
+            [('Book a Consult', book_url, True)], urgent=True,
         ))
     # Blood tests: Done once the patient has had them, then the doctor's review (care.blood_tests).
     from care.blood_tests import pauses_on
@@ -933,9 +933,9 @@ def patient_tasks(*, authorization, plan, consult, weight, labs, lab_context=Non
             due = (f' Please have them done by {date_format(lab.due_on, "j F")}. If they aren’t done and reviewed by '
                    f'{date_format(pauses_on(lab), "j F")}, your subscription and deliveries are paused until they are.'
                    if lab.due_on else '')
-            actions = [('View request', url, False)]
+            actions = [('View Request', url, False)]
             if lab_context is not None:
-                actions.insert(0, ('Mark as done', url, True, {'clinical_context': lab_context(lab), 'action': 'done', 'next': 'tasks'}))
+                actions.insert(0, ('Mark as Done', url, True, {'clinical_context': lab_context(lab), 'action': 'done', 'next': 'tasks'}))
             tasks.append(_task(
                 'Get your blood tests done',
                 f'{doctor} asked for {lab.panel_name} on {date_format(lab.requested_on, "j F")}.{due} Once you’ve had '
@@ -946,6 +946,6 @@ def patient_tasks(*, authorization, plan, consult, weight, labs, lab_context=Non
         tasks.append(_task(
             'Log this week’s weight',
             'It goes onto the chart your doctor reads at your follow-up consults.',
-            [('Log my weight', reverse('portal:patient-dashboard') + '#weight-log', True)],
+            [('Log My Weight', reverse('portal:patient-dashboard') + '#weight-log', True)],
         ))
     return tasks

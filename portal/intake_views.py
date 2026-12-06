@@ -1,10 +1,11 @@
+import calendar
+import logging
 import secrets
 import uuid
 
-from datetime import timedelta
+from datetime import date, timedelta
 from urllib.parse import urlencode
 
-from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
@@ -18,22 +19,27 @@ from django.utils.cache import patch_vary_headers
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
 
+from accounts.views import FIRST_PASSWORD_SESSION_KEY
 from care.availability import SAST
+from care.billing import money
 from care.checkout import (
-    CONSULT_MINUTES, can_check_out, checkout_identity, complete_checkout, consultation_slots,
-    is_test_code, quote_for,
+    BOOKING_DAYS, CONSULT_MINUTES, HOLD_MINUTES, PAYMENT_UNAVAILABLE, CheckoutResult, book_paid_checkout, can_check_out,
+    card_checkout_available, checkout_identity, complete_checkout, consultation_slots, finish_card_checkout, is_test_code,
+    open_card_checkout, open_days, paid_card_checkout, quote_for, refresh_card_checkout, start_card_checkout,
 )
-from care.forms import EligibilityQuestionnaireForm, custom_field_name
+from care.forms import TEXT_NONE, EligibilityQuestionnaireForm, custom_field_name
 from care.intake import notice_fingerprint, practice_notices, save_intake
-from care.followups import request_callback
-from care.models import CallbackRequest, Lead, PracticeSettings, ScreeningFormVersion, ScreeningQuestion, ScreeningQuestionnaire
-from care.screening import live_version, questions_by_key
+from care.models import ConsultCheckout, Lead, PracticeSettings, ScreeningFormVersion, ScreeningQuestionnaire
+from care.payment_providers import PATIENT_RETRY, provider_named
+from care.screening import answered_version, live_version, questions_by_key
 from practices.services import ACTIVE_PATIENT_COMPANY_SESSION_KEY
 from practices.tenancy import enabled_companies, multi_practice_enabled, scope_queryset
-from .checkout_forms import CHECKOUT_SLOT_MAX_AGE, CheckoutDateForm, CheckoutForm, make_checkout_slot, read_checkout_slot
+from .checkout_forms import CheckoutDateForm, CheckoutForm, make_checkout_slot, read_checkout_slot
 
 
+logger = logging.getLogger(__name__)
 TOKEN_SALT = 'meridian.public-intake.v1'
 TOKEN_MAX_AGE = 24 * 60 * 60
 OWNER_KEY = 'public_intake_owner'
@@ -148,20 +154,11 @@ class QuestionnaireView(PrivateIntakeView):
             raise signing.BadSignature('Unknown screening version.')
         return version
 
-    @staticmethod
-    def screening_total(form):
-        """Required choice questions: the ones the progress counter counts (data-screening-question)."""
-        choices = (ScreeningQuestion.AnswerType.YES_NO, ScreeningQuestion.AnswerType.YES_NO_UNSURE,
-                   ScreeningQuestion.AnswerType.SINGLE, ScreeningQuestion.AnswerType.MULTIPLE)
-        return sum(1 for question, _field in form.screening_items if question.required and question.answer_type in choices)
-
     def render_form(self, form, *, editing, notices):
         selected = form['practice'].value()
         return render(self.request, 'portal/questionnaire.html', {
             'form': form, 'editing': editing, 'selected_practice_id': str(selected or ''),
             'consent_documents_by_practice': notices,
-            'screening_total': self.screening_total(form),
-            'demo_screening': settings.DEBUG,
         })
 
     @staticmethod
@@ -189,9 +186,12 @@ class QuestionnaireView(PrivateIntakeView):
             initial.update({field: getattr(lead, field) for field in ('first_name', 'last_name', 'email', 'phone', 'id_number')})
             questionnaire = ScreeningQuestionnaire.objects.for_company(lead.company).filter(lead=lead, stage=1).first()
             if questionnaire:
-                initial.update({key: value for key, value in questionnaire.answers.items() if key in EligibilityQuestionnaireForm.base_fields})
+                # Free text saved as None, because it was left blank, is blank again to change.
+                blank = lambda value: '' if value == TEXT_NONE else value  # noqa: E731
+                initial.update({key: blank(value) for key, value in questionnaire.answers.items()
+                                if key in EligibilityQuestionnaireForm.base_fields})
                 current = questions_by_key(version)
-                initial.update({custom_field_name(key): value for key, value in questionnaire.answers.get('custom', {}).items()
+                initial.update({custom_field_name(key): blank(value) for key, value in questionnaire.answers.get('custom', {}).items()
                                 if key in current})
             initial.update(practice=lead.company_id, service_consent=False)
         else:
@@ -255,89 +255,92 @@ def treatment_pricing(company):
 
 
 class QuestionnaireResultView(PrivateIntakeView):
+    """After the form. Cleared for a consultation: straight on to booking, the message and the calendar (Dr Czech, 1 Dec
+    2026). Otherwise the fail message, or that the practice has the enquiry."""
+
     http_method_names = ('get', 'head', 'options')
     template_name = 'portal/questionnaire_result.html'
 
-    def get_context(self, callback_form=None):
+    def get_context(self):
         lead = self.owned_lead()
         questionnaire = ScreeningQuestionnaire.objects.for_company(lead.company).filter(lead=lead, stage=1).first()
         return {
             'lead': lead, 'company': lead.company, 'questionnaire': questionnaire,
-            # Please call me first: a call before booking, on the practice's Please call list.
-            'callback': CallbackRequest.objects.for_company(lead.company).filter(lead=lead, status=CallbackRequest.Status.OPEN).first(),
-            'callback_form': callback_form or CallbackForm(initial={'phone': lead.phone}),
-            'screening_reasons': questionnaire.answers.get('screening_reasons', []) if questionnaire else [],
             'pricing': PracticeSettings.objects.for_company(lead.company).first(),
-            **treatment_pricing(lead.company),
-            'demo_screening': settings.DEBUG,
             'can_continue': can_check_out(lead, questionnaire),
+            'declined': lead.screening_status == Lead.ScreeningStatus.DECLINED,
+            'decline_message': answered_version(questionnaire).decline_message if questionnaire else '',
         }
 
     def get(self, request, *args, **kwargs):
         context = self.get_context()
         if context['lead'].converted_patient_id:
             return self.leave_for('portal:patient-dashboard')
+        if context['can_continue']:
+            return redirect('portal:questionnaire-checkout')
         return render(request, self.template_name, context)
 
 
-class CallbackForm(forms.Form):
-    phone = forms.CharField(label='Your phone number', max_length=32, widget=forms.TextInput(attrs={'type': 'tel', 'autocomplete': 'tel'}))
-    note = forms.CharField(label='What would you like to know? (optional)', max_length=1000, required=False,
-                           widget=forms.Textarea(attrs={'rows': 3}))
-
-
-class QuestionnaireCallbackView(QuestionnaireResultView):
-    """Please call me first, from the end of the questionnaire."""
-
-    http_method_names = ('post',)
-
-    def post(self, request, *args, **kwargs):
-        lead = self.owned_lead()
-        if lead.converted_patient_id:
-            return self.leave_for('portal:patient-dashboard')
-        form = CallbackForm(request.POST)
-        if form.is_valid():
-            try:
-                request_callback(lead=lead, **form.cleaned_data)
-            except ValidationError as error:
-                form.add_error(None, error)
-            else:
-                messages.success(request, f'Thank you. {lead.company.name} will call you on {form.cleaned_data["phone"]}.')
-                return redirect(f"{reverse('portal:questionnaire-result')}#call-me-heading")
-        return render(request, self.template_name, self.get_context(callback_form=form), status=400)
+def month_start(value):
+    """The first of the month a ?month=YYYY-MM names, or None."""
+    try:
+        year, month = (int(part) for part in str(value or '').split('-'))
+        return date(year, month, 1)
+    except (TypeError, ValueError):
+        return None
 
 
 class QuestionnaireCheckoutView(QuestionnaireResultView):
-    """Book and pay for the initial consultation.
+    """Book and pay for the initial consultation: the message, a month calendar of the days with free times, the times
+    of the chosen day, then payment (Dr Czech, 1 Dec 2026). A new login chooses its password after paying.
 
-    No payment provider is connected: card and EFT cannot be submitted. Only the
-    configured test code brings the total to R0 and runs the full conversion.
+    With Peach Payments set up, Continue to Payment holds the time and opens Peach's card form on the next page
+    (QuestionnaireCardPayView, 4 Dec 2026); card details never come here. The test code still brings the total to R0
+    and books with no card. Without Peach it's the only way through.
     """
 
     http_method_names = ('get', 'post', 'head', 'options')
     template_name = 'portal/questionnaire_checkout.html'
-    FIRST_OPEN_DAY_SEARCH = 14
+    calendar_template = 'portal/includes/booking_calendar.html'
 
-    def checkout_day(self, source):
-        """The requested diary day, or the first of the next two weeks with a free time."""
+    def calendar(self, source):
+        """The month on show, its days with free times, and the chosen day. With no day or month asked for, the first
+        day with free times this month, or next month."""
+        company = self.lead.company
+        today = timezone.localdate()
+        first_month, last_month = today.replace(day=1), (today + timedelta(days=BOOKING_DAYS)).replace(day=1)
+        day = None
         if source.get('date'):
             date_form = CheckoutDateForm({'date': source.get('date')})
-            return date_form, (date_form.cleaned_data['date'] if date_form.is_valid() else None)
-        today = timezone.localdate()
-        company = self.lead.company
-        for offset in range(self.FIRST_OPEN_DAY_SEARCH):
-            day = today + timedelta(days=offset)
-            if consultation_slots(company, day, limit=1):
-                break
-        else:
-            day = today
-        return CheckoutDateForm(initial={'date': day}), day
+            day = date_form.cleaned_data['date'] if date_form.is_valid() else None
+        month = day.replace(day=1) if day else month_start(source.get('month'))
+        month = min(max(month or first_month, first_month), last_month)
+
+        def free_days(start):
+            return open_days(company, start, start.replace(day=calendar.monthrange(start.year, start.month)[1]), lead=self.lead)
+
+        free = free_days(month)
+        if day is None and not source.get('month'):
+            if not free and month < last_month:
+                month = (month + timedelta(days=32)).replace(day=1)
+                free = free_days(month)
+            day = free[0] if free else None
+        free = set(free)
+        weeks = [[{'date': cell, 'in_month': cell.month == month.month, 'open': cell in free and cell.month == month.month,
+                   'selected': cell == day} for cell in week]
+                 for week in calendar.Calendar(firstweekday=0).monthdatescalendar(month.year, month.month)]
+        return {
+            'month': month, 'weeks': weeks, 'day': day, 'month_has_times': bool(free),
+            'prev_month': (month - timedelta(days=1)).replace(day=1) if month > first_month else None,
+            'next_month': (month + timedelta(days=32)).replace(day=1) if month < last_month else None,
+        }
 
     def render_checkout(self, context, form):
         request = self.request
         lead = self.lead
         source = request.POST if request.method == 'POST' else request.GET
-        date_form, day = self.checkout_day(source)
+        context.update(self.calendar(source))
+        day = context['day']
         owner = request.session.get(OWNER_KEY)
         selected = None
         if form.is_bound and form.data.get('slot'):
@@ -345,24 +348,46 @@ class QuestionnaireCheckoutView(QuestionnaireResultView):
                 selected = read_checkout_slot(form.data.get('slot'), lead, owner)
             except ValidationError:
                 pass
+        # Their last card payment: a failure just now keeps its time chosen, to try again (4 Dec 2026).
+        last = lead.consult_checkouts.first()
+        recent = last is not None and last.updated_at >= timezone.now() - timedelta(minutes=HOLD_MINUTES)
+        card_failed = last if recent and last.status == ConsultCheckout.Status.FAILED else None
+        # Peach sent them back without an answer yet (QuestionnaireCheckoutDoneView); not when they just left its form.
+        card_pending = last if (request.method == 'GET' and request.GET.get('payment') == 'pending' and last is not None
+                                and last.status == ConsultCheckout.Status.PENDING) else None
+        if selected is None and card_failed is not None and day == timezone.localdate(card_failed.starts_at, SAST):
+            selected = (card_failed.clinician_id, card_failed.starts_at)
         slots = []
         if day is not None and owner:
-            for slot in consultation_slots(lead.company, day):
+            for slot in consultation_slots(lead.company, day, lead=lead):
                 slots.append({
                     'token': make_checkout_slot(lead, owner, slot), 'starts_at': slot.starts_at, 'clinician': slot.clinician,
                     'selected': selected == (slot.clinician_id, slot.starts_at),
                 })
+        # Each doctor's free times together, as the staff Calendar's Available Time shows them (James, 1 Dec 2026).
+        groups = {}
+        for slot in slots:
+            groups.setdefault(slot['clinician'].pk, {'clinician': slot['clinician'], 'slots': []})['slots'].append(slot)
         code = form.data.get('discount_code', '') if form.is_bound else ''
         quote = quote_for(context['pricing'], code)
         identity = checkout_identity(lead, request.user)
+        card_ready = card_checkout_available()
+        paid_checkout = paid_card_checkout(lead)
         context.update(
-            form=form, date_form=date_form, day=day, slots=slots, quote=quote, identity=identity,
-            code_applied=bool(code.strip()) and is_test_code(code),
-            pay_enabled=bool(quote and quote.total == 0 and slots and identity in ('new_account', 'signed_in')),
+            form=form, slots=slots, slot_groups=list(groups.values()), quote=quote, identity=identity,
+            code_applied=bool(code.strip()) and is_test_code(code), card_ready=card_ready, paid_checkout=paid_checkout,
+            paid_amount=money(paid_checkout.amount) if paid_checkout else '', card_failed=card_failed,
+            card_failed_reason=(card_failed.patient_reason or PATIENT_RETRY) if card_failed else '',
+            card_pending=card_pending if paid_checkout is None else None,
+            hold_minutes=HOLD_MINUTES,
+            pay_enabled=bool(quote and slots and identity in ('new_account', 'signed_in')
+                             and (quote.total == 0 or card_ready or paid_checkout)),
             consult_minutes=CONSULT_MINUTES,
-            slot_expiry_minutes=CHECKOUT_SLOT_MAX_AGE // 60,
             login_url=f'{reverse("accounts:login")}?{urlencode({"next": request.get_full_path()})}',
         )
+        # Another month or day from the calendar: only the calendar, swapped in place (static/js/questionnaire_booking.js).
+        if request.method == 'GET' and request.GET.get('partial') == 'calendar':
+            return render(request, self.calendar_template, context)
         return render(request, self.template_name, context)
 
     def checkout_context(self):
@@ -378,15 +403,45 @@ class QuestionnaireCheckoutView(QuestionnaireResultView):
         context, response = self.checkout_context()
         if response:
             return response
+        # Back on this page with a card payment still waiting (they left Peach's form, or its answer never came): ask
+        # Peach again. Paid, it's booked now, and the next step signs them in.
+        if request.GET.get('partial') != 'calendar':
+            waiting = self.lead.consult_checkouts.filter(
+                status=ConsultCheckout.Status.PENDING, created_at__gte=timezone.now() - timedelta(hours=1),
+            ).exclude(provider_reference='').first()
+            if waiting is not None:
+                try:
+                    waiting = refresh_card_checkout(waiting, request=request)
+                except ValidationError:
+                    pass
+                if waiting.status == ConsultCheckout.Status.BOOKED:
+                    return redirect('portal:questionnaire-checkout-done', pk=waiting.pk, key=waiting.return_key)
         return self.render_checkout(context, CheckoutForm(lead=self.lead))
+
+    def booked(self, result, card):
+        """Booked: signed in (a new login chooses its password next, with no email link to follow, 1 Dec 2026), and
+        what they're told on the next page."""
+        request = self.request
+        if not request.user.is_authenticated:
+            login(request, result.user)
+        request.session[ACTIVE_PATIENT_COMPANY_SESSION_KEY] = result.patient.company_id
+        if result.account_created:
+            request.session[FIRST_PASSWORD_SESSION_KEY] = True
+        when = timezone.localtime(result.appointment.starts_at, SAST)
+        paid = (f'Your {money(result.payment.amount)} payment went through.' if card
+                else 'The test code covered the fee, so no money was taken.')
+        messages.success(request, (
+            f'Your initial consultation with {result.appointment.clinician.full_name} is booked for '
+            f'{when:%d %B %Y at %H:%M}. {paid}'
+        ))
+        return self.leave_for('accounts:password-set' if result.account_created else 'portal:patient-dashboard')
 
     def post(self, request, *args, **kwargs):
         context, response = self.checkout_context()
         if response:
             return response
         paying = request.POST.get('action') == 'pay'
-        identity = checkout_identity(self.lead, request.user)
-        form = CheckoutForm(request.POST, lead=self.lead, paying=paying, needs_password=identity == 'new_account')
+        form = CheckoutForm(request.POST, lead=self.lead, paying=paying)
         if not form.is_valid():
             return self.render_checkout(context, form)
         code = form.cleaned_data['discount_code']
@@ -395,24 +450,130 @@ class QuestionnaireCheckoutView(QuestionnaireResultView):
             return self.render_checkout(context, form)
         if not paying:
             return self.render_checkout(context, form)
+        # Already paid by card, with the time taken meanwhile: this books the new time, with no second payment. A test
+        # code books at R0. Otherwise Peach's card form, on the next page.
+        paid = paid_card_checkout(self.lead)
         try:
             clinician_id, starts_at = read_checkout_slot(form.cleaned_data['slot'], self.lead, request.session.get(OWNER_KEY))
-            result = complete_checkout(
-                lead=self.lead, user=request.user, password=form.cleaned_data['password1'],
-                clinician_id=clinician_id, starts_at=starts_at, code=code, request=request,
-            )
+            if paid is not None:
+                result = book_paid_checkout(checkout=paid, clinician_id=clinician_id, starts_at=starts_at, request=request)
+            elif not (code.strip() and is_test_code(code)) and card_checkout_available():
+                start_card_checkout(lead=self.lead, user=request.user, clinician_id=clinician_id, starts_at=starts_at,
+                                    request=request)
+                return redirect('portal:questionnaire-checkout-pay')
+            else:
+                result = complete_checkout(
+                    lead=self.lead, user=request.user, clinician_id=clinician_id, starts_at=starts_at, code=code,
+                    request=request,
+                )
         except ValidationError as error:
             if Lead.objects.filter(pk=self.lead.pk, converted_patient__isnull=False).exists():
                 return self.leave_for('portal:patient-dashboard')  # A concurrent submit already converted it.
             for message in error.messages:
                 form.add_error(None, message)
             return self.render_checkout(context, form)
-        if not request.user.is_authenticated:
-            login(request, result.user)
-        request.session[ACTIVE_PATIENT_COMPANY_SESSION_KEY] = result.patient.company_id
-        when = timezone.localtime(result.appointment.starts_at, SAST)
-        messages.success(request, (
-            f'Your initial consultation with {result.appointment.clinician.full_name} is booked for '
-            f'{when:%d %B %Y at %H:%M}. The test code covered the fee, so no money was taken.'
-        ))
-        return self.leave_for('portal:patient-dashboard')
+        return self.booked(result, card=paid is not None)
+
+
+class QuestionnaireCardPayView(QuestionnaireResultView):
+    """Peach's card form for the consultation fee (4 Dec 2026), after Continue to Payment held the time: a screening
+    page, so it also works inside the WordPress frame. Card details go straight to Peach. Each visit prepares a fresh
+    form; Peach sends them on to QuestionnaireCheckoutReturnView."""
+
+    http_method_names = ('get', 'head', 'options')
+    template_name = 'portal/questionnaire_pay.html'
+
+    def get(self, request, *args, **kwargs):
+        context = self.get_context()
+        lead = context['lead']
+        if lead.converted_patient_id:
+            return self.leave_for('portal:patient-dashboard')
+        checkout = open_card_checkout(lead)
+        if checkout is None:
+            messages.info(request, f'We hold your time for {HOLD_MINUTES} minutes while you pay. Choose a time again.')
+            return redirect('portal:questionnaire-checkout')
+        when = timezone.localtime(checkout.starts_at, SAST)
+        back_url = f"{reverse('portal:questionnaire-checkout')}?{urlencode({'date': f'{when:%Y-%m-%d}'})}"
+        provider = provider_named(checkout.provider)
+        try:
+            if provider is None or not hasattr(provider, 'card_form'):
+                raise ValidationError(PAYMENT_UNAVAILABLE)
+            form = provider.card_form('consult', checkout)
+        except ValidationError as error:
+            messages.error(request, ' '.join(error.messages))
+            return redirect(back_url)
+        context.update(checkout=checkout, form=form, provider=provider, amount=money(checkout.amount), when=when,
+                       clinician=checkout.clinician, consult_minutes=CONSULT_MINUTES, hold_minutes=HOLD_MINUTES,
+                       back_url=back_url)
+        return render(request, self.template_name, context)
+
+
+def _checkout_with_key(pk, key):
+    checkout = get_object_or_404(ConsultCheckout.objects.select_related('lead', 'payment__appointment__patient__user'), pk=pk)
+    if not secrets.compare_digest(checkout.return_key.encode(), str(key).encode()):
+        raise Http404('This payment link isn’t valid.')
+    return checkout
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class QuestionnaireCheckoutReturnView(PrivateIntakeView):
+    """Where Peach's card form sends them back, inside the WordPress frame too. It may come without the session cookie
+    (from Peach's page, after their bank's), so it needs none: the address names the payment and carries its key, and
+    what it sends isn't trusted. Peach is asked how it went; paid, the consultation is booked here. Then a page of ours
+    moves on to QuestionnaireCheckoutDoneView, which has the session again to sign them in. (Peach may post back, so
+    this isn't CSRF-checked; it changes nothing Peach didn't confirm.)"""
+
+    http_method_names = ('get', 'post', 'head', 'options')
+
+    def get(self, request, pk, key):
+        checkout = _checkout_with_key(pk, key)
+        try:
+            finish_card_checkout(checkout, request=request)
+        except ValidationError as error:
+            logger.warning('Couldn’t check consultation payment %s with the provider: %s', checkout.pk, ' '.join(error.messages))
+        return render(request, 'portal/questionnaire_checkout_return.html', {
+            'next_url': reverse('portal:questionnaire-checkout-done', args=[checkout.pk, checkout.return_key]),
+        })
+
+    post = get
+
+
+class QuestionnaireCheckoutDoneView(QuestionnaireCheckoutView):
+    """After Peach's answer. Booked: signed in and on to choosing a password (a new login) or the portal, as with the
+    test code. Otherwise back to the booking page, which says what happened: not paid, still being confirmed, or paid
+    with the time taken (they choose another and don't pay again)."""
+
+    http_method_names = ('get', 'head', 'options')
+    # Signing a new login in from here only while it's fresh, as the welcome email's password link.
+    SIGN_IN_HOURS = 1
+
+    def get(self, request, pk, key):
+        checkout = _checkout_with_key(pk, key)
+        if request.session.get(LEAD_KEY) != checkout.lead_id:
+            # Not the browser that paid (or it lost the cookie): booked, they sign in with the welcome email's link.
+            if checkout.status == ConsultCheckout.Status.BOOKED:
+                messages.success(request, 'Your consultation is booked and paid. Check your email for the link to choose '
+                                          'your password, then sign in.')
+                return self.leave_for('accounts:login')
+            raise Http404('There is no questionnaire in this browser session.')
+        if checkout.status != ConsultCheckout.Status.BOOKED:
+            back = reverse('portal:questionnaire-checkout')
+            if checkout.status == ConsultCheckout.Status.FAILED:
+                back += f"?{urlencode({'date': timezone.localdate(checkout.starts_at, SAST).isoformat()})}"
+            elif checkout.status == ConsultCheckout.Status.PENDING:
+                back += '?payment=pending'
+            return redirect(back)
+        payment = checkout.payment
+        appointment = payment.appointment
+        user = appointment.patient.user
+        if request.user.is_authenticated:
+            if request.user.pk != user.pk:
+                return self.leave_for('portal:patient-dashboard')
+        elif user.has_usable_password() or checkout.updated_at < timezone.now() - timedelta(hours=self.SIGN_IN_HOURS):
+            messages.success(request, 'Your consultation is booked and paid. Sign in to see it.')
+            return self.leave_for('accounts:login')
+        if request.session.get('consult_checkout_done') == checkout.pk:
+            return self.leave_for('accounts:password-set' if not user.has_usable_password() else 'portal:patient-dashboard')
+        request.session['consult_checkout_done'] = checkout.pk
+        return self.booked(CheckoutResult(user=user, patient=appointment.patient, appointment=appointment, payment=payment,
+                                          account_created=not user.has_usable_password()), card=True)

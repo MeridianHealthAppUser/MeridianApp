@@ -121,7 +121,7 @@ class ViewLogSettingTests(TestCase):
 
         self.login(self.super_admin)
         page = self.client.get(reverse('portal:practice-settings'))
-        self.assertContains(page, 'Event log settings')
+        self.assertContains(page, 'Event Log Settings')
         items = [label for _, section in EVENT_LOG_SECTIONS for label, _ in section]
         for label in items:
             self.assertContains(page, label)

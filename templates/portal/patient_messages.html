@@ -3,7 +3,8 @@
 
 {% block title %}My Messages | Meridian{% endblock %}
 {% block patient_extra_css %}<link rel="stylesheet" href="{% static 'css/patient_messages.css' %}?v=20261120f"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/conversation_people.css' %}?v=20261120d"><link rel="stylesheet" href="{% static 'css/message_tones.css' %}?v=20261008a"><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script>{% endblock %}
-{% block patient_content_class %}patient-messages-page{% endblock %}
+{# --thread: an open conversation, which fills a phone's screen (patient_mobile.css); nothing changes on wider screens. #}
+{% block patient_content_class %}patient-messages-page{% if selected_thread and not composing %} patient-messages-page--thread{% endif %}{% endblock %}
 
 {% block patient_breadcrumbs %}{% breadcrumbs 'My Messages' %}{% endblock %}
 {% block patient_heading %}
@@ -19,7 +20,7 @@
 
 {% block patient_content %}
   <div class="patient-inbox-toolbar{% if composing or selected_thread %} patient-inbox-toolbar--open{% endif %}">
-    <a class="console-button console-button--primary" href="{% url 'portal:patient-messages' %}?compose=1#patient-conversation">Start a new message</a>
+    <a class="console-button console-button--primary" href="{% url 'portal:patient-messages' %}?compose=1#patient-conversation">Start a New Message</a>
     <span data-search-region="count">{{ page_obj.paginator.count }} conversation{{ page_obj.paginator.count|pluralize }}{% if search %} matching “{{ search }}”{% endif %}{% if filter_form.status.value == 'open' %} · open only{% elif filter_form.status.value == 'closed' %} · closed only{% endif %}</span>
     {% if filter_form.errors or filter_form.status.value == 'open' or filter_form.status.value == 'closed' %}<a class="patient-inline-link" href="{% url 'portal:patient-messages' %}">Show all conversations</a>{% endif %}
     {# Searches your conversations: messages, subjects and your clinicians' names. #}
@@ -69,7 +70,7 @@
         <header class="patient-conversation__header" data-live-region="header">
           <a class="patient-conversation__back" href="{% url 'portal:patient-messages' %}?status={{ filter_form.status.value|default:'all'|urlencode }}{% if search %}&amp;q={{ search|urlencode }}{% endif %}&amp;page={{ page_obj.number }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>All conversations</a>
           <div>
-            <h2 id="patient-conversation-heading">New message</h2>
+            <h2 id="patient-conversation-heading">New Message</h2>
             <p>Only you and the person you choose can read this conversation · kept in your medical record</p>
           </div>
         </header>
@@ -116,9 +117,9 @@
         </header>
 
           <nav class="patient-inbox-pagination patient-inbox-pagination--history" data-live-region="history"{% if not older_messages_url and not newer_messages_url %} hidden{% endif %} aria-label="Message history pages">
-            {% if older_messages_url %}<a href="{{ older_messages_url }}#patient-conversation">Older messages</a>{% endif %}
+            {% if older_messages_url %}<a href="{{ older_messages_url }}#patient-conversation">Older Messages</a>{% endif %}
             {% if message_page_obj %}<span>Page {{ message_page_obj.number }} of {{ message_page_obj.paginator.num_pages }}</span>{% endif %}
-            {% if newer_messages_url %}<a href="{{ newer_messages_url }}#patient-conversation">Newer messages</a>{% endif %}
+            {% if newer_messages_url %}<a href="{{ newer_messages_url }}#patient-conversation">Newer Messages</a>{% endif %}
           </nav>
 
         <ol class="patient-conversation-messages" data-live-region="messages" data-live-thread="patient:{{ selected_thread.pk }}" data-live-closed="{{ selected_thread.is_closed|yesno:'true,false' }}" data-live-read-url="{% url 'portal:patient-message-seen' selected_thread.pk %}"{% if message_page_obj.number > 1 %} data-live-history="older"{% endif %} aria-label="Messages in {{ selected_thread.subject }}">
@@ -155,9 +156,9 @@
         {% endif %}
       {% else %}
         <div class="patient-conversation-empty">
-          <h2 id="patient-conversation-heading">Choose a conversation</h2>
+          <h2 id="patient-conversation-heading">Choose a Conversation</h2>
           <p>Select a conversation to read it. New replies stay unread until you open them.</p>
-          <a class="console-button console-button--primary" href="{% url 'portal:patient-messages' %}?compose=1#patient-conversation">Start a new message</a>
+          <a class="console-button console-button--primary" href="{% url 'portal:patient-messages' %}?compose=1#patient-conversation">Start a New Message</a>
         </div>
       {% endif %}
     </section>

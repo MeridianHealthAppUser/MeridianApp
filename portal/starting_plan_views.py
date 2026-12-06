@@ -1,4 +1,4 @@
-"""Starting plans in the Pharmacy catalogue: the standard ways to start a main medicine that Initiate prescription
+"""Starting plans in the Pharmacy catalogue: the standard ways to start a main medicine that Start Dosage Plan
 offers on the patient record. Super Admins add and change them; practice administrators can read them."""
 
 from django import forms
@@ -20,13 +20,12 @@ from .workflow_context import validate_workflow_context
 class StartingPlanForm(forms.Form):
     medicine = forms.ChoiceField(label='Medicine')
     name = forms.CharField(label='Name (optional)', max_length=80, required=False,
-                           help_text='Shown above the plan in Initiate prescription, e.g. “Standard start”.')
+                           help_text='Shown above the plan in Start Dosage Plan, e.g. “Standard start”.')
     then_dose = forms.ChoiceField(label='Then', help_text='The dose the plan settles on, until the prescription ends.')
     default_weeks = forms.TypedChoiceField(label='Usual length of the prescription', coerce=int,
                                            choices=[(weeks, weeks_text(weeks)) for weeks in WEEK_CHOICES],
-                                           help_text='Initiate prescription starts on this; the doctor can choose another.')
-    is_active = forms.BooleanField(label='Active starting plan', required=False, initial=True,
-        help_text='Turning this off archives the plan. Restore it in Settings → Archived Records.')
+                                           help_text='Start Dosage Plan starts on this; the doctor can choose another.')
+    is_active = forms.BooleanField(label='Offer this plan in Start Dosage Plan', required=False, initial=True)
 
     def __init__(self, *args, company, plan=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -68,7 +67,7 @@ class StartingPlanForm(forms.Form):
 
 
 class StartingPlanEditorView(OperationsView):
-    nav_section, page_title = 'catalogue', 'Starting plan'
+    nav_section, page_title = 'catalogue', 'Starting Plan'
 
     def display(self, request, plan, form, status=200):
         context = self.context(plan=plan, form=form, workflow_context=self.token('catalogue-starting-plan', plan),

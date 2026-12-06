@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% load static workspace_ui conversation_ui %}
 
-{% block title %}Team messages | {{ company.name }} | Meridian{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261126e"><link rel="stylesheet" href="{% static 'css/conversations.css' %}?v=20261120h"><link rel="stylesheet" href="{% static 'css/conversation_people.css' %}?v=20261120d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/message_tones.css' %}?v=20261008a"><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversations.js' %}?v=20261007b" defer></script><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261115b" defer></script><script src="{% static 'js/conversation_management.js' %}?v=20261008b" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
+{% block title %}Team Messages | {{ company.name }} | Meridian{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/conversations.css' %}?v=20261120h"><link rel="stylesheet" href="{% static 'css/conversation_people.css' %}?v=20261120d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/message_tones.css' %}?v=20261008a"><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversations.js' %}?v=20261205b" defer></script><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><script src="{% static 'js/conversation_management.js' %}?v=20261008b" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
 {% block content %}
   <div class="meridian-console console-desktop inbox-console">
     <div class="console-shell">
@@ -23,24 +23,25 @@
 
       <div class="console-main">
 
-        <main class="console-content inbox-content">
+        {# --thread: an open conversation, which fills a phone's screen (staff_mobile.css); nothing changes on wider screens. #}
+        <main class="console-content inbox-content{% if selected_thread and not composing %} inbox-content--thread{% endif %}">
           {% breadcrumbs messages_title 'portal:staff-inbox' 'Team' %}
           {% url 'portal:team-inbox' as team_url %}
           {# New team message at the top right, as Create appointment is on Calendar. #}
-          {% include 'portal/includes/records_header.html' with records_tab='team' action_url=team_url|add:'?compose=1' action_label='New team message' %}
+          {% include 'portal/includes/records_header.html' with records_tab='team' action_url=team_url|add:'?compose=1' action_label='New Team Message' %}
 
           {# The conversations on the left and the one being read on the right, as on Patient messages, in a card whose #}
           {# header runs across both: Team messages, then how many conversations, Filters (Open or Closed, With patient #}
           {# or No patient) and the search, as on every table (list_tools.html; James, 20 Nov 2026). #}
-          <section class="staff-page-card record-inbox record-inbox--fill{% if selected_thread or composing and threads %} record-inbox--open{% endif %}" aria-labelledby="team-heading" data-record-messages>
+          <section class="staff-page-card record-inbox record-inbox--fill{% if selected_thread or compose_open %} record-inbox--open{% endif %}" aria-labelledby="team-heading" data-record-messages>
             <header class="staff-page-card__header staff-list-header record-inbox__header">
-              <div><h2 id="team-heading">Team messages</h2></div>
+              <div><h2 id="team-heading">Team Messages</h2></div>
               {# Searches your team conversations: messages, subjects, colleagues and the patient they are about. #}
               {% url 'portal:team-inbox' as search_action %}
               {% include 'portal/includes/list_tools.html' with search_clear_url=team_search_clear_url count_label=team_count_label %}
             </header>
             <section class="record-inbox__threads" aria-labelledby="team-thread-list-heading" data-search-region="list">
-              <h3 class="sr-only" id="team-thread-list-heading">Team conversations</h3>
+              <h3 class="sr-only" id="team-thread-list-heading">Team Conversations</h3>
               <ol class="record-inbox__list">
                 {% for thread in threads %}{% include 'portal/includes/conversation_list_item.html' with read_state_fields=team_read_state_fields %}
                 {% empty %}<li class="record-inbox__none">{% if search %}No conversations match “{{ search }}”.{% else %}No team conversations yet.{% endif %}</li>{% endfor %}
@@ -55,9 +56,9 @@
             </section>
 
             <section class="record-messages__pane" id="team-conversation" aria-label="Conversation">
-              {% if selected_thread or composing and threads %}{% include 'portal/includes/inbox_back_link.html' with url=team_list_url %}{% endif %}
+              {% if selected_thread or compose_open %}{% include 'portal/includes/inbox_back_link.html' with url=team_list_url %}{% endif %}
               {% if composing %}
-                <h3 class="record-messages__pane-title">New team message</h3>
+                <h3 class="record-messages__pane-title">New Team Message</h3>
                 <p class="record-messages__people">Only the colleagues you choose can read it. The patient never does.</p>
                 <form class="console-form" method="post" action="{% url 'portal:team-thread-create' %}">
                   {% csrf_token %}
@@ -79,25 +80,44 @@
                 <div class="record-messages__pane-head" data-live-region="header">
                   <h3>{{ selected_thread.subject }}</h3>
                   <span class="record-messages__tools">
-                    {% if selected_thread.patient and active_membership.role != 'practice_admin' %}<a class="console-button console-button--secondary record-messages__tool" href="{% url 'portal:patient-detail' selected_thread.patient_id %}">Open record<span class="sr-only"> for {{ selected_thread.patient }}</span></a>{% endif %}
+                    {% if selected_thread.patient and active_membership.role != 'practice_admin' %}<a class="console-button console-button--secondary record-messages__tool" href="{% url 'portal:patient-detail' selected_thread.patient_id %}">Open Record<span class="sr-only"> for {{ selected_thread.patient }}</span></a>{% endif %}
                     {% if selected_thread.has_others_message %}
                       <form class="record-messages__read" method="post" action="{% url 'portal:team-thread-read-state' selected_thread.pk %}">
                         {% csrf_token %}<input type="hidden" name="status" value="{{ filter_status }}"><input type="hidden" name="about" value="{{ filter_about }}"><input type="hidden" name="page" value="{{ page_obj.number }}"><input type="hidden" name="q" value="{{ search }}">
-                        <button class="console-button console-button--secondary record-messages__tool" type="submit" name="state" value="unread">{% include 'portal/includes/read_state_icon.html' with name='unread' %}Mark as unread</button>
+                        <button class="console-button console-button--secondary record-messages__tool" type="submit" name="state" value="unread">{% include 'portal/includes/read_state_icon.html' with name='unread' %}Mark as Unread</button>
                       </form>
                     {% endif %}
                     {# Add a colleague, close or reopen, as on a patient conversation: a modal, or its own page without scripts. #}
-                    <a class="console-button console-button--secondary record-messages__tool" href="{% url 'portal:team-conversation-manage' selected_thread.pk %}" data-modal-open="team-conversation-manage" aria-haspopup="dialog">Message action</a>
+                    <a class="console-button console-button--secondary record-messages__tool" href="{% url 'portal:team-conversation-manage' selected_thread.pk %}" data-modal-open="team-conversation-manage" aria-haspopup="dialog">Message Action</a>
                   </span>
+                  {% include 'portal/includes/conversation_tools_button.html' with dialog_id='team-conversation-tools' %}
                 </div>
+                {# On a phone the header's actions open as a sheet from the bottom instead (staff_mobile.css), refreshed with the conversation. #}
+                <dialog class="app-dialog conversation-tools" id="team-conversation-tools" aria-labelledby="team-conversation-tools-title">
+                  <div class="app-dialog__body">
+                    <h2 id="team-conversation-tools-title">Conversation Actions</h2>
+                    <p class="app-dialog__sub">{{ selected_thread.subject }}</p>
+                    <div class="conversation-tools__list" data-live-region="tools">
+                      {% if selected_thread.patient and active_membership.role != 'practice_admin' %}<a class="conversation-tools__item" href="{% url 'portal:patient-detail' selected_thread.patient_id %}">{% include 'portal/includes/conversation_tools_icon.html' with name='record' %}Open Record<span class="sr-only"> for {{ selected_thread.patient }}</span></a>{% endif %}
+                      {% if selected_thread.has_others_message %}
+                        <form class="conversation-tools__form" method="post" action="{% url 'portal:team-thread-read-state' selected_thread.pk %}">
+                          {% csrf_token %}<input type="hidden" name="status" value="{{ filter_status }}"><input type="hidden" name="about" value="{{ filter_about }}"><input type="hidden" name="page" value="{{ page_obj.number }}"><input type="hidden" name="q" value="{{ search }}">
+                          <button class="conversation-tools__item" type="submit" name="state" value="unread">{% include 'portal/includes/read_state_icon.html' with name='unread' %}Mark as Unread</button>
+                        </form>
+                      {% endif %}
+                      <a class="conversation-tools__item" href="{% url 'portal:team-conversation-manage' selected_thread.pk %}" data-modal-open="team-conversation-manage" aria-haspopup="dialog">{% include 'portal/includes/conversation_tools_icon.html' with name='manage' %}Message Action</a>
+                    </div>
+                    <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Close</button></div>
+                  </div>
+                </dialog>
                 <dialog class="app-dialog" id="team-conversation-manage" aria-labelledby="team-conversation-manage-title">
                   <div class="app-dialog__body">
-                    <h2 id="team-conversation-manage-title">Message action</h2>
+                    <h2 id="team-conversation-manage-title">Message Action</h2>
                     <p class="app-dialog__sub">In this conversation: You{% for person in selected_thread.others %}, {{ person.full_name }}{% endfor %}. Only these people can read it; the patient never does. Closing keeps every message, but nobody can reply until someone in it reopens it.</p>
                     <form class="console-form" method="post" action="{% url 'portal:team-conversation-manage' selected_thread.pk %}" data-conversation-manage>
                       {% csrf_token %}<input type="hidden" name="workflow_context" value="{{ selected_thread.manage_context }}">
                       {% for field in selected_thread.manage_form %}{% if field.name == 'user' %}<div data-shows-for-action="add">{% include 'portal/includes/form_field.html' %}</div>{% else %}{% include 'portal/includes/form_field.html' %}{% endif %}{% endfor %}
-                      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Apply conversation action</button></div>
+                      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Apply Conversation Action</button></div>
                     </form>
                   </div>
                 </dialog>
@@ -120,24 +140,24 @@
                 </ol>
 
                 {% if selected_thread.is_closed %}
-                <p class="record-messages__note">This conversation is closed. Reopen it under Message action to reply, or <a href="{% url 'portal:team-inbox' %}?compose=1">start a new one</a>.</p>
+                <p class="record-messages__note">This conversation is closed. Reopen it under Message Action to reply, or <a href="{% url 'portal:team-inbox' %}?compose=1">start a new one</a>.</p>
                 {% else %}
                 <form class="record-reply" method="post" action="{% url 'portal:team-message-create' selected_thread.pk %}" data-record-reply data-live-reply>
                   {% csrf_token %}<input type="hidden" name="status" value="{{ filter_status }}"><input type="hidden" name="about" value="{{ filter_about }}"><input type="hidden" name="q" value="{{ search }}">
                   {% if message_form.errors %}<p class="record-error" role="alert">{% for errors in message_form.errors.values %}{{ errors|join:' ' }} {% endfor %}</p>{% endif %}
                   <label class="sr-only" for="team-reply-body">Reply</label>
                   <textarea id="team-reply-body" name="body" rows="1" maxlength="5000" required placeholder="Reply…">{{ message_form.body.value|default:'' }}</textarea>
-                  <button class="console-button console-button--primary" type="submit">Send reply</button>
+                  <button class="console-button console-button--primary" type="submit"><span class="record-reply__long">Send Reply</span><span class="record-reply__short" hidden>Send</span></button>
                 </form>
-                <p class="record-messages__note">Only the people in this conversation see replies. The patient never does.</p>
+                <p class="record-messages__note record-reply__help">Only the people in this conversation see replies. The patient never does.</p>
                 {% endif %}
                 {# About a patient: their notes, for clinical staff who may open the record. Practice admins in it never see them. #}
                 {% include 'portal/includes/conversation_notes.html' with patient=selected_thread.patient %}
               {% else %}
                 <div class="record-inbox-empty">
-                  <h3>Choose a team conversation</h3>
+                  <h3>Choose a Team Conversation</h3>
                   <p>Select a conversation to read it, or start a new team message.</p>
-                  <a class="console-button console-button--primary" href="{% url 'portal:team-inbox' %}?compose=1">New team message</a>
+                  <a class="console-button console-button--primary" href="{% url 'portal:team-inbox' %}?compose=1">New Team Message</a>
                 </div>
               {% endif %}
             </section>

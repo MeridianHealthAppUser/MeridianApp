@@ -4,6 +4,7 @@ Every operational record inherits the protected company key so querying data fro
 one practice cannot accidentally return data from another practice.
 """
 
+import secrets
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
@@ -14,7 +15,8 @@ from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
 
-from practices.models import CompanyMembership, CompanyScopedModel, Patient
+from practices.models import CompanyMembership, CompanyScopedModel, CompanyScopedQuerySet, Patient
+from .emails import validate_email_list
 
 
 # South Africa's provinces, as delivery and collection addresses give them.
@@ -138,9 +140,11 @@ class PracticeSettings(CompanyScopedModel):
     po_delivery_instructions = models.CharField('Delivery instructions for suppliers', max_length=300, blank=True)
     # The monthly doctor activity report (care.activity_reports, Dr Czech, Nov 2026): on the 25th, each doctor's
     # consults, messages and blood results reviewed from the 25th of the month before to the 24th, at these rates.
-    activity_report_email = models.EmailField(
-        'Send the monthly activity report to', blank=True,
-        help_text='Each doctor’s activity and payout from the 25th of last month to the 24th, emailed on the 25th. Leave blank to stop it.',
+    # One address or several, separated by commas (James, 3 Dec 2026): the report goes to them all in one email.
+    activity_report_email = models.CharField(
+        'Send the monthly activity report to', max_length=1000, blank=True, validators=[validate_email_list],
+        help_text='Each doctor’s activity and payout from the 25th of last month to the 24th, emailed on the 25th to every '
+                  'address given (separate them with commas). Leave blank to stop it.',
     )
     activity_rate_initial = models.DecimalField('Per new consult (R)', max_digits=10, decimal_places=2, default=Decimal('300.00'),
                                                 validators=[MinValueValidator(Decimal('0'))])
@@ -224,8 +228,11 @@ class Lead(CompanyScopedModel):
     stage = models.CharField(max_length=20, choices=Stage.choices, default=Stage.QUESTIONNAIRE)
     converted_patient = models.OneToOneField(Patient, null=True, blank=True, on_delete=models.SET_NULL, related_name='source_lead')
     # How did you hear about us? on the screening form (answers['heard_from']), for Insights' sources of bookings.
-    HEARD_FROM = (('google', 'Google (sponsored link)'), ('ai_overview', 'AI overview'), ('word_of_mouth', 'Word of mouth'),
-                  ('facebook', 'Facebook'), ('instagram', 'Instagram'))
+    # Google (Search Results) added, and every label in Title Case, 29 Nov 2026 (migration 0075 brings the live and draft
+    # screening forms' copy up to date).
+    HEARD_FROM = (('google_search', 'Google (Search Results)'), ('google', 'Google (Sponsored Link)'),
+                  ('ai_overview', 'AI Overview'), ('word_of_mouth', 'Word of Mouth'), ('facebook', 'Facebook'),
+                  ('instagram', 'Instagram'))
     # From the unsubscribe link at the foot of a journey email (care.journeys); the enquiry itself is kept.
     emails_unsubscribed_at = models.DateTimeField(null=True, blank=True)
     screening_flagged = models.BooleanField(default=False)
@@ -243,11 +250,33 @@ class Lead(CompanyScopedModel):
             raise ValidationError({'converted_patient': 'The patient must belong to the same company as this lead.'})
 
 
+# The fail message (Dr Czech, 30 Nov 2026), shown on the step that failed; each version keeps its own, editable in
+# Screening Setup.
+DEFAULT_DECLINE_MESSAGE = (
+    'Our Medical Assessment has identified one or more factors that mean medical weight loss may not be safe or suitable '
+    'for you right now. However, you are welcome to contact us at support@meridianhealth.co.za with a short summary of '
+    'your medical history and your goals, and one of our team will be in touch.')
+
+# The screening form's steps, in order (Dr Czech, 30 Nov 2026). Each question in Screening Setup belongs to one; the
+# fixed fields sit in theirs (portal/questionnaire.html). Five since 1 Dec 2026, as on the Meridian website: the
+# call-back question shares the last step with How did you hear about us? and the acceptance.
+SCREENING_STEPS = ((1, 'Personal Information'), (2, 'Height and Weight'), (3, 'Medical History'),
+                   (4, 'Health Questions'), (5, 'Last Step'))
+
+
 class ScreeningFormVersion(CompanyScopedModel):
     class Status(models.TextChoices):
         DRAFT = 'draft', 'Draft'
         PUBLISHED = 'published', 'Published'
         SUPERSEDED = 'superseded', 'Superseded'
+
+    class Outcome(models.TextChoices):
+        """What an answer, or a BMI rule, leads to: pass or fail (Dr Czech, 30 Nov 2026). Any fail stops the form. Each
+        answer option keeps its own in ScreeningQuestion.options. A doctor's review (28–30 Nov 2026) now counts as a
+        fail; older versions keep it as they had it."""
+        CONTINUE = 'continue', 'Pass'
+        REVIEW = 'review', 'Needs a doctor’s review'
+        DECLINE = 'decline', 'Fail'
 
     number = models.PositiveIntegerField()
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
@@ -256,6 +285,16 @@ class ScreeningFormVersion(CompanyScopedModel):
     published_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     published_at = models.DateTimeField(null=True, blank=True)
     note = models.CharField(max_length=200, blank=True)
+    # The BMI rules and the fail (decline) message, edited with the questions in Screening Setup. The defaults are the
+    # rules the form had before they could be edited: below 27, or from 27 to below 30 without a weight-related
+    # condition, fails (a doctor's review until 30 Nov 2026).
+    bmi_minimum = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('27.0'))
+    bmi_below_outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.DECLINE)
+    bmi_condition_below = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('30.0'))
+    bmi_condition_outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.DECLINE)
+    decline_message = models.TextField(max_length=1500, default=DEFAULT_DECLINE_MESSAGE)
+
+    RULE_FIELDS = ('bmi_minimum', 'bmi_below_outcome', 'bmi_condition_below', 'bmi_condition_outcome', 'decline_message')
 
     class Meta:
         ordering = ('-number',)
@@ -294,6 +333,8 @@ class ScreeningQuestion(CompanyScopedModel):
     number_min = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     number_max = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     position = models.PositiveSmallIntegerField()
+    # The form step it is asked on (SCREENING_STEPS); within a step, questions follow their position.
+    step = models.PositiveSmallIntegerField(choices=SCREENING_STEPS, default=4)
 
     class Meta:
         ordering = ('position', 'pk')
@@ -782,11 +823,11 @@ class InvoiceLine(CompanyScopedModel):
 
 
 class Appointment(PatientCompanyScopedModel):
+    # Initial consultations and follow-ups only (Dr Czech, 29 Nov 2026): six-month reviews and ad-hoc appointments
+    # became follow-ups (migration 0074).
     class Type(models.TextChoices):
         INITIAL = 'initial', 'Initial consultation'
         FOLLOW_UP = 'follow_up', 'Follow-up'
-        REVIEW = 'review', 'Six-month review'
-        AD_HOC = 'ad_hoc', 'Ad-hoc'
 
     class Status(models.TextChoices):
         BOOKED = 'booked', 'Booked'
@@ -819,6 +860,30 @@ class Appointment(PatientCompanyScopedModel):
             is_active=True,
         ).exists():
             raise ValidationError({'clinician': 'The clinician must be active in this practice.'})
+
+
+class LateFollowUpChange(PatientCompanyScopedModel):
+    """A follow-up the patient cancelled, or asked to move, less than 24 hours before it (James, 3 Dec 2026). It counts
+    as that calendar month's follow-up, as a no-show does: the patient can't book another one themselves that month,
+    and another one is charged; staff can still book it, with a warning. Made when a patient cancels on My Appointments,
+    or when staff moving the follow-up say the patient asked for it. Cancelling or moving it for the practice doesn't
+    count (care/patient_care.py)."""
+
+    class Kind(models.TextChoices):
+        CANCELLED = 'cancelled', 'Cancelled by the patient'
+        MOVED = 'moved', 'Moved at the patient’s request'
+
+    appointment = models.ForeignKey(Appointment, on_delete=models.CASCADE, related_name='late_changes')
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    # When the follow-up was before the change: the month it uses up.
+    starts_at = models.DateTimeField()
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+
+    class Meta:
+        indexes = [models.Index(fields=('company', 'patient', 'starts_at'))]
+
+    def __str__(self):
+        return f'{self.get_kind_display()} under 24 hours: {self.starts_at:%Y-%m-%d %H:%M}'
 
 
 class AppointmentStartReminder(CompanyScopedModel):
@@ -1644,6 +1709,47 @@ class Payment(PatientCompanyScopedModel):
                 raise ValidationError({field: f'The {field} must belong to the same company.'})
 
 
+def consult_checkout_key():
+    return secrets.token_urlsafe(24)
+
+
+class ConsultCheckout(CompanyScopedModel):
+    """The initial-consultation fee paid by card straight after the screening (Peach's card form, 4 Dec 2026), before
+    there is a patient: the time it's for, held from other enquiries while they pay (care.checkout.HOLD_MINUTES), and
+    what Peach said. Paid, it books the consultation and becomes the patient's Payment; if that time was taken
+    meanwhile, it stays Paid until they choose another (they don't pay again)."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Waiting for the payment'
+        PAID = 'paid', 'Paid, not booked yet'
+        FAILED = 'failed', 'Not paid'
+        BOOKED = 'booked', 'Paid and booked'
+
+    lead = models.ForeignKey(Lead, on_delete=models.PROTECT, related_name='consult_checkouts')
+    clinician = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    starts_at = models.DateTimeField()
+    # The login that was signed in when they paid (someone who already has one); otherwise one is made on booking.
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    provider = models.CharField(max_length=20)
+    # Peach's checkout ("checkout:…") while the card form is open, then its payment id.
+    provider_reference = models.CharField(max_length=120, blank=True)
+    # In the address Peach sends them back to, so only that address can ask how the payment went.
+    return_key = models.CharField(max_length=64, default=consult_checkout_key, editable=False)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    failure_reason = models.CharField(max_length=500, blank=True)
+    patient_reason = models.CharField(max_length=300, blank=True)
+    payment = models.OneToOneField(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name='consult_checkout')
+
+    class Meta:
+        ordering = ('-created_at', '-pk')
+        indexes = [models.Index(fields=('company', 'status', 'starts_at'))]
+
+    def __str__(self):
+        return f'Consultation payment {self.pk} for {self.lead}'
+
+
 class PayoutRun(CompanyScopedModel):
     class Status(models.TextChoices):
         DRAFT = 'draft', 'Draft'
@@ -1770,18 +1876,57 @@ class EmailDelivery(CompanyScopedModel):
             raise ValidationError({'journey': 'The email journey must belong to the same company.'})
 
 
+class ChangeLogIsAppendOnly(RuntimeError):
+    """Raised for any attempt to change or remove a change-log entry (AuditEvent)."""
+
+
+APPEND_ONLY = 'The change log is append-only: its entries cannot be changed or deleted.'
+
+
+class AuditEventQuerySet(CompanyScopedQuerySet):
+    """The change log takes new entries only (the signed proposal's Section 3.3; James, 28 Nov 2026). Bulk changes and
+    deletes are refused here, and on Postgres a database trigger refuses them too (care migration 0072)."""
+
+    def update(self, **kwargs):
+        raise ChangeLogIsAppendOnly(APPEND_ONLY)
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise ChangeLogIsAppendOnly(APPEND_ONLY)
+
+    def delete(self):
+        raise ChangeLogIsAppendOnly(APPEND_ONLY)
+
+    delete.queryset_only = True
+
+
 class AuditEvent(CompanyScopedModel):
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='audit_events')
-    patient = models.ForeignKey(Patient, null=True, blank=True, on_delete=models.SET_NULL, related_name='audit_events')
+    # Who and which patient keep the ids they were written with, even if that user or patient is later removed (demo
+    # data is): no database constraint, and nothing is cleared on delete, because clearing would change the entry.
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.DO_NOTHING,
+                              db_constraint=False, related_name='audit_events')
+    patient = models.ForeignKey(Patient, null=True, blank=True, on_delete=models.DO_NOTHING, db_constraint=False,
+                                related_name='audit_events')
     action = models.CharField(max_length=255)
     target_type = models.CharField(max_length=100, blank=True)
     target_id = models.CharField(max_length=64, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
 
+    objects = AuditEventQuerySet.as_manager()
+
     class Meta:
         indexes = [models.Index(fields=('company', '-created_at')), models.Index(fields=('company', 'patient', '-created_at'))]
         ordering = ('-created_at',)
+        # Django's own lookups and deletes use this manager too, so they can't get round the rules above.
+        base_manager_name = 'objects'
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ChangeLogIsAppendOnly(APPEND_ONLY)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ChangeLogIsAppendOnly(APPEND_ONLY)
 
 
 class CompanyInvite(CompanyScopedModel):
@@ -1929,7 +2074,7 @@ class PharmacyOrderItem(CompanyScopedModel):
 
 
 class HelpRequest(PatientCompanyScopedModel):
-    """A patient's "Something is wrong, help me" from their care plan. It's on Administration > Dropouts until the
+    """A patient's "Something is wrong, help me" from their care plan. It's on Leads and Dropouts > Dropouts until the
     practice confirms it's resolved, or until the patient cancels, when they move to the cancelled list there."""
 
     class Status(models.TextChoices):
@@ -1952,8 +2097,9 @@ class HelpRequest(PatientCompanyScopedModel):
 
 
 class CallbackRequest(CompanyScopedModel):
-    """"Please call me first" from the end of the screening questionnaire. It's on Administration > Dropouts (Please
-    call) until someone confirms they called, or until the person books their consultation. Kept afterwards, with the
+    """"Please call me first" from the end of the screening questionnaire. It's on Leads (Please call) until someone
+    confirms they called. When the person books their consultation, a call they asked for becomes a task for the
+    doctor they booked (`task`), and the task's Confirm Called closes it (James, 5 Dec 2026). Kept afterwards, with the
     caller's note."""
 
     class Status(models.TextChoices):
@@ -1970,6 +2116,8 @@ class CallbackRequest(CompanyScopedModel):
     called_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='callback_requests_called')
     called_at = models.DateTimeField(null=True, blank=True)
     staff_note = models.CharField(max_length=1000, blank=True)
+    # Booked while still waiting: the call is now this task, on the patient's record and their doctor's task list.
+    task = models.OneToOneField(ClinicalTask, null=True, blank=True, on_delete=models.PROTECT, related_name='callback_request')
 
     class Meta:
         ordering = ('-created_at', '-pk')
@@ -1979,6 +2127,8 @@ class CallbackRequest(CompanyScopedModel):
         super().clean()
         if self.lead_id and self.company_id and self.lead.company_id != self.company_id:
             raise ValidationError({'lead': 'The enquiry must belong to the same company.'})
+        if self.task_id and self.company_id and self.task.company_id != self.company_id:
+            raise ValidationError({'task': 'The task must belong to the same company.'})
 
 
 class AdministrativeFollowUp(CompanyScopedModel):
@@ -2077,6 +2227,9 @@ class DebitMandate(PatientCompanyScopedModel):
     reference = models.CharField(max_length=40, blank=True)
     provider = models.CharField(max_length=20)
     provider_reference = models.CharField(max_length=120, blank=True)
+    # A card's first transaction, made while the patient was there to approve it with their bank (3-D Secure): every
+    # later charge, which the practice makes on its own, names it (Peach's standingInstruction.initialTransactionId).
+    provider_initial_transaction = models.CharField(max_length=120, blank=True)
     account_label = models.CharField(max_length=80, blank=True)
     # A DebiCheck debit order with Stitch is collected on one weekday (1 Monday to 7 Sunday): the bank only accepts
     # collections on the day the patient approved.
@@ -2182,7 +2335,7 @@ class ActivityReport(CompanyScopedModel):
     rows = models.JSONField(default=list)
     rates = models.JSONField(default=dict)
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    sent_to = models.CharField(max_length=254, blank=True)
+    sent_to = models.CharField(max_length=1000, blank=True)  # Every address it went to, separated by commas.
     sent_at = models.DateTimeField(null=True, blank=True)
     # None when the monthly job made it; else who pressed Send now.
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
@@ -2221,9 +2374,9 @@ class InsightFigure(CompanyScopedModel):
 
     class Metric(models.TextChoices):
         NEW_BOOKINGS = 'new_bookings', 'New patient bookings'
-        GOOGLE = 'source_google', 'Google (sponsored link)'
-        AI_OVERVIEW = 'source_ai_overview', 'AI overview'
-        WORD_OF_MOUTH = 'source_word_of_mouth', 'Word of mouth'
+        GOOGLE = 'source_google', 'Google (Sponsored Link)'
+        AI_OVERVIEW = 'source_ai_overview', 'AI Overview'
+        WORD_OF_MOUTH = 'source_word_of_mouth', 'Word of Mouth'
         FACEBOOK = 'source_facebook', 'Facebook'
         INSTAGRAM = 'source_instagram', 'Instagram'
 

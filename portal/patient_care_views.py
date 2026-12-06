@@ -18,7 +18,7 @@ from django.views.decorators.cache import never_cache
 from care.availability import SAST, open_slots_for_day, start_slots
 from care.clinical_summary import get_summary
 from care.models import PatientEvent
-from care.patient_care import book_patient_appointment, patient_busy_intervals
+from care.patient_care import book_patient_appointment, patient_busy_intervals, patient_follow_up_notice
 from .appointment_detail_views import labelled_slots
 from .patient_care_forms import BookingTimesQuery, PatientBookingForm, PatientUpdatesFilterForm
 from .patient_context import validate_patient_context
@@ -53,7 +53,9 @@ def booking_context(request, company, patient, booking_form=None):
     other pages ask) or after a booking that didn't go through."""
     form = booking_form or PatientBookingForm(company=company, patient=patient, initial={
         key: request.GET[key] for key in ('clinician', 'date') if request.GET.get(key)})
-    return {'booking_form': form, 'booking_open': booking_form is not None or request.GET.get('book') == '1'}
+    # Without an active subscription the dialog says so instead of offering times (care.patient_care).
+    return {'booking_form': form, 'booking_open': booking_form is not None or request.GET.get('book') == '1',
+            'booking_notice': patient_follow_up_notice(patient)}
 
 
 class PatientBookingView(PatientCarePage):
@@ -104,6 +106,10 @@ class PatientBookingTimesView(LoginRequiredMixin, PatientPortalRequiredMixin, Vi
         if not query.is_valid():
             return JsonResponse({'times': []}, status=400)
         clinician, day = query.cleaned_data['clinician'], query.cleaned_data['date']
+        # A month that already has their follow-up (or no active subscription): no times, and why.
+        notice = patient_follow_up_notice(self.patient, day)
+        if notice:
+            return JsonResponse({'times': [], 'slots': [], 'notice': notice})
         times = patient_booking_times(self.patient_company, self.patient, clinician, day)
         return JsonResponse({'times': times, 'slots': labelled_slots(start_slots(
             company=self.patient_company, clinician=clinician, day=day, duration_minutes=15, free_times=times), patient=True)})
@@ -131,10 +137,10 @@ class PatientMedicalProfileView(PatientCarePage):
         rows = context['medical_rows']
         context['medical_measurements'] = [(label, value) for label, value in rows if label in ('Height', 'Weight', 'BMI')]
         context['medical_sections'] = [
-            {'id': 'medication-allergies', 'title': 'Medication and allergies',
+            {'id': 'medication-allergies', 'title': 'Medication and Allergies',
              'rows': [(label, value) for label, value in rows
                       if label in ('Current medication', 'Medication and allergies', 'Allergies')]},
-            {'id': 'medical-history', 'title': 'Your medical history',
+            {'id': 'medical-history', 'title': 'Your Medical History',
              'rows': [(label, value) for label, value in rows if label in ('Medical history', 'Previous operations')]},
         ]
         return render(request, 'portal/patient_care_medical_profile.html', context)

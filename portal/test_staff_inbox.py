@@ -226,12 +226,12 @@ class StaffInboxTests(TestCase):
         mine = self.client.get(self.inbox_url())
         # My messages, the default: only theirs, with their own unread, which is also the tab's count.
         self.assertEqual([thread.pk for thread in mine.context['threads']], [own.pk])
-        self.assertEqual(self.scope_pills(mine), [('My messages', True, 1), ('Other messages', False, 2)])
+        self.assertEqual(self.scope_pills(mine), [('My Messages', True, 1), ('Other Messages', False, 2)])
         self.assertEqual(mine.context['patient_unread_total'], 1)
         self.assertContains(mine, '<nav class="patient-order-subtabs inbox-scope" aria-label="Whose conversations">'
-                                  f'<a href="{self.inbox_url()}" class="is-active" aria-current="page">My messages'
+                                  f'<a href="{self.inbox_url()}" class="is-active" aria-current="page">My Messages'
                                   '<span class="nav-badge" aria-hidden="true">1</span><span class="sr-only">, 1 unread message</span></a>'
-                                  f'<a href="{self.inbox_url()}?scope=other">Other messages'
+                                  f'<a href="{self.inbox_url()}?scope=other">Other Messages'
                                   '<span class="nav-badge nav-badge--quiet" aria-hidden="true">2</span>'
                                   '<span class="sr-only">, 2 unread in other messages</span></a></nav>')
         # The pills take the title's place on the left of the card's header, level with Filters and the search; the
@@ -240,14 +240,14 @@ class StaffInboxTests(TestCase):
         start = html.index('<header class="staff-page-card__header staff-list-header record-inbox__header">')
         header = html[start:html.index('</header>', start)]
         self.assertTrue(header.split('>', 1)[1].lstrip().startswith(
-            '<div><h2 class="sr-only" id="inbox-heading">Patient messages</h2><div data-search-region="scope">'
+            '<div><h2 class="sr-only" id="inbox-heading">Patient Messages</h2><div data-search-region="scope">'
             '<nav class="patient-order-subtabs inbox-scope"'))
         self.assertLess(header.index('inbox-scope'), header.index('data-filter-menu'))
         # Other messages: only the ones they aren't in, each counting the patient's messages nobody has opened yet.
         other = self.client.get(self.inbox_url(), {'scope': 'other'})
         self.assertEqual({thread.pk: thread.unread_count for thread in other.context['threads']},
                          {self.recent_thread.pk: 2, self.older_thread.pk: 0})
-        self.assertEqual(self.scope_pills(other), [('My messages', False, 1), ('Other messages', True, 2)])
+        self.assertEqual(self.scope_pills(other), [('My Messages', False, 1), ('Other Messages', True, 2)])
         # Their counts are grey and their rows not bold: they aren't the Super Admin's own.
         self.assertContains(other, '<span class="nav-badge nav-badge--quiet" aria-hidden="true">2</span>'
                                    '<span class="sr-only">, 2 unread patient messages</span>')
@@ -266,8 +266,8 @@ class StaffInboxTests(TestCase):
         self.assertEqual({thread.pk for thread in response.context['threads']}, {self.recent_thread.pk, self.older_thread.pk})
         # Switching keeps the filters and search, from the first page.
         urls = {tab['label']: tab['url'] for tab in response.context['inbox_scopes']}
-        self.assertEqual(urls, {'My messages': f'{self.inbox_url()}?status=open&q=Alpha',
-                                'Other messages': f'{self.inbox_url()}?scope=other&status=open&q=Alpha'})
+        self.assertEqual(urls, {'My Messages': f'{self.inbox_url()}?status=open&q=Alpha',
+                                'Other Messages': f'{self.inbox_url()}?scope=other&status=open&q=Alpha'})
         # The filters, search, rows and way back keep it; clearing a filter or the search doesn't drop it.
         self.assertIn(('scope', 'other'), response.context['filter_menu']['hidden'])
         self.assertEqual(response.context['search_hidden']['scope'], 'other')
@@ -316,7 +316,7 @@ class StaffInboxTests(TestCase):
         self.assertLess(card, start)
         self.assertLess(start, html.index('<section class="record-inbox__threads"'))
         self.assertLess(start, html.index('<section class="record-messages__pane"'))
-        self.assertIn('<h2 id="inbox-heading">Patient messages</h2>', header)
+        self.assertIn('<h2 id="inbox-heading">Patient Messages</h2>', header)
         # On the right: the count (which the search keeps up to date), then Filters, then the search.
         count = header.index('<span class="staff-page-card__count" data-search-region="count">2 conversations</span>')
         self.assertLess(count, header.index('data-filter-menu'))
@@ -469,7 +469,7 @@ class StaffInboxTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'action="' + reverse('portal:staff-message-create', args=[self.recent_thread.pk]) + '"')
         self.assertContains(response, '<h1>Patient Records &amp; Messages</h1>', html=True)
-        self.assertContains(response, 'Choose a conversation')
+        self.assertContains(response, 'Choose a Conversation')
         unread.refresh_from_db()
         self.assertIsNone(unread.staff_read_at)
         self.assertFalse(AuditEvent.objects.filter(action='message.thread_viewed').exists())
@@ -480,10 +480,10 @@ class StaffInboxTests(TestCase):
         self.assertContains(opened, 'action="' + reverse('portal:staff-message-create', args=[self.recent_thread.pk]) + '"')
         self.assertContains(opened, '<input type="hidden" name="return_to" value="patient_messages">')
         record = reverse('portal:patient-detail', args=[self.patient.pk])
-        self.assertContains(opened, f'href="{record}?tab=overview">Open record<span class="sr-only"> for ')
+        self.assertContains(opened, f'href="{record}?tab=overview">Open Record<span class="sr-only"> for ')
         manage = reverse('portal:conversation-manage', args=[self.recent_thread.pk])
-        # Message action opens in a modal; its link goes to the action's own page without scripts.
-        self.assertContains(opened, f'record-messages__tool" href="{manage}" data-modal-open="conversation-manage" aria-haspopup="dialog">Message action</a>')
+        # Message Action opens in a modal; its link goes to the action's own page without scripts.
+        self.assertContains(opened, f'record-messages__tool" href="{manage}" data-modal-open="conversation-manage" aria-haspopup="dialog">Message Action</a>')
         self.assertContains(opened, '<dialog class="app-dialog" id="conversation-manage" aria-labelledby="conversation-manage-title">')
         self.assertContains(opened, f'<form class="console-form" method="post" action="{manage}" data-conversation-manage>')
         self.assertContains(opened, '<div data-shows-for-action="handover"><div class="console-form__field"><label for="manage_doctor">Clinician to add</label>')
@@ -491,7 +491,7 @@ class StaffInboxTests(TestCase):
         self.assertContains(opened, 'js/conversation_management.js')
         unread.refresh_from_db()
         self.assertEqual(unread.staff_read_by_id, self.doctor.pk)
-        # Applied from the modal, it goes back to the conversation in Patient messages.
+        # Applied from the modal, it goes back to the conversation in Patient Messages.
         closed = self.client.post(manage, {'workflow_context': opened.context['inbox_thread'].manage_context, 'action': 'close', 'confirm': 'on'})
         self.assertRedirects(closed, f'{self.inbox_url()}?thread={self.recent_thread.pk}', fetch_redirect_response=False)
         self.recent_thread.refresh_from_db()
@@ -527,7 +527,7 @@ class StaffInboxTests(TestCase):
     def test_new_patient_message_starts_a_conversation_with_one_of_your_patients(self):
         self.login()
         page = self.client.get(self.inbox_url())
-        self.assertContains(page, f'href="{self.inbox_url()}?compose=1">New patient message</a>', count=2)
+        self.assertContains(page, f'href="{self.inbox_url()}?compose=1">New Patient Message</a>', count=2)
         compose = self.client.get(self.inbox_url(), {'compose': '1'})
         # A clinician can write to their own patients who can sign in; Beth isn't Doctor's patient.
         self.assertEqual(list(compose.context['new_thread_form'].fields['patient'].queryset), [self.patient])

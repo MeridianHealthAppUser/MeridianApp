@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ patient }} | {{ company.name }} | Meridian{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261126e"><link rel="stylesheet" href="{% static 'css/record_weight.css' %}?v=20261104a">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/record_weight.css' %}?v=20261104a">{% endblock %}
 {% block content %}
   <div class="meridian-console console-desktop patient-record-console">
     <div class="console-shell">
@@ -35,21 +35,21 @@
             </div>
             <div class="record-hero__actions">
               {% if patient.is_active %}<span class="console-status console-status--active">Active patient</span>{% else %}<span class="console-status">Inactive record</span>{% endif %}
-              <a class="console-button console-button--secondary" href="#add-care">Add clinical activity</a>
+              <a class="console-button console-button--secondary" href="#add-care">Add Clinical Activity</a>
             </div>
           </section>
 
           {% if can_view_clinical_notes %}
             <section class="console-section console-card" aria-label="Clinical workflows">
               <div class="console-card__body record-hero__actions">
-                <a class="console-button console-button--secondary" href="{% url 'portal:clinical-consultations' %}?patient={{ patient.pk }}">Consultation notes</a>
+                <a class="console-button console-button--secondary" href="{% url 'portal:clinical-consultations' %}?patient={{ patient.pk }}">Consultation Notes</a>
                 <a class="console-button console-button--secondary" href="{% url 'portal:patient-detail' patient.pk %}?tab=history">History</a>
-                <a class="console-button console-button--secondary" href="{% url 'portal:clinical-labs' %}?patient={{ patient.pk }}">Blood tests</a>
+                <a class="console-button console-button--secondary" href="{% url 'portal:clinical-labs' %}?patient={{ patient.pk }}">Blood Tests</a>
                 <a class="console-button console-button--secondary" href="{% url 'portal:treatment-authorisations' %}?patient={{ patient.pk }}">Authorisations</a>
                 {% if can_add_clinical_note %}
-                  <a class="console-button console-button--primary" href="{% url 'portal:clinical-consultation-create' patient.pk %}">New consultation note</a>
-                  <a class="console-button console-button--primary" href="{% url 'portal:patient-detail' patient.pk %}?tab=overview#record-bloods">Request blood tests</a>
-                  <a class="console-button console-button--primary" href="{% url 'portal:treatment-authorisation-create' patient.pk %}">Authorise treatment</a>
+                  <a class="console-button console-button--primary" href="{% url 'portal:clinical-consultation-create' patient.pk %}">New Consultation Note</a>
+                  <a class="console-button console-button--primary" href="{% url 'portal:patient-detail' patient.pk %}?tab=overview#record-bloods">Request Blood Tests</a>
+                  <a class="console-button console-button--primary" href="{% url 'portal:treatment-authorisation-create' patient.pk %}">Authorise Treatment</a>
                 {% endif %}
               </div>
             </section>
@@ -81,7 +81,7 @@
                   <h2 id="record-appointments-heading">Appointments</h2>
                   <p>Consultations and reviews for this patient</p>
                 </div>
-                <a class="console-button console-button--quiet" href="#add-care">Create appointment</a>
+                <a class="console-button console-button--quiet" href="#add-care">Create Appointment</a>
               </header>
               <div class="console-card__body">
                 <ul class="console-list">
@@ -105,10 +105,10 @@
             <section class="console-card" id="tasks" aria-labelledby="record-tasks-heading">
               <header class="console-card__header">
                 <div class="console-card__heading">
-                  <h2 id="record-tasks-heading">Care tasks</h2>
+                  <h2 id="record-tasks-heading">Care Tasks</h2>
                   <p>Follow-ups for this patient</p>
                 </div>
-                <a class="console-button console-button--quiet" href="#add-care">New task</a>
+                <a class="console-button console-button--quiet" href="#add-care">New Task</a>
               </header>
               <div class="console-card__body">
                 <ul class="console-list task-list">
@@ -151,10 +151,10 @@
             <section class="console-section console-card" id="notes" aria-labelledby="record-notes-heading">
               <header class="console-card__header">
                 <div class="console-card__heading">
-                  <h2 id="record-notes-heading">Clinical notes</h2>
+                  <h2 id="record-notes-heading">Clinical Notes</h2>
                   <p>Care-team documentation for this patient</p>
                 </div>
-                {% if can_add_clinical_note %}<a class="console-button console-button--quiet" href="#add-care">Add note</a>{% endif %}
+                {% if can_add_clinical_note %}<a class="console-button console-button--quiet" href="#add-care">Add Note</a>{% endif %}
               </header>
               <div class="console-card__body">
                 <ul class="console-list record-note-list">
@@ -169,12 +169,12 @@
                       <span class="record-note-list__author">{% if note.author %}{{ note.author.full_name }}{% else %}Care team{% endif %}{% if note.is_private %} · Only visible to you{% endif %}</span>
                       {% if note.tags_form %}
                         <details class="record-action"{% if failed_note_tag_id == note.pk %} open{% endif %}>
-                          <summary>Edit tags</summary>
+                          <summary>Edit Tags</summary>
                           <form class="console-form" method="post" action="{% url 'portal:patient-note-tags' patient.pk note.pk %}">
                             {% csrf_token %}
                             {{ note.tags_form.non_field_errors }}
                             {% include 'portal/includes/record_tag_fields.html' with tag_form=note.tags_form %}
-                            <button class="console-button console-button--primary" type="submit">Save tags</button>
+                            <button class="console-button console-button--primary" type="submit">Save Tags</button>
                           </form>
                         </details>
                       {% endif %}
@@ -193,10 +193,10 @@
             <section class="console-card" id="messages" aria-labelledby="record-messages-heading">
               <header class="console-card__header">
                 <div class="console-card__heading">
-                  <h2 id="record-messages-heading">Secure conversations</h2>
+                  <h2 id="record-messages-heading">Secure Conversations</h2>
                   <p>Patient message threads in this practice</p>
                 </div>
-                <a class="console-button console-button--quiet" href="#new-thread">New conversation</a>
+                <a class="console-button console-button--quiet" href="#new-thread">New Conversation</a>
               </header>
               <div class="console-card__body">
                 <div class="conversation-list record-thread-list">
@@ -231,7 +231,7 @@
                             <textarea id="thread-message-{{ thread.pk }}" name="body" rows="3" maxlength="5000" placeholder="Write a secure message…" required>{% if failed_form == 'message_form' and reply_thread_id == thread.pk %}{{ message_form.body.value|default_if_none:"" }}{% endif %}</textarea>
                             {% if failed_form == 'message_form' and reply_thread_id == thread.pk %}{{ message_form.body.errors }}{% endif %}
                           </div>
-                          <button class="console-button console-button--primary" type="submit">Send message</button>
+                          <button class="console-button console-button--primary" type="submit">Send Message</button>
                         </form>
                       {% else %}
                         <p class="conversation-thread__closed">This conversation is closed and remains available to read.</p>
@@ -243,14 +243,14 @@
                 </div>
                 <details class="conversation-thread conversation-thread--new" id="new-thread" open>
                   <summary>
-                    <span><strong>Start a new conversation</strong><small>Open a new secure thread for this patient</small></span>
+                    <span><strong>Start a New Conversation</strong><small>Open a new secure thread for this patient</small></span>
                   </summary>
                   <form class="console-form" method="post" action="{% url 'portal:staff-thread-create' patient.pk %}">
                     {% csrf_token %}
                     {{ thread_form.non_field_errors }}
                     <div class="console-form__field"><label for="{{ thread_form.subject.id_for_label }}">{{ thread_form.subject.label }}</label>{{ thread_form.subject }}{{ thread_form.subject.errors }}</div>
                     <div class="console-form__field"><label for="{{ thread_form.body.id_for_label }}">{{ thread_form.body.label }}</label>{{ thread_form.body }}{{ thread_form.body.errors }}</div>
-                    <button class="console-button console-button--primary" type="submit">Start conversation</button>
+                    <button class="console-button console-button--primary" type="submit">Start Conversation</button>
                   </form>
                 </details>
               </div>
@@ -260,13 +260,13 @@
           <section class="console-section console-card" id="add-care" aria-labelledby="record-actions-heading">
             <header class="console-card__header">
               <div class="console-card__heading">
-                <h2 id="record-actions-heading">Add clinical activity</h2>
+                <h2 id="record-actions-heading">Add Clinical Activity</h2>
                 <p>All updates are stored inside {{ company.name }} and recorded in the audit history.</p>
               </div>
             </header>
             <div class="record-action-grid">
               <details class="record-action" open>
-                <summary>Create care task</summary>
+                <summary>Create Care Task</summary>
                 <form class="console-form" method="post" action="{% url 'portal:patient-task-create' patient.pk %}">
                   {% csrf_token %}
                   {{ task_form.non_field_errors }}
@@ -280,23 +280,23 @@
                   </div>
                   <div class="console-form__field"><label for="{{ task_form.due_at.id_for_label }}">{{ task_form.due_at.label }}</label>{{ task_form.due_at }}{{ task_form.due_at.errors }}</div>
                   {% include 'portal/includes/record_tag_fields.html' with tag_form=task_form %}
-                  <button class="console-button console-button--primary" type="submit">Create task</button>
+                  <button class="console-button console-button--primary" type="submit">Create Task</button>
                 </form>
               </details>
 
               <details class="record-action"{% if failed_form == 'appointment_form' %} open{% endif %}>
-                <summary>Create appointment</summary>
+                <summary>Create Appointment</summary>
                 <form class="console-form" method="post" action="{% url 'portal:patient-appointment-create' patient.pk %}">
                   {% csrf_token %}
                   <input type="hidden" name="workflow_context" value="{{ legacy_appointment_context }}">
                   {% include 'portal/includes/appointment_booking_fields.html' with form=appointment_form %}
-                  <button class="console-button console-button--primary" type="submit">Create appointment</button>
+                  <button class="console-button console-button--primary" type="submit">Create Appointment</button>
                 </form>
               </details>
 
               {% if can_add_clinical_note %}
                 <details class="record-action"{% if failed_form == 'note_form' %} open{% endif %}>
-                  <summary>Add clinical note</summary>
+                  <summary>Add Clinical Note</summary>
                   <form class="console-form" method="post" action="{% url 'portal:patient-note-create' patient.pk %}">
                     {% csrf_token %}
                     {{ note_form.non_field_errors }}
@@ -305,7 +305,7 @@
                     <label class="console-form__check" for="{{ note_form.is_private.id_for_label }}">{{ note_form.is_private }}<span>Only visible to you</span></label>
                     {{ note_form.is_private.errors }}
                     {% include 'portal/includes/record_tag_fields.html' with tag_form=note_form %}
-                    <button class="console-button console-button--primary" type="submit">Save clinical note</button>
+                    <button class="console-button console-button--primary" type="submit">Save Clinical Note</button>
                   </form>
                 </details>
               {% endif %}

@@ -1,7 +1,7 @@
 {# The treatment week by week, opened from How your dose works: portal.patient_summary.treatment_timeline. #}
 <dialog class="app-dialog app-dialog--wide patient-timeline" id="treatment-timeline" aria-labelledby="treatment-timeline-heading"{% if timeline_open %} open{% endif %}>
   <div class="app-dialog__body">
-    <h2 id="treatment-timeline-heading">Your treatment timeline</h2>
+    <h2 id="treatment-timeline-heading">Your Treatment Timeline</h2>
     <p class="app-dialog__sub">Week by week: any change your doctor makes, when your pens are sent, your dose and the payments taken from your card.</p>
     {% if timeline.not_started %}<p class="app-dialog__sub"><strong>{% if start_check %}Your doctor needs to confirm your prescription before you start. {% endif %}Your treatment starts with your first payment{% if first_pens_if_paid_today %}: paid today, your first pens go out on {{ first_pens_if_paid_today|date:"l j F" }}{% endif %}.</strong> These dates assume you pay today; they move to match.</p>
     {% elif timeline.waiting_for_doctor %}<p class="app-dialog__sub"><strong>Your doctor is confirming your prescription.</strong> Your first pens go out once they have.</p>{% endif %}
@@ -13,7 +13,7 @@
         <li class="patient-timeline__chip patient-timeline__chip--dose">Dosage</li>
         <li class="patient-timeline__chip patient-timeline__chip--payment">Payment</li>
       </ul>
-      {% if prescription_changes %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-treatment' %}?changes=1#prescription-changes" data-modal-open="prescription-changes" aria-haspopup="dialog"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>Prescription changes</a>{% endif %}
+      {% if prescription_changes %}<a class="console-button console-button--secondary" href="{% url 'portal:patient-treatment' %}?changes=1#prescription-changes" data-modal-open="prescription-changes" aria-haspopup="dialog"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>Prescription Changes</a>{% endif %}
     </div>
     {% include 'portal/includes/treatment_timeline_weeks.html' %}
     <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{% url 'portal:patient-treatment' %}" data-dialog-close>Close</a></div>

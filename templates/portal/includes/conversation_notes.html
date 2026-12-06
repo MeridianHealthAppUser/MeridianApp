@@ -5,7 +5,7 @@
 {% endcomment %}
 {% if conversation_notes %}
   <details class="conversation-notes">
-    <summary><span class="conversation-notes__title">Patient notes</span><span class="conversation-notes__count">{{ conversation_notes.entries|length }}{% if conversation_notes.more %}+{% endif %}</span><span class="conversation-notes__hint">Consult notes and general notes, newest first</span></summary>
+    <summary><span class="conversation-notes__title">Patient Notes</span><span class="conversation-notes__count">{{ conversation_notes.entries|length }}{% if conversation_notes.more %}+{% endif %}</span><span class="conversation-notes__hint">Consult Notes and General Notes, Newest First</span></summary>
     {% if conversation_notes.entries %}
       <ol class="conversation-notes__list" tabindex="0" aria-label="Notes for {{ patient }}">
         {% for note in conversation_notes.entries %}
@@ -15,7 +15,7 @@
               {% if note.private %}<span class="console-status note-private" title="Only visible to you">Private</span>{% endif %}
             </div>
             <p class="conversation-notes__text">{{ note.text|default:'No summary recorded.'|linebreaksbr }}</p>
-            {% if note.url %}<div class="note-actions"><a class="console-button console-button--secondary note-actions__button" href="{{ note.url }}">Open consultation</a></div>{% endif %}
+            {% if note.url %}<div class="note-actions"><a class="console-button console-button--secondary note-actions__button" href="{{ note.url }}">Open Consultation</a></div>{% endif %}
           </li>
         {% endfor %}
       </ol>

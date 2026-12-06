@@ -2,7 +2,7 @@
 
 from django.urls import reverse
 
-from care.models import ClinicalEncounter
+from care.models import ClinicalEncounter, ClinicalTask
 from practices.models import CompanyMembership
 
 
@@ -13,6 +13,11 @@ def attach_clinical_task_links(tasks, actor, membership):
         compounding = getattr(task, 'compounding_record', None)
         reminder = getattr(task, 'authorization_reminder', None)
         data_request = getattr(task, 'data_request', None)
+        # A patient's Please Call Me: Confirm Called, with a note and their number, instead of a bare Complete.
+        task.call_request = getattr(task, 'callback_request', None)
+        task.is_call = task.call_request is not None
+        task.call_phone = ((task.patient.phone if task.patient_id else '') or task.call_request.phone) if task.is_call else ''
+        task.is_open_call = task.is_call and task.status in (ClinicalTask.Status.OPEN, ClinicalTask.Status.IN_PROGRESS)
         task.is_clinical_workflow = encounter is not None or lab_request is not None or compounding is not None
         task.workflow_url = ''
         task.workflow_label = ''

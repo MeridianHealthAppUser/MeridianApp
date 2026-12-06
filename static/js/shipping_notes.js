@@ -14,7 +14,7 @@
     form.elements.list_query.value = trigger.dataset.noteQuery || '';
     form.elements.note.value = note;
     form.elements.note.readOnly = !editable;
-    dialog.querySelector('#shipment-note-title').textContent = !editable ? 'View note' : (note ? 'Edit note' : 'Add note');
+    dialog.querySelector('#shipment-note-title').textContent = !editable ? 'View Note' : (note ? 'Edit Note' : 'Add Note');
     dialog.querySelector('#shipment-note-patient').textContent = trigger.dataset.notePatient;
     dialog.querySelector('[data-note-save]').hidden = !editable;
     dialog.querySelector('[data-note-edit-hint]').hidden = !editable;

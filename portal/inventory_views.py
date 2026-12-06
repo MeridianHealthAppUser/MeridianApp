@@ -301,7 +301,7 @@ class InventoryStartingAWCView(InventoryView):
 
 
 class InventoryMovementsView(OperationsView):
-    nav_section, page_title = 'inventory', 'Stock movements'
+    nav_section, page_title = 'inventory', 'Stock Movements'
     shipping = False
     http_method_names = ('get', 'head', 'options')
 
@@ -320,7 +320,7 @@ class InventoryMovementsView(OperationsView):
 
 
 class InventoryMovementsExportView(OperationsView):
-    nav_section, page_title = 'inventory', 'Stock movements'
+    nav_section, page_title = 'inventory', 'Stock Movements'
     shipping = False
     http_method_names = ('get', 'head', 'options')
 

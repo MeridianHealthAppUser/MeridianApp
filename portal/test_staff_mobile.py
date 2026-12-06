@@ -42,8 +42,10 @@ def top_level_rules(css):
 
 class PhoneStylesheetTests(SimpleTestCase):
     def test_the_phone_stylesheets_leave_the_web_layout_alone(self):
-        # Outside a phone-width block they only hide what exists for phones (the shortened label, the ways back).
-        self.assertEqual(top_level_rules((CSS / 'staff_mobile.css').read_text()), ['.record-inbox__back { display: none; }'])
+        # Outside a phone-width block they only hide what exists for phones (the shortened label, the ways back, the round
+        # button for a conversation's actions).
+        self.assertEqual(top_level_rules((CSS / 'staff_mobile.css').read_text()),
+                         ['.record-inbox__back, .record-messages__more { display: none; }'])
         self.assertEqual(top_level_rules((CSS / 'patient_mobile.css').read_text()),
                          ['.patient-navigation__short { display: none; }', '.patient-conversation__back { display: none; }'])
         for name in ('staff_mobile.css', 'patient_mobile.css'):
@@ -115,8 +117,8 @@ class StaffPhoneLayoutTests(TestCase):
                 self.login(user)
                 page = self.client.get(reverse('portal:staff-tasks')).content.decode()
                 bar = page.split('class="mobile-bottom-nav staff-mobile-nav"', 1)[1].split('</nav>', 1)[0]
-                self.assertRegex(bar, r'title="Leads and dropouts">.*?<span>Leads</span>')
-                self.assertIn('Leads and dropouts', page.split('class="mobile-bottom-nav staff-mobile-nav"', 1)[0])
+                self.assertRegex(bar, r'title="Leads and Dropouts">.*?<span>Leads</span>')
+                self.assertIn('Leads and Dropouts', page.split('class="mobile-bottom-nav staff-mobile-nav"', 1)[0])
 
     def test_patient_messages_show_the_list_or_one_conversation_with_a_way_back(self):
         self.login(self.doctor)
@@ -144,8 +146,15 @@ class StaffPhoneLayoutTests(TestCase):
     def test_team_messages_show_the_list_or_one_conversation_with_a_way_back(self):
         self.login(self.doctor)
         team = reverse('portal:team-inbox')
-        # With no conversations yet, the new-message form is all there is, so there is no list to go back to.
-        self.assertNotContains(self.client.get(team, {'compose': 1}), 'record-inbox--open')
+        # With no conversations yet the list (empty) shows first; New Team Message opens the form, with a way back
+        # (it did nothing on a phone before, 5 Dec 2026).
+        self.assertNotContains(self.client.get(team), 'record-inbox--open')
+        first = self.client.get(team, {'compose': 1})
+        self.assertContains(first, 'record-inbox--open')
+        self.assertContains(first, 'class="record-inbox__back"')
+        # A new message that comes back with an error stays open too.
+        refused = self.client.post(reverse('portal:team-thread-create'), {'subject': '', 'body': '', 'members': []})
+        self.assertContains(refused, 'record-inbox--open', status_code=400)
         start_team_conversation(company=self.company, actor=self.doctor, members=[self.colleague],
                                 subject='Rota', body='Can you cover Friday?')
         self.assertNotContains(self.client.get(team), 'record-inbox--open')

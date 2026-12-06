@@ -1,0 +1,1 @@
+{# A task's status as a coloured tag on the record's Tasks tab; Done reads "Complete" and shows green (James, 5 Dec 2026). #}<span class="console-status task-status task-status--{{ task.status }}">{% if task.status == 'done' %}Complete{% else %}{{ task.get_status_display }}{% endif %}</span>

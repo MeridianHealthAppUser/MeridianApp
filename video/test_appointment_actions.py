@@ -127,7 +127,7 @@ class PatientAppointmentVideoActionTests(AppointmentLifecycleFixture):
         # Open meeting room, the blue link into the room while it's open (Dr Czech, Nov 2026: not Join video call).
         self.assertIn('<a class="console-button console-button--primary patient-row-action" role="link" data-appointment-video-join '
                       'href="%s" aria-describedby="video-join-%s"><svg aria-hidden="true"' % (reverse('video:room', args=[self.booking.pk]), self.booking.pk), row(page))
-        self.assertIn('</svg>Open meeting room</a>', row(page))
+        self.assertIn('</svg>Open Meeting Room</a>', row(page))
         self.assertNotContains(page, 'Join video call')
         # Before then it's still there, greyed out, with no address to follow.
         with patch('portal.patient_views.timezone.now', return_value=self.now - timedelta(minutes=1)):

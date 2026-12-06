@@ -153,7 +153,7 @@ class PrivacyTests(TestCase):
             marketing_enabled=True, journey_emails_off_at=stopped_at)
         consents = list(ConsentRecord.objects.values())
         page = self.get('patient-profile')
-        self.assertContains(page, 'Withdraw marketing consent')
+        self.assertContains(page, 'Withdraw Marketing Consent')
         self.assertNotContains(page, 'name="marketing_enabled"')
         data = {'section': 'withdraw-marketing', 'privacy_context': page.context['withdrawal_context']}
         self.assertEqual(self.post('patient-profile', data).status_code, 302)
@@ -631,37 +631,18 @@ class PrivacyTests(TestCase):
         self.assertEqual(response.context['access_rows'], [])
         self.assertEqual(AuditEvent.objects.count(), before)
 
-    def test_recorded_consent_opens_each_documents_text_in_its_own_dialog(self):
-        # Accepted before records kept their document: Read shows the practice's current one, and says so.
+    def test_my_profile_no_longer_lists_recorded_consents(self):
+        # Dr Czech, 29 Nov 2026: the Recorded Consent card and its Read dialogs are gone; the records stay for staff.
         telehealth = ConsentRecord.objects.create(company=self.alpha, patient=self.patient, user=self.user, consent_type='telehealth',
                                                   document_version='t1', accepted=True, accepted_at=timezone.now())
-        ConsentDocument.objects.create(company=self.alpha, kind='telehealth', version='t2', title='Treatment terms',
-                                       body='Treatment text.', effective_from=timezone.localdate() - timedelta(days=1))
-        # Nothing published to show: Read goes to the published page instead.
-        marketing = ConsentRecord.objects.create(company=self.alpha, patient=self.patient, user=self.user, consent_type='marketing',
-                                                 document_version='m1', accepted=False)
         AuditEvent.objects.create(company=self.alpha, actor=self.user, patient=self.patient, action='privacy.preference_updated')
         self.login()
         response = self.get('patient-profile')
-        html = response.content.decode()
-        for consent, name in ((self.consent, 'public-privacy'), (telehealth, 'public-terms')):
-            href = f'{self.url(name)}?practice={self.alpha.pk}#document-{consent.consent_type}'
-            self.assertIn(f'href="{href}" data-modal-open="consent-text-{consent.pk}" aria-haspopup="dialog"', html)
-            self.assertIn(f'<dialog class="app-dialog app-dialog--wide" id="consent-text-{consent.pk}"', html)
-        # The version they accepted, escaped.
-        dialog = html.split(f'id="consent-text-{self.consent.pk}"', 1)[1].split('</dialog>', 1)[0]
-        self.assertIn('Approved combined notice', dialog)
-        self.assertIn('Version v1', dialog)
-        self.assertIn('Alpha actual policy text. &lt;script&gt;', dialog)
-        self.assertNotIn('current version', dialog)
-        dialog = html.split(f'id="consent-text-{telehealth.pk}"', 1)[1].split('</dialog>', 1)[0]
-        self.assertIn('Treatment text.', dialog)
-        self.assertIn('Version t2', dialog)
-        self.assertIn('The practice’s current version', dialog)
-        self.assertNotIn(f'consent-text-{marketing.pk}', html)
-        self.assertIn(f'href="{self.url("public-privacy")}?practice={self.alpha.pk}#document-marketing" aria-label', html)
-        for name, kind in (('public-privacy', 'service'), ('public-terms', 'telehealth')):
-            self.assertContains(self.client.get(f'{self.url(name)}?practice={self.alpha.pk}'), f'id="document-{kind}"')
+        for removed in ('Recorded Consent', 'profile-consents', f'consent-text-{self.consent.pk}', f'consent-text-{telehealth.pk}',
+                        'Approved combined notice', 'Withdraw Marketing Consent'):
+            self.assertNotContains(response, removed)
+        self.assertNotIn('consents', response.context)
+        self.assertEqual(ConsentRecord.objects.filter(pk__in=(self.consent.pk, telehealth.pk)).count(), 2)
         # The old text links and the recent activity log are gone.
         for removed in ('Published terms', 'Published privacy notice', 'Your recent account activity', 'Communication preferences updated'):
             self.assertNotContains(response, removed)
@@ -669,7 +650,7 @@ class PrivacyTests(TestCase):
 
     def policy_data(self, **changes):
         values = dict(kind='service', body='Actual approved updated text.',
-                      effective_from=timezone.localdate().isoformat(), confirm_publication='on')
+                      effective_from=timezone.localdate().isoformat())
         values.update(changes)
         return self.form_data('policy-create', **values)
 
@@ -708,7 +689,7 @@ class PrivacyTests(TestCase):
     def test_policy_types_are_the_terms_and_the_privacy_policy(self):
         self.login(self.super_admin)
         form = self.get('policy-create').context['form']
-        self.assertEqual(list(form.fields), ['kind', 'body', 'effective_from', 'confirm_publication'])
+        self.assertEqual(list(form.fields), ['kind', 'body', 'effective_from'])
         self.assertEqual(form.fields['kind'].choices, [('telehealth', 'Terms and Conditions'), ('service', 'Privacy Policy')])
         response = self.post('policy-create', self.policy_data(kind='marketing'))
         self.assertTrue(response.context['form'].errors)
@@ -726,11 +707,14 @@ class PrivacyTests(TestCase):
         self.assertEqual(ConsentDocument.objects.get(company=self.alpha, kind='service', version='2').body, data['body'])
         self.assertEqual(ConsentDocument.objects.get(company=self.alpha, kind='service', version='3').body, 'Newer wording')
 
-    def test_policy_publish_requires_confirmation_and_valid_date(self):
+    def test_policy_publish_has_no_confirm_tick_and_requires_a_valid_date(self):
+        # Publish Version is the confirmation; there's no "approved for publication" tick (Dr Czech, 30 Nov 2026).
         self.login(self.super_admin)
-        for changes in ({'confirm_publication': ''}, {'effective_from': '9999-12-31'}):
-            response = self.post('policy-create', self.policy_data(**changes))
-            self.assertTrue(response.context['form'].errors)
+        page = self.get('policy-create')
+        self.assertNotContains(page, 'approved for publication')
+        self.assertNotContains(page, 'confirm_publication')
+        response = self.post('policy-create', self.policy_data(effective_from='9999-12-31'))
+        self.assertTrue(response.context['form'].errors)
         self.assertFalse(ConsentDocument.objects.filter(version='2').exists())
 
     def test_policy_stale_practice_does_not_publish_elsewhere(self):
@@ -762,7 +746,7 @@ class PrivacyTests(TestCase):
 
     def test_unpublished_practice_has_explicit_not_ready_state_not_invented_copy(self):
         response = self.get('public-privacy', practice=self.beta.pk)
-        self.assertContains(response, 'No current notice published')
+        self.assertContains(response, 'No Current Notice Published')
         self.assertContains(response, 'Clinical onboarding is not ready')
         self.assertNotContains(response, 'Alpha actual policy text.')
 
@@ -798,12 +782,12 @@ class PrivacyTests(TestCase):
     def test_policy_service_rechecks_role_and_cannot_replace_accepted_document(self):
         with self.assertRaises(PermissionDenied):
             publish_policy_version(actor=self.admin, company=self.alpha, kind='service', body='No',
-                effective_from=timezone.localdate(), confirmed=True)
+                effective_from=timezone.localdate())
         with self.assertRaises(ValidationError):
-            publish_policy_version(actor=self.super_admin, company=self.alpha, kind='service', body='Not approved',
-                effective_from=timezone.localdate(), confirmed=False)
+            publish_policy_version(actor=self.super_admin, company=self.alpha, kind='service', body='   ',
+                effective_from=timezone.localdate())
         publish_policy_version(actor=self.super_admin, company=self.alpha, kind='service', body='Overwrite',
-            effective_from=timezone.localdate(), confirmed=True)
+            effective_from=timezone.localdate())
         self.document.refresh_from_db()
         self.assertEqual(self.document.version, 'v1')
         self.assertIn('Alpha actual policy text.', self.document.body)

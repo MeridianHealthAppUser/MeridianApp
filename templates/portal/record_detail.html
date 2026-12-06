@@ -1,13 +1,13 @@
 {% extends 'portal/patient_workspace_base.html' %}
 {% load static %}
 
-{% block title %}Clinical record | {{ company.name }} | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/record_pages.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><script src="{% static 'js/record_timeline.js' %}" defer></script>{% endblock %}
+{% block title %}Clinical Record | {{ company.name }} | Meridian{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/record_pages.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><script src="{% static 'js/record_timeline.js' %}?v=20261128b" defer></script>{% endblock %}
 {% block patient_workspace_heading_actions %}
-  {% if export_url %}<a class="console-button console-button--quiet" data-no-loader href="{{ export_url }}">Export clinical record</a>{% endif %}
+  {% if export_url %}<a class="console-button console-button--quiet" data-no-loader href="{{ export_url }}">Export Clinical Record</a>{% endif %}
 {% endblock %}
 {% block patient_workspace_content %}
-  <div class="patient-workspace-toolbar"><h2 id="record-scope-heading">{% if multi_practice_enabled %}One person, a clearly scoped record{% else %}Patient history{% endif %}</h2><div class="patient-workspace-actions">{% include 'portal/includes/filter_menu.html' %}</div></div>
+  <div class="patient-workspace-toolbar"><h2 id="record-scope-heading">{% if multi_practice_enabled %}One Person, a Clearly Scoped Record{% else %}Patient History{% endif %}</h2><div class="patient-workspace-actions">{% include 'portal/includes/filter_menu.html' %}</div></div>
   <div class="patient-workspace-notice record-scope-notice"><p>{% if multi_practice_enabled %}Only records linked to this same sign-on can be combined, and only in active practices where you are a doctor or Super Admin. Your care purpose and access are recorded in each included practice.{% else %}Filter this patient’s recorded care by activity or date. Access to this record is recorded in the audit trail.{% endif %}</p>
     {% if not filter_form.errors %}
       {% if multi_practice_enabled %}<div class="record-practices" aria-label="Included practices">{% for record in records %}<span class="console-status">{{ record.company.name }}</span>{% endfor %}</div>{% endif %}
@@ -19,7 +19,7 @@
     <div class="record-layout">
       <section class="staff-page-card record-timeline-card" aria-labelledby="record-timeline-heading" data-record-timeline data-next-url="{{ timeline_next_url }}">
         <header class="staff-page-card__header record-timeline-header">
-          <div><h2 id="record-timeline-heading">Event log and audit trail</h2><p>Signed consultations and shared notes. Drafts and private notes stay outside this record.</p></div>
+          <div><h2 id="record-timeline-heading">Event Log and Audit Trail</h2><p>Signed consultations and shared notes. Drafts and private notes stay outside this record.</p></div>
           <div class="record-timeline-tools"><span class="staff-page-card__count">{{ page_obj.paginator.count }} entries</span>{% if timeline_download_url %}<a class="console-button console-button--quiet" data-no-loader href="{{ timeline_download_url }}" aria-describedby="record-excel-help">Download XLSX</a>{% endif %}</div>
         </header>
         <p class="record-scroll-help" id="record-scroll-help">Scroll within this panel to read older entries.</p>
@@ -28,7 +28,7 @@
           <div class="record-timeline-loader" data-timeline-loader>
             <span class="record-timeline-sentinel" data-timeline-sentinel aria-hidden="true"></span>
             <p class="record-small" role="status" aria-live="polite" aria-atomic="true" data-timeline-status>{% if timeline_next_url %}Older entries load as you scroll.{% else %}End of matching history.{% endif %}</p>
-            <button class="console-button console-button--quiet" type="button" data-timeline-load hidden>Load older entries</button>
+            <button class="console-button console-button--quiet" type="button" data-timeline-load hidden>Load Older Entries</button>
             <a class="record-text-link" href="{{ request.get_full_path }}" data-timeline-reload hidden>Reload this record</a>
           </div>
         {% if is_paginated %}<noscript><nav class="staff-pagination record-pagination" aria-label="Clinical timeline pages">
@@ -57,11 +57,11 @@
         </section>
         {# Patients no longer fill in a medical profile; answers saved before that stay readable here. #}
         {% if is_clinician and profile_answers %}<section class="staff-page-card record-summary"><p class="console-kicker">Self-reported medical profile</p><p class="record-small">{{ company.name }} only. Patient-provided history, not a clinical assessment.</p>
-          <details class="record-profile"><summary>Read current profile · version {{ medical_profile.revision }}</summary><dl>{% for answer in profile_answers %}<dt>{{ answer.label }}</dt><dd>{{ answer.answer }}</dd>{% endfor %}</dl></details>
+          <details class="record-profile"><summary>Read Current Profile · Version {{ medical_profile.revision }}</summary><dl>{% for answer in profile_answers %}<dt>{{ answer.label }}</dt><dd>{{ answer.answer }}</dd>{% endfor %}</dl></details>
         </section>{% endif %}
         <section class="staff-page-card record-summary"><p class="console-kicker">More for this patient</p><nav class="record-care-links" aria-label="Patient care actions">
-          {% if is_clinician %}<a href="{% url 'portal:clinical-consultation-create' patient.pk %}">New consultation</a>{% endif %}{% if is_doctor %}<a href="{% url 'portal:patient-detail' patient.pk %}?tab=overview#record-bloods">Request a blood test</a>{% endif %}
-          <a href="{% url 'portal:patient-detail' patient.pk %}?tab=consultations">Consultations</a><a href="{% url 'portal:patient-detail' patient.pk %}?tab=blood-tests">Blood tests</a><a href="{% url 'portal:patient-detail' patient.pk %}?tab=messages">Messages</a><a href="{% url 'portal:patient-detail' patient.pk %}?tab=appointments">Appointments</a><a href="{% url 'portal:patient-list' %}">Back to Patient Records &amp; Messages</a>
+          {% if is_clinician %}<a href="{% url 'portal:clinical-consultation-create' patient.pk %}">New Consultation</a>{% endif %}{% if is_doctor %}<a href="{% url 'portal:patient-detail' patient.pk %}?tab=overview#record-bloods">Request a Blood Test</a>{% endif %}
+          <a href="{% url 'portal:patient-detail' patient.pk %}?tab=consultations">Consultations</a><a href="{% url 'portal:patient-detail' patient.pk %}?tab=blood-tests">Blood Tests</a><a href="{% url 'portal:patient-detail' patient.pk %}?tab=messages">Messages</a><a href="{% url 'portal:patient-detail' patient.pk %}?tab=appointments">Appointments</a><a href="{% url 'portal:patient-list' %}">Back to Patient Records &amp; Messages</a>
         </nav></section>
       </aside>
     </div>

@@ -39,12 +39,11 @@ class PatientOrdersTests(BillingPageFixture):
         fragment = self.client.get(url, {'fragment': '1', 'return_to': '/billing/'})
         self.assertTemplateUsed(fragment, 'portal/includes/staff_treatment_timeline.html')
         self.assertTemplateNotUsed(fragment, 'portal/staff_page_base.html')
-        self.assertContains(fragment, 'Treatment timeline')
+        self.assertContains(fragment, 'Treatment Timeline')
         self.assertContains(fragment, f'{self.patient} · {self.plan.plan_name}')
         self.assertContains(fragment, 'class="patient-timeline__weeks"')
         self.assertContains(fragment, 'This week')
         self.assertNotContains(fragment, 'You are here')
-        self.assertNotContains(fragment, 'prescription-changes')
         self.assertContains(fragment, 'href="/billing/" data-dialog-close', html=False)
         # Without scripts: a page with it open. Another site is never somewhere to go back to.
         page = self.client.get(url, {'return_to': 'https://example.test/'})
@@ -93,6 +92,35 @@ class PatientOrdersTests(BillingPageFixture):
         requests = self.client.get(record, {'tab': 'treatment', 'orders': 'requests'})
         self.assertContains(requests, f'aria-controls="request-items-{order.pk}"', html=False)
         self.assertNotContains(requests, reverse('portal:ops-order-detail', args=[order.pk]))
+
+
+class StaffPrescriptionChangesTests(BillingPageFixture):
+    def test_a_decision_on_the_timeline_opens_its_prescription_change(self):
+        # James, 28 Nov 2026: as on the patient's timeline, a doctor's decision opens its card in Prescription changes,
+        # in a dialog over the timeline, worded for the practice; the button by the key opens them all.
+        self.approved()
+        url = reverse('portal:subscription-timeline', args=[self.plan.pk])
+        self.login(self.admin)
+        fragment = self.client.get(url, {'fragment': '1', 'return_to': '/billing/'})
+        changes = fragment.context['prescription_changes']
+        self.assertTrue(changes)
+        key = changes[0]['key']
+        page = f'{url}?return_to=%2Fbilling%2F'
+        self.assertContains(fragment, f'href="{page}&amp;changes=1&amp;change={key}#change-{key}" data-modal-open="prescription-changes" data-change="{key}"', html=False)
+        self.assertContains(fragment, 'title="See this change in the prescription changes"', html=False)
+        self.assertContains(fragment, f'href="{page}&amp;changes=1#prescription-changes" data-modal-open="prescription-changes"', html=False)
+        self.assertContains(fragment, '<dialog class="app-dialog patient-changes patient-changes--staff" id="prescription-changes"', html=False)
+        self.assertContains(fragment, f'Each change made to {self.patient}’s prescription')
+        self.assertNotContains(fragment, 'your doctor')
+        self.assertContains(fragment, f'id="change-{key}"', html=False)
+        # Its Close goes back to the timeline, which closes to where it was opened from.
+        self.assertContains(fragment, f'href="{page}" data-dialog-close', html=False)
+        self.assertContains(fragment, 'href="/billing/" data-dialog-close', html=False)
+        # Without scripts: the timeline's page with that change outlined.
+        opened = self.client.get(url, {'return_to': '/billing/', 'changes': '1', 'change': key})
+        self.assertContains(opened, 'id="prescription-changes" aria-labelledby="prescription-changes-heading" open>', html=False)
+        self.assertContains(opened, f'<li class="patient-changes__item is-selected" id="change-{key}" aria-current="true" data-dialog-scroll>', html=False)
+        self.assertContains(opened, 'js/prescription_changes.js')
 
 
 class NonPrescriptionRowsTests(BillingPageFixture):

@@ -33,7 +33,7 @@ class DosePriceChangeTests(BillingPageFixture):
         self.assertEqual(self.dose.price, Decimal('3295'))
         page = self.dose_page()
         self.assertContains(page, f'R3495.00 from {day:%-d %b %Y}')
-        self.assertContains(page, 'Cancel change')
+        self.assertContains(page, 'Cancel Change')
         self.assertContains(self.client.get(reverse('portal:ops-catalogue')), f'R3495.00 from {day:%-d %b %Y}')
         # Planned payments before the day stay R3295; from it, R3495. Nobody is asked to approve anything yet.
         rows = [(row['due_on'], row['base']) for row in payment_schedule(self.plan)['rows'] if row['projected']]
@@ -54,7 +54,7 @@ class DosePriceChangeTests(BillingPageFixture):
         self.assertIsNotNone(change.applied_at)
         mandate.refresh_from_db()
         self.assertEqual(mandate.status, 'update_needed')
-        self.assertIn('Please confirm your card for the new amount', [message.subject for message in mail.outbox])
+        self.assertIn('Please Confirm Your Card for the New Amount', [message.subject for message in mail.outbox])
         # The third is billed at the new price, and approving the new amount collects it.
         run_debits(self.company, today=self.first_parcel + timedelta(weeks=7))
         self.assertEqual(SubscriptionCycle.objects.get(cycle_number=3).amount, Decimal('3495'))
@@ -137,6 +137,6 @@ class DosePriceChangeTests(BillingPageFixture):
 
         with self.captureOnCommitCallbacks(execute=True):
             review_mandates(self.company)
-        message = next(message for message in mail.outbox if message.subject == 'Please confirm your card for the new amount')
+        message = next(message for message in mail.outbox if message.subject == 'Please Confirm Your Card for the New Amount')
         self.assertIn('every 5 weeks', message.body)
         self.assertEqual(DebitMandate.objects.get(pk=mandate.pk).status, 'update_needed')

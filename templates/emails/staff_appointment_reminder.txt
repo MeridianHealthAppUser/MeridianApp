@@ -1,9 +1,9 @@
 {% extends 'emails/base.txt' %}{% block content %}Hello{% if greeting %} {{ greeting }}{% endif %},
 
-This is a reminder of an upcoming appointment with you.
+This is a reminder of an upcoming appointment with you.{% if starting %} The meeting room is open: join it from the appointment page.{% endif %}
 
 {% for label, value in details %}{{ label }}: {{ value }}{% if not forloop.last %}
 {% endif %}{% endfor %}
 
-View appointment:
+View Appointment:
 {{ url }}{% endblock %}

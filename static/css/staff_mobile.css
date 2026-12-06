@@ -7,8 +7,8 @@
    - dialogs and the Filters menu rise from the bottom as sheets, their buttons always in reach;
    - tables that would scroll sideways read as compact cards, each value under its column's name. */
 
-/* The way back from a conversation to its inbox's list; phones only. */
-.record-inbox__back { display: none; }
+/* The way back from a conversation to its inbox's list, and the round button for its actions; phones only. */
+.record-inbox__back, .record-messages__more { display: none; }
 
 @media (max-width: 52rem) {
   /* Bottom bar: each item is as wide as its label plus an equal share of what's left, so no label is cut short
@@ -28,6 +28,43 @@
   .record-inbox__back { align-items: center; align-self: flex-start; border-radius: .5rem; color: var(--console-teal-dark); display: inline-flex; font-size: .82rem; font-weight: 600; gap: .4rem; margin: -.35rem 0 .35rem -.35rem; min-height: 2.5rem; padding: 0 .35rem; text-decoration: none; }
   .record-inbox__back svg { fill: none; height: 1rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; width: 1rem; }
   .record-inbox__back:focus-visible { outline: 2px solid var(--console-teal); outline-offset: 2px; }
+  /* A conversation's actions (Open Record, Mark as Unread, Message Action) wait behind one round button on the line of
+     its subject, rather than as a block of buttons above the messages (James, 5 Dec 2026). It opens them as a sheet
+     from the bottom, one row each (.conversation-tools, in the conversation's template). */
+  .workspace-page .record-messages__pane-head { flex-wrap: nowrap; }
+  .workspace-page .record-messages__pane-head > h3 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .workspace-page .record-messages__pane-head > .record-messages__tools { display: none; }
+  .workspace-page .meridian-console .record-messages__more { align-items: center; background: var(--console-canvas); border: 0; border-radius: 50%; color: var(--console-teal-dark); cursor: pointer; display: inline-flex; flex: 0 0 auto; height: 2.5rem; justify-content: center; margin: -.3rem -.2rem -.3rem 0; padding: 0; width: 2.5rem; }
+  .record-messages__more svg { fill: currentColor; height: 1.2rem; width: 1.2rem; }
+  .workspace-page .meridian-console .record-messages__more:active { background: var(--console-soft-line); }
+  .record-messages__more:focus-visible { outline: 2px solid var(--console-teal); outline-offset: 2px; }
+  .workspace-page .conversation-tools__list { border: 1px solid var(--console-soft-line); border-radius: .9rem; display: flex; flex-direction: column; overflow: hidden; }
+  .workspace-page .conversation-tools__form { margin: 0; }
+  .workspace-page .conversation-tools__item { align-items: center; background: var(--console-card, var(--c-ffffff)); border: 0; border-radius: 0; color: var(--console-ink); cursor: pointer; display: flex; font: inherit; font-size: .95rem; font-weight: 600; gap: .8rem; min-height: 3.25rem; padding: .7rem 1rem; text-align: left; text-decoration: none; width: 100%; }
+  .workspace-page .conversation-tools__list > * + * { border-top: 1px solid var(--console-soft-line); }
+  .workspace-page .conversation-tools__item:active { background: var(--console-canvas); }
+  .workspace-page .conversation-tools__item:focus-visible { outline: 2px solid var(--console-teal); outline-offset: -2px; }
+  .workspace-page .conversation-tools__item :is(.conversation-tools__icon, .read-state-icon) { color: var(--console-teal-dark); flex: 0 0 auto; height: 1.3rem; width: 1.3rem; }
+  .conversation-tools__icon { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+  /* An open conversation on Patient messages or Team messages takes the whole screen between the top bar and the
+     bottom bar, as a patient's does (James, 5 Dec 2026): no breadcrumbs, title or tabs above it, so it starts at
+     "All conversations"; the messages scroll inside it and the reply box, with Send beside it, stays at its foot.
+     conversations.js works out the exact height; the fallback is close to it. */
+  .inbox-content--thread > .page-breadcrumbs, .inbox-content--thread > .records-header { display: none; }
+  .workspace-page .meridian-console .console-content.inbox-content--thread { padding-bottom: 0; }
+  .page-shell:has(.inbox-content--thread), .page-shell:has(.inbox-content--thread) .meridian-console, .page-shell:has(.inbox-content--thread) :is(.console-shell, .console-main) { min-height: 0; }
+  .workspace-page .meridian-console.console-desktop:has(.inbox-content--thread) { padding-bottom: 0; }
+  .workspace-page .inbox-content--thread .record-inbox { display: flex; flex-direction: column; height: calc(100vh - 11rem); height: var(--staff-thread-height, calc(100dvh - 11rem)); }
+  .workspace-page .inbox-content--thread .record-messages__pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .workspace-page .inbox-content--thread .record-conversation { flex: 1 1 0; max-height: none; min-height: 8rem; overscroll-behavior: contain; }
+  /* Opened Patient notes drop down under the reply box without shrinking the conversation; the pane scrolls to them. */
+  .workspace-page .inbox-content--thread .record-messages__pane:has(.conversation-notes[open]) .record-conversation { flex: 0 0 auto; height: var(--conversation-height, 18rem); }
+  .workspace-page .inbox-content--thread .conversation-notes__list { max-height: none; overflow: visible; }
+  .workspace-page .inbox-content--thread .record-reply .console-button { min-height: 2.75rem; padding-inline: 1.1rem; }
+  /* "Send" rather than "Send Reply" there: the button's own words go and its hidden short label shows. */
+  .inbox-content--thread .record-reply__long { display: none; }
+  .inbox-content--thread .record-reply__short[hidden] { display: inline; }
+  .inbox-content--thread .record-reply__help { display: none; }
 
   /* Tables that would scroll sideways (staff-phone-cards): one card per row, each value beside its column's name, as
      the patient directory and task list already are. A cell without a name (an empty-list row) spans the card. */

@@ -6,7 +6,7 @@
   which open a calendar to pick a range (static/js/date_picker.js). Changing either shows the new period straight away
   (static/js/insights_range.js).{% endcomment %}
 {% block title %}Insights | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><link rel="stylesheet" href="{% static 'css/insights.css' %}?v=20261126b"><script src="{% static 'js/dialogs.js' %}?v=20261115b" defer></script><script src="{% static 'js/insights_charts.js' %}?v=20261126a" defer></script><script src="{% static 'js/insights_range.js' %}?v=20261120a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><link rel="stylesheet" href="{% static 'css/insights.css' %}?v=20261203c"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><script src="{% static 'js/insights_charts.js' %}?v=20261126a" defer></script><script src="{% static 'js/insights_range.js' %}?v=20261120a" defer></script>{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Insights' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Insights</h1><p>Bookings, subscriptions, revenue, retention and weight lost, month by month.</p></div></header>
 <div class="insights-bar">{% page_tabs %}
@@ -26,34 +26,34 @@
   {% if form.non_field_errors %}<p class="insights-error" role="alert">{% for error in form.non_field_errors %}{{ error }} {% endfor %}Showing all time.</p>{% endif %}
 
   <section class="insights-kpis" aria-label="Key figures">
-    <article class="insights-kpi"><h2>Weight lost</h2><strong>{{ kpis.kg_lost|grouped }} kg</strong><p>By {{ kpis.weighed|grouped }} patient{{ kpis.weighed|pluralize }}, from the screening form to their latest weight. All time.</p></article>
-    <article class="insights-kpi"><h2>Monthly recurring revenue</h2><strong>{{ kpis.mrr|rand }}</strong><p>{{ kpis.active|grouped }} active subscription{{ kpis.active|pluralize }} now.</p></article>
-    <article class="insights-kpi"><h2>Average subscription duration</h2><strong>{% if kpis.duration is not None %}{{ kpis.duration }} months{% else %}-{% endif %}</strong><p>{% if kpis.duration_count %}Months of successful billing, for the {{ kpis.duration_count|grouped }} that ended in this period.{% else %}No subscriptions ended in this period.{% endif %}</p></article>
-    <article class="insights-kpi"><h2>Average lifetime value</h2><strong>{{ kpis.ltv|rand }}</strong><p>{% if kpis.ltv is not None %}{{ kpis.duration }} months × {{ kpis.arpu|rand }} a month per subscriber.{% else %}Needs subscriptions that have ended.{% endif %}</p></article>
+    <article class="insights-kpi"><h2>Weight Lost</h2><strong>{{ kpis.kg_lost|grouped }} kg</strong><p>By {{ kpis.weighed|grouped }} patient{{ kpis.weighed|pluralize }}, from the screening form to their latest weight. All time.</p></article>
+    <article class="insights-kpi"><h2>Monthly Recurring Revenue</h2><strong>{{ kpis.mrr|rand }}</strong><p>{{ kpis.active|grouped }} active subscription{{ kpis.active|pluralize }} now.</p></article>
+    <article class="insights-kpi"><h2>Average Subscription Duration</h2><strong>{% if kpis.duration is not None %}{{ kpis.duration }} months{% else %}-{% endif %}</strong><p>{% if kpis.duration_count %}Months of successful billing, for the {{ kpis.duration_count|grouped }} that ended in this period.{% else %}No subscriptions ended in this period.{% endif %}</p></article>
+    <article class="insights-kpi"><h2>Average Lifetime Value</h2><strong>{{ kpis.ltv|rand }}</strong><p>{% if kpis.ltv is not None %}{{ kpis.duration }} months × {{ kpis.arpu|rand }} a month per subscriber.{% else %}Needs subscriptions that have ended.{% endif %}</p></article>
     <article class="insights-kpi"><h2>Churn</h2><strong>{% if data.all_time %}{% if kpis.churn is not None %}{{ kpis.churn }}%{% else %}-{% endif %}{% else %}{% if kpis.period_churn is not None %}{{ kpis.period_churn }}%{% else %}-{% endif %}{% endif %}</strong><p>{% if data.all_time %}A month on average. {{ kpis.period_dropouts|grouped }} dropout{{ kpis.period_dropouts|pluralize }} in all.{% else %}{{ kpis.period_dropouts|grouped }} dropout{{ kpis.period_dropouts|pluralize }}, of {{ kpis.running_start|grouped }} subscription{{ kpis.running_start|pluralize }} at the start of the period.{% endif %}</p></article>
   </section>
 
   <div class="insights-grid">
-    {% include 'portal/includes/insight_chart.html' with key='bookings' title='Bookings per month' sub='Appointments in the month they’re for, not counting cancelled ones. A month with historical data uses its new bookings, and has no follow-ups.' notes=True %}
-    {% include 'portal/includes/insight_chart.html' with key='sources' title='Sources of bookings' sub='As selected on the screening form, for patients who went on to book. A patient can tick more than one.' notes=True %}
-    {% include 'portal/includes/insight_chart.html' with key='signups' title='New subscriptions per month' sub='Subscriptions in the month they start.' notes=True %}
-    {% include 'portal/includes/insight_chart.html' with key='mrr' title='Monthly recurring revenue' sub='What the paid-up subscriptions bring in a month, at the end of each month (today, for this month).' notes=True %}
-    {% include 'portal/includes/insight_chart.html' with key='dropouts' title='Dropouts per month' sub='Subscriptions cancelled in the month.' notes=True %}
-    {% include 'portal/includes/insight_chart.html' with key='churn' title='Churn rate' sub='The month’s dropouts as a share of the subscriptions running when it began.' notes=True %}
-    {% include 'portal/includes/insight_chart.html' with key='weight' title='Average weight lost by month of subscription' sub='From the weight at the start to the last logged in each month of a patient’s first subscription to that medicine. All time.' wide=True %}
+    {% include 'portal/includes/insight_chart.html' with key='bookings' title='Bookings per Month' sub='Appointments in the month they’re for, not counting cancelled ones. A month with historical data uses its new bookings, and has no follow-ups.' notes=True %}
+    {% include 'portal/includes/insight_chart.html' with key='sources' title='Sources of Bookings' sub='As selected on the screening form, for patients who went on to book. A patient can tick more than one.' notes=True %}
+    {% include 'portal/includes/insight_chart.html' with key='signups' title='New Subscriptions per Month' sub='Subscriptions in the month they start.' notes=True %}
+    {% include 'portal/includes/insight_chart.html' with key='mrr' title='Monthly Recurring Revenue' sub='What the paid-up subscriptions bring in a month, at the end of each month (today, for this month).' notes=True %}
+    {% include 'portal/includes/insight_chart.html' with key='dropouts' title='Dropouts per Month' sub='Subscriptions cancelled in the month.' notes=True %}
+    {% include 'portal/includes/insight_chart.html' with key='churn' title='Churn Rate' sub='The month’s dropouts as a share of the subscriptions running when it began.' notes=True %}
+    {% include 'portal/includes/insight_chart.html' with key='weight' title='Average Weight Lost by Month of Subscription' sub='From the weight at the start to the last logged in each month of a patient’s first subscription to that medicine. All time.' wide=True %}
   </div>
 
   <section class="insights-card insights-card--wide insights-doctors" aria-labelledby="doctors-title">
-    <header class="insights-card__header insights-card__header--notes"><div><h2 id="doctors-title">Each doctor, per month</h2><p>Consults that took place (not cancelled or no-show), and new subscriptions they prescribed, by medicine.</p></div>{% include 'portal/includes/insight_notes_button.html' with chart='doctors' title='Each doctor, per month' count=note_counts.doctors %}</header>
+    <header class="insights-card__header insights-card__header--notes"><div><h2 id="doctors-title">Each Doctor, per Month</h2><p>Consults that took place (not cancelled or no-show), and new subscriptions they prescribed, by medicine.</p></div>{% include 'portal/includes/insight_notes_button.html' with chart='doctors' title='Each Doctor, per Month' count=note_counts.doctors %}</header>
     {# Three views of the same months (Dr Czech, 26 Nov 2026), one colour per doctor in each; the table holds all the numbers. #}
     <div class="insights-segments insights-segments--views" role="group" aria-label="Show" data-chart-views>
-      <button type="button" aria-pressed="true" aria-controls="doctors-view-both">Consults and signups</button>
-      <button type="button" aria-pressed="false" aria-controls="doctors-view-ratio">Consults per signup</button>
+      <button type="button" aria-pressed="true" aria-controls="doctors-view-both">Consults and Signups</button>
+      <button type="button" aria-pressed="false" aria-controls="doctors-view-ratio">Consults per Signup</button>
       <button type="button" aria-pressed="false" aria-controls="doctors-view-mix">Semaglutide to Tirzepatide</button>
     </div>
-    <div id="doctors-view-both" class="insights-view"><p class="insights-view__note">Consults as a solid line, new subscriptions (Semaglutide and Tirzepatide) dashed.</p>{% include 'portal/includes/insight_chart.html' with key='doctors' title='Consults and signups per month' bare=True %}</div>
-    <div id="doctors-view-ratio" class="insights-view" hidden><p class="insights-view__note">Consults ÷ new subscriptions. No point in a month a doctor had no new subscriptions.</p>{% include 'portal/includes/insight_chart.html' with key='doctors-ratio' title='Consults per signup' bare=True %}</div>
-    <div id="doctors-view-mix" class="insights-view" hidden><p class="insights-view__note">Semaglutide ÷ Tirzepatide new subscriptions. No point in a month a doctor had no Tirzepatide subscriptions.</p>{% include 'portal/includes/insight_chart.html' with key='doctors-mix' title='Semaglutide to Tirzepatide signups' bare=True %}</div>
+    <div id="doctors-view-both" class="insights-view"><p class="insights-view__note">Consults as a solid line, new subscriptions (Semaglutide and Tirzepatide) dashed.</p>{% include 'portal/includes/insight_chart.html' with key='doctors' title='Consults and Signups per Month' bare=True %}</div>
+    <div id="doctors-view-ratio" class="insights-view" hidden><p class="insights-view__note">Consults ÷ new subscriptions. No point in a month a doctor had no new subscriptions.</p>{% include 'portal/includes/insight_chart.html' with key='doctors-ratio' title='Consults per Signup' bare=True %}</div>
+    <div id="doctors-view-mix" class="insights-view" hidden><p class="insights-view__note">Semaglutide ÷ Tirzepatide new subscriptions. No point in a month a doctor had no Tirzepatide subscriptions.</p>{% include 'portal/includes/insight_chart.html' with key='doctors-mix' title='Semaglutide to Tirzepatide Signups' bare=True %}</div>
     {% if data.doctors %}
     <div class="insights-table-scroll" tabindex="0" role="region" aria-labelledby="doctors-title">
       <table class="insights-table insights-table--doctors">
@@ -71,7 +71,7 @@
 {# Historical data: each month's numbers from before the app, from the practice's spreadsheet. #}
 <dialog class="app-dialog app-dialog--wide" id="insight-figures" aria-labelledby="insight-figures-title">
   <div class="app-dialog__body">
-    <h2 id="insight-figures-title">Historical data</h2>
+    <h2 id="insight-figures-title">Historical Data</h2>
     <p class="app-dialog__sub">Monthly figures from before the app. A month with a figure uses it on Insights in place of the app’s own count; empty a cell to use the app’s count again.</p>
     <form method="post" action="{% url 'portal:insight-figures' %}" class="insights-figures">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ figures_context }}"><input type="hidden" name="next" value="{{ next_url }}">
       <div class="insights-table-scroll insights-figures__scroll" tabindex="0" role="region" aria-label="Historical data by month">
@@ -80,7 +80,7 @@
           <tbody>{% for row in figure_rows %}<tr><th scope="row">{{ row.month|date:'M Y' }}</th>{% for metric, value in row.cells %}<td><input type="text" inputmode="numeric" pattern="[0-9]*" name="figure-{{ row.month|date:'Y_m' }}-{{ metric }}" value="{{ value }}" aria-label="{% for key, label in figure_columns %}{% if key == metric %}{{ label }}{% endif %}{% endfor %}, {{ row.month|date:'F Y' }}"></td>{% endfor %}</tr>{% endfor %}</tbody>
         </table>
       </div>
-      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Save figures</button></div>
+      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Save Figures</button></div>
     </form>
   </div>
 </dialog>

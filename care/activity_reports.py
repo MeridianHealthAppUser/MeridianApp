@@ -2,8 +2,7 @@
 
 On the 25th, each doctor's activity from the 25th of the month before to the 24th, at the practice's rates, is emailed
 to the address set in Insights > Activity statements > Monthly reports and kept there as a log (ActivityReport). For
-each clinician: new consults, follow-up consults (follow-ups, six-month reviews and ad-hoc), messages answered in
-patient conversations and blood results they marked reviewed, each at its rate, and their total payout; then the total
+each clinician: new consults, follow-up consults, messages answered in patient conversations and blood results they marked reviewed, each at its rate, and their total payout; then the total
 for everyone. What counts is care.reporting.doctor_activity: a consult counts when it takes place, unless cancelled or
 missed, so a booking cancelled later never counts. How many of them were marked completed is shown beside it, for
 information only. Demo patients never count. Nothing is paid here.
@@ -25,7 +24,7 @@ from django.utils import timezone
 from practices.models import Company, CompanyMembership
 from practices.tenancy import require_enabled_company
 from .billing import money
-from .emails import build_email, site_link
+from .emails import build_email, email_list, site_link
 from .models import ActivityReport, PracticeSettings
 from .reporting import ACTIVITIES, CONSULT_TYPES, activity_amount, doctor_activity, practice_rates, reporting_today
 from .services import record_audit
@@ -185,10 +184,11 @@ def csv_text(report):
     return buffer.getvalue()
 
 
-def report_email(report, recipient):
-    """The report's email: a table for each doctor, the total for everyone and the CSV attached. Email stays light."""
+def report_email(report, recipients):
+    """The report's email, to every recipient at once: a table for each doctor, the total for everyone and the CSV
+    attached. Email stays light."""
     label = period_label(report.period_start, report.period_end)
-    message = build_email(to=recipient, subject=f'Doctor activity report, {label}', template='activity_report', context={
+    message = build_email(to=recipients, subject=f'Doctor Activity Report, {label}', template='activity_report', context={
         'period': label, 'doctors': report_doctors(report), 'total': money(report.total),
         'url': site_link('portal:activity-report-detail', report.pk),
     })
@@ -224,16 +224,16 @@ def send_activity_report(company, start, end, *, actor=None, resend=False, reque
         report = ActivityReport.objects.for_company(company).filter(period_start=start, period_end=end).first()
         if report is not None and report.sent_at is not None and not resend:
             return report, False
-        recipient = settings_for(company).activity_report_email.strip()
-        if not recipient:
+        recipients = email_list(settings_for(company).activity_report_email)
+        if not recipients:
             raise ValidationError('Add the email address to send the report to first.')
         resending = report is not None and report.sent_at is not None
         report = report or ActivityReport(company=company, period_start=start, period_end=end)
         report.rows, report.rates, report.total = build_report(company, start, end)
-        report.created_by, report.sent_to, report.sent_at = actor, recipient, timezone.now()
+        report.created_by, report.sent_to, report.sent_at = actor, ', '.join(recipients), timezone.now()
         report.full_clean()
         report.save()
-        report_email(report, recipient).send(fail_silently=False)
+        report_email(report, recipients).send(fail_silently=False)
         record_audit(company=company, actor=actor, action='activity_report.resent' if resending else 'activity_report.sent',
                      target=report, request=request, metadata={'period_start': start.isoformat(), 'period_end': end.isoformat(),
                                                                'doctors': len(report.rows), 'total': str(report.total)})
@@ -244,7 +244,7 @@ def due_period(company, today=None):
     """The daily job's check for one practice: the period to send now, or None. From the 25th the period that ended on
     the 24th is due until it has been sent; before the 25th nothing is, so a late run never sends an old month."""
     today = today or reporting_today()
-    if today.day < PERIOD_DAY or not settings_for(company).activity_report_email.strip():
+    if today.day < PERIOD_DAY or not email_list(settings_for(company).activity_report_email):
         return None
     start, end = latest_period(today)
     if ActivityReport.objects.for_company(company).filter(period_start=start, period_end=end, sent_at__isnull=False).exists():

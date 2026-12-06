@@ -77,8 +77,8 @@ class RecordEditsTests(TestCase):
         self.login(self.doctor)
         tab = self.record(tab='blood-tests')
         self.assertEqual(tab.status_code, 200)
-        self.assertContains(tab, '<h2>Blood results</h2>', html=True)
-        self.assertContains(tab, 'Record blood result')
+        self.assertContains(tab, '<h2>Blood Results</h2>', html=True)
+        self.assertContains(tab, 'Record Blood Result')
         future = self.client.post(url, {'taken_on': timezone.localdate() + timedelta(days=1), 'lab_name': 'Lancet', 'results': 'HbA1c 6.1%'})
         self.assertEqual(future.status_code, 400)
         self.assertContains(future, 'can’t be in the future', status_code=400)
@@ -99,7 +99,7 @@ class RecordEditsTests(TestCase):
         self.assertContains(log, report)
         pdf = self.client.get(report)
         self.assertEqual((pdf.status_code, pdf['Content-Type'], pdf.content), (200, 'application/pdf', PDF))
-        # Blood results are clinical: a practice administrator can't read or record them.
+        # Blood Results are clinical: a practice administrator can't read or record them.
         self.login(self.admin)
         self.assertEqual(self.client.get(report).status_code, 403)
         self.assertEqual(self.client.post(url, {'taken_on': taken, 'lab_name': 'Lancet', 'results': 'x'}).status_code, 403)

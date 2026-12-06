@@ -81,8 +81,8 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         self.assertIsNone(appointment.reminder_sent_at)  # Reminded again before the new time.
         sent = {message.to[0]: message.subject for message in mail.outbox[before:]}
         self.assertEqual(set(sent), {self.patient_user.email, self.doctor.email})
-        self.assertTrue(sent[self.patient_user.email].startswith('Your appointment has moved to'))
-        self.assertTrue(sent[self.doctor.email].startswith('Appointment moved: Alpha Patient on'))
+        self.assertTrue(sent[self.patient_user.email].startswith('Your Appointment Has Moved to'))
+        self.assertTrue(sent[self.doctor.email].startswith('Appointment Moved: Alpha Patient on'))
         self.assertTrue(AuditEvent.objects.filter(action='appointment.time_changed', target_id=str(appointment.pk)).exists())
         # The same form again is out of date.
         self.assertEqual(self.client.post(self.url('appointment-change-time', appointment.pk), data).status_code, 400)
@@ -143,16 +143,16 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         sent = {message.to[0]: message for message in mail.outbox[before:]}
         self.assertEqual(set(sent), {self.patient_user.email, self.doctor.email})
         patient = sent[self.patient_user.email]
-        self.assertTrue(patient.subject.startswith('Your appointment has changed:'))
+        self.assertTrue(patient.subject.startswith('Your Appointment Has Changed:'))
         self.assertIn('Your appointment has changed.', patient.body)
         self.assertIn('Appointment: Initial consultation', patient.body)
         self.assertIn('30 minutes', patient.body)
-        self.assertTrue(sent[self.doctor.email].subject.startswith('Appointment changed: Alpha Patient on'))
+        self.assertTrue(sent[self.doctor.email].subject.startswith('Appointment Changed: Alpha Patient on'))
         event = AuditEvent.objects.get(action='appointment.changed', target_id=str(appointment.pk))
         self.assertEqual({key: event.metadata[key] for key in ('type_from', 'type_to', 'minutes_from', 'minutes_to')},
                          {'type_from': 'follow_up', 'type_to': 'initial', 'minutes_from': 15, 'minutes_to': 30})
 
-    def test_edit_appointment_refuses_no_change_a_length_that_clashes_and_a_type_an_administrator_cannot_book(self):
+    def test_edit_appointment_refuses_no_change_a_length_that_clashes_and_a_type_that_is_gone(self):
         appointment = self.appointment(appointment_type='follow_up', duration_minutes=15)
         self.appointment(patient=self.other_patient, starts_at=self.starts_at + timedelta(minutes=15))  # The doctor's next.
         self.login(self.admin)
@@ -166,14 +166,12 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         appointment.refresh_from_db()
         self.assertEqual((appointment.starts_at, appointment.appointment_type, appointment.duration_minutes),
                          (self.starts_at, 'follow_up', 15))
-        # A six-month review keeps its type in an administrator's list; a doctor chooses from every type.
-        review = self.appointment(appointment_type='review', starts_at=self.starts_at + timedelta(days=1))
-        page = self.client.get(self.url('appointment-detail', review.pk))
-        self.assertEqual([value for value, _ in page.context['time_form'].fields['appointment_type'].choices],
-                         ['initial', 'follow_up', 'review'])
-        self.login(self.doctor)
-        page = self.client.get(self.url('appointment-detail', review.pk))
-        self.assertEqual(len(page.context['time_form'].fields['appointment_type'].choices), 4)
+        # Initial consultations and follow-ups are the only types, for administrators and doctors (Dr Czech, 29 Nov 2026).
+        for actor in (self.admin, self.doctor):
+            self.login(actor)
+            page = self.client.get(self.url('appointment-detail', appointment.pk))
+            self.assertEqual([value for value, _ in page.context['time_form'].fields['appointment_type'].choices],
+                             ['initial', 'follow_up'])
 
     def test_booking_is_standalone_and_requires_signed_context(self):
         self.login(self.admin)
@@ -320,7 +318,7 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         self.assertTemplateUsed(response, 'portal/appointment_detail.html')
         self.assertContains(response, 'Record completed')
         # Recording attendance is more than cancelling, so the button stays general.
-        self.assertContains(response, 'type="submit">Confirm status update</button>')
+        self.assertContains(response, 'type="submit">Confirm Status Update</button>')
         token = response.context['workflow_context']
         # A colleague who once looked after the patient reads the appointment but can't change it.
         ClinicianAssignment.objects.create(company=self.company, patient=self.patient, clinician=self.colleague, ended_at=timezone.now())
@@ -343,18 +341,18 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         html = response.content.decode()
         # A button with the card's other actions opens the form in a modal, below the video section in the page.
         # Practice administrators can only cancel, so the button says so and the status can't be changed.
-        self.assertContains(response, 'href="?update=status" data-modal-open="appointment-status" aria-haspopup="dialog">Cancel appointment</a>')
+        self.assertContains(response, 'href="?update=status" data-modal-open="appointment-status" aria-haspopup="dialog">Cancel Appointment</a>')
         self.assertTrue(response.context['form'].fields['status'].disabled)
         self.assertInHTML('<option value="cancelled" selected>Cancel appointment</option>', html)
         # Nobody ticks a confirmation (Nov 2026): the dialog shows the 24-hour policy and its button says what it does.
         self.assertNotContains(response, 'I confirm this appointment update')
         self.assertContains(response, '<p class="app-dialog__policy">Please note that appointments missed or cancelled within 24 hours of the scheduled time will be billed for in full')
-        self.assertContains(response, 'type="submit">Confirm cancellation</button>')
+        self.assertContains(response, 'type="submit">Confirm Cancellation</button>')
         self.assertContains(response, '<dialog class="app-dialog" id="appointment-status" aria-labelledby="appointment-status-title">')
         self.assertContains(response, 'js/dialogs.js')
         # Practice administrators never join consultations, so their page has no video section.
-        self.assertNotContains(response, '>Video consultation</h2>')
-        self.assertLess(html.index('<h2>Appointment details</h2>'), html.index('id="appointment-status"'))
+        self.assertNotContains(response, '>Video Consultation</h2>')
+        self.assertLess(html.index('<h2>Appointment Details</h2>'), html.index('id="appointment-status"'))
         # Without scripts the button's link opens it; after a form error it opens by itself, with the error.
         opened = 'id="appointment-status" aria-labelledby="appointment-status-title" open>'
         self.assertContains(self.client.get(url, {'update': 'status'}), opened)
@@ -366,18 +364,18 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         self.assertEqual(appointment.status, 'booked')
         self.login(self.super_admin)
         html = self.client.get(url).content.decode()
-        self.assertIn('aria-haspopup="dialog">Update appointment status</a>', html)
+        self.assertIn('aria-haspopup="dialog">Update Appointment Status</a>', html)
         self.assertNotIn('I confirm this appointment update', html)
         self.assertIn('Please note that appointments missed or cancelled within 24 hours of the scheduled time will be billed for in full', html)
-        self.assertIn('type="submit">Confirm cancellation</button>', html)
-        self.assertLess(html.index('<h2>Appointment details</h2>'), html.index('>Video consultation</h2>'))
-        self.assertLess(html.index('>Video consultation</h2>'), html.index('id="appointment-status"'))
+        self.assertIn('type="submit">Confirm Cancellation</button>', html)
+        self.assertLess(html.index('<h2>Appointment Details</h2>'), html.index('>Video Consultation</h2>'))
+        self.assertLess(html.index('>Video Consultation</h2>'), html.index('id="appointment-status"'))
         # Someone who can't change the booking gets neither the button nor the modal.
         ClinicianAssignment.objects.create(company=self.company, patient=self.patient, clinician=self.colleague, ended_at=timezone.now())
         self.login(self.colleague)
         response = self.client.get(url)
-        self.assertNotContains(response, 'Update appointment status')
-        self.assertNotContains(response, 'Cancel appointment')
+        self.assertNotContains(response, 'Update Appointment Status')
+        self.assertNotContains(response, 'Cancel Appointment')
         self.assertNotContains(response, '<dialog')
         # A cancellation goes through without any tick.
         self.login(self.admin)
@@ -391,11 +389,11 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         create = self.url('clinical-consultation-create', self.patient.pk)
         self.login(self.doctor)
         response = self.client.get(url)
-        self.assertContains(response, f'href="{create}?appointment={appointment.pk}" data-modal-open="consultation-note" aria-haspopup="dialog">Write consultation note</a>')
+        self.assertContains(response, f'href="{create}?appointment={appointment.pk}" data-modal-open="consultation-note" aria-haspopup="dialog">Write Consultation Note</a>')
         self.assertContains(response, '<dialog class="app-dialog app-dialog--wide clinical-workflow" id="consultation-note" aria-labelledby="consultation-note-title">')
         self.assertContains(response, f'<form class="console-form" method="post" action="{create}">')
         self.assertContains(response, f'<option value="{appointment.pk}" selected>')
-        self.assertContains(response, 'data-requires-check="consultation_confirm_signature">Sign final note</button>')
+        self.assertContains(response, 'data-requires-check="consultation_confirm_signature">Sign Final Note</button>')
         self.assertContains(response, 'css/clinical_workflow.css')
         # Now, to the quarter hour just gone, as the picker offers only 00, 15, 30 and 45.
         occurred = response.context['consultation_form'].initial['occurred_at']
@@ -413,7 +411,7 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         note = appointment.encounter
         self.assertRedirects(saved, self.url('clinical-consultation-detail', note.pk))
         response = self.client.get(url)
-        self.assertContains(response, f'href="{self.url("clinical-consultation-detail", note.pk)}">Open consultation note</a>')
+        self.assertContains(response, f'href="{self.url("clinical-consultation-detail", note.pk)}">Open Consultation Note</a>')
         self.assertNotContains(response, 'id="consultation-note"')
         # Practice administrators never get the note or its form.
         self.login(self.admin)
@@ -426,8 +424,8 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         cancelled = self.appointment(starts_at=timezone.make_aware(timezone.datetime(2030, 10, 17, 11, 0)), status='cancelled')
         record = self.url('patient-detail', self.patient.pk)
         self.login(self.doctor)
-        # A doctor in the Clinician role works from the Overview; as a Super Admin they also have the Appointments tab.
-        self.assertRedirects(self.client.get(record, {'tab': 'appointments'}), f'{record}?tab=overview', fetch_redirect_response=False)
+        # A doctor in the Clinician role has the Appointments tab (James, 29 Nov 2026), as a Super Admin does.
+        self.assertEqual(self.client.get(record, {'tab': 'appointments'}).status_code, 200)
         CompanyMembership.objects.filter(company=self.company, user=self.doctor).update(role='super_admin')
         response = self.client.get(record, {'tab': 'appointments'})
         # My Appointments' columns (Nov 2026): no Join window column and, on a record, no Patient column.
@@ -443,7 +441,7 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
                                       f'id="video-join-{appointment.pk}" role="tooltip">')
         self.assertContains(response, 'Join window: 16 Oct, 10:45–11:15.</span>')
         self.assertNotContains(response, f'video-join-{cancelled.pk}')
-        self.assertContains(response, 'Open meeting room</a>', count=1)
+        self.assertContains(response, 'Open Meeting Room</a>', count=1)
         self.assertContains(response, 'css/info_tips.css')
         self.assertContains(response, 'js/info_tips.js')
         # The appointment's own page keeps the note written out: the window first, why it's closed beneath it.
@@ -480,7 +478,7 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         response = self.client.get(record, {'tab': 'appointments', 'status': ['booked', 'cancelled'], 'type': 'follow_up'})
         self.assertContains(response, '<span class="filter-menu__badge">3<span class="sr-only"> applied</span></span>')
         self.assertContains(response, '<input type="checkbox" name="status" value="cancelled" checked>')
-        self.assertContains(response, f'<a class="filter-menu__clear" href="{record}?tab=appointments">Clear all</a>')
+        self.assertContains(response, f'<a class="filter-menu__clear" href="{record}?tab=appointments">Clear All</a>')
         # A choice that isn't offered shows nothing, rather than everything, and opens Filters to say so.
         self.assertEqual(rows(clinician=self.super_admin.pk), set())
         self.assertContains(self.client.get(record, {'tab': 'appointments', 'clinician': self.super_admin.pk}), 'filter-menu__error')
@@ -517,17 +515,18 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         data['starts_at'] = timezone.localtime(self.starts_at + timedelta(days=1)).strftime('%Y-%m-%dT%H:%M')
         self.assertRedirects(self.client.post(create, data), f'{record}?tab=appointments', fetch_redirect_response=False)
         self.assertTrue(Appointment.objects.filter(patient=self.patient, clinician=self.doctor, appointment_type='follow_up').exists())
-        # A doctor covering the appointment, who can't change the booking, is sent to the Overview, which has neither.
+        # A doctor covering the appointment sees the list (29 Nov 2026) but can't book from it.
         self.login(self.colleague)
-        response = self.client.get(record, {'tab': 'appointments'}, follow=True)
-        self.assertRedirects(response, f'{record}?tab=overview')
-        self.assertNotContains(response, 'Book an appointment')
+        response = self.client.get(record, {'tab': 'appointments'})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Book an Appointment')
+        self.assertNotContains(response, 'Book Appointment</a>')
         self.assertNotContains(response, 'id="book-appointment"')
 
     def test_create_appointment_opens_a_modal_with_date_time_and_duration_in_thirds(self):
         self.login(self.admin)
         response = self.client.get(self.url('staff-schedule'))
-        self.assertContains(response, f'href="{self.url("appointment-book")}" data-modal-open="create-appointment" aria-haspopup="dialog">Create appointment</a>')
+        self.assertContains(response, f'href="{self.url("appointment-book")}" data-modal-open="create-appointment" aria-haspopup="dialog">Create Appointment</a>')
         self.assertContains(response, '<dialog class="app-dialog" id="create-appointment" aria-labelledby="create-appointment-title">')
         html = response.content.decode()
         fields = html[html.index('class="booking-fields"'):html.index('</dialog>', html.index('id="create-appointment"'))]
@@ -624,21 +623,21 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         self.assertNotIn('calendar.ics', html)
         self.assertNotIn('Add to calendar', html)
         self.assertNotIn('javascript:', html)
-        # Open meeting room for the booked one, in the next-consult banner and its row, greyed out until the room opens.
-        self.assertEqual(html.count('Open meeting room</a>'), 2)
+        # Open Meeting Room for the booked one, in the next-consult banner and its row, greyed out until the room opens.
+        self.assertEqual(html.count('Open Meeting Room</a>'), 2)
         self.assertIn('<a class="console-button console-button--secondary patient-row-action" role="link" data-appointment-video-join '
                       f'aria-disabled="true" aria-describedby="video-join-{booked.pk}"><svg', html)
-        self.assertNotIn('Join video call', html)
-        # Request a change and Cancel are plain buttons, neither of them red, each opening a dialog. Without scripts
+        self.assertNotIn('Join Video Call', html)
+        # Request a Change and Cancel are plain buttons, neither of them red, each opening a dialog. Without scripts
         # their links open this list with the dialog open.
         self.assertNotIn('console-button--cancel', html)
-        for kind, label in (('change', 'Request a change'), ('cancel', 'Cancel<span class="sr-only"> this appointment</span>')):
+        for kind, label in (('change', 'Request a Change'), ('cancel', 'Cancel<span class="sr-only"> this appointment</span>')):
             self.assertIn(f'<a class="console-button console-button--secondary patient-row-action" href="{list_url}?update={kind}-appointment-{booked.pk}" '
                           f'data-modal-open="{kind}-appointment-{booked.pk}" aria-haspopup="dialog">{label}</a>', html)
         row = html[html.index(f'data-video-appointment-id="{booked.pk}"'):]
-        self.assertLess(row.index('Open meeting room</a>'), row.index('>Request a change</a>'))
-        self.assertLess(row.index('>Request a change</a>'), row.index('>Cancel<span'))
-        self.assertEqual(html.count('>Request a change</a>'), 1)
+        self.assertLess(row.index('Open Meeting Room</a>'), row.index('>Request a Change</a>'))
+        self.assertLess(row.index('>Request a Change</a>'), row.index('>Cancel<span'))
+        self.assertEqual(html.count('>Request a Change</a>'), 1)
         # A cancelled one has no actions at all.
         self.assertNotIn(f'change-appointment-{cancelled.pk}', html)
         self.assertNotIn(f'cancel-appointment-{cancelled.pk}', html)
@@ -646,7 +645,8 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
 
     def test_request_a_change_shows_the_cancellation_policy_then_messages_the_practice(self):
         later = self.appointment(starts_at=timezone.now() + timedelta(days=3))
-        soon = self.appointment(starts_at=timezone.now() + timedelta(hours=5))
+        # A follow-up's late wording is about the month's follow-up instead (care/test_late_follow_ups.py).
+        soon = self.appointment(starts_at=timezone.now() + timedelta(hours=5), appointment_type='initial')
         self.login(self.patient_user)
         list_url = self.url('patient-appointments')
         html = self.client.get(list_url).content.decode()
@@ -659,15 +659,15 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         subject = f'Request to change my appointment: {when}'
         query = urlencode({'compose': 1, 'subject': subject, 'to': self.admin.pk})
         far = dialog(later)
-        self.assertIn('>Request a change</h2>', far)
+        self.assertIn('>Request a Change</h2>', far)
         self.assertIn(f'<p class="app-dialog__sub">{later.get_appointment_type_display()} with {self.doctor.titled_name} on {when}.</p>', far)
         # The cancellation policy, as before cancelling, then on to a message to a practice administrator, who moves it.
         self.assertIn('<p class="app-dialog__policy">Please note that appointments missed or cancelled within 24 hours of the scheduled '
                       'time will be billed for in full', far)
         self.assertIn(f'<a class="console-button console-button--primary" href="{reverse("portal:patient-messages")}?'
                       f'{query.replace("&", "&amp;")}#patient-conversation"><svg aria-hidden="true"', far)
-        self.assertIn('<path d="M7 8h10M7 12h7"/></svg>\nMessage the practice</a>', far)
-        self.assertLess(far.index('app-dialog__policy'), far.index('Message the practice'))
+        self.assertIn('<path d="M7 8h10M7 12h7"/></svg>\nMessage the Practice</a>', far)
+        self.assertLess(far.index('app-dialog__policy'), far.index('Message the Practice'))
         self.assertIn('data-dialog-close>Close</button>', far)
         self.assertNotIn('app-dialog__alert', far)
         compose = self.client.get(f'{reverse("portal:patient-messages")}?{query}')
@@ -715,9 +715,9 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         row = next(appointment for appointment in response.context['appointments'] if appointment.pk == booked.pk)
         start = html.index(f'<dialog class="app-dialog" id="cancel-appointment-{booked.pk}"')
         dialog = html[start:html.index('</dialog>', start)]
-        # Cancel appointment (Dr Czech, Nov 2026): no status to choose, since cancelling is all a patient can do (it
+        # Cancel Appointment (Dr Czech, Nov 2026): no status to choose, since cancelling is all a patient can do (it
         # still submits as a cancellation whatever is sent), and a reason they must give.
-        self.assertIn(f'<h2 id="cancel-appointment-{booked.pk}-title">Cancel appointment</h2>', dialog)
+        self.assertIn(f'<h2 id="cancel-appointment-{booked.pk}-title">Cancel Appointment</h2>', dialog)
         self.assertTrue(row.cancel_form.fields['status'].disabled)
         self.assertNotIn('name="status"', dialog)
         self.assertNotIn('<select', dialog)
@@ -727,8 +727,8 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         self.assertNotIn(f'id="cancel_{booked.pk}_confirm"', dialog)
         self.assertIn(f'<form class="console-form" method="post" action="{self.url("patient-appointment-cancel", booked.pk)}">', dialog)
         self.assertIn('<p class="app-dialog__policy">Please note that appointments missed or cancelled within 24 hours of the scheduled time will be billed for in full', dialog)
-        # Keep appointment closes it, beside Confirm cancellation.
-        self.assertIn('data-dialog-close>Keep appointment</button><button class="console-button console-button--primary" type="submit">Confirm cancellation</button>', dialog)
+        # Keep Appointment closes it, beside Confirm Cancellation.
+        self.assertIn('data-dialog-close>Keep Appointment</button><button class="console-button console-button--primary" type="submit">Confirm Cancellation</button>', dialog)
         # Three days away, so no warning about the fee.
         self.assertNotIn('app-dialog__alert', dialog)
         filtered = f'{list_url}?when=month'
@@ -751,7 +751,8 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         self.assertContains(page, f'id="cancel-appointment-{third.pk}" aria-labelledby="cancel-appointment-{third.pk}-title" open>')
 
     def test_cancelling_within_24_hours_says_plainly_it_is_billed_in_full(self):
-        soon = self.appointment(starts_at=timezone.now() + timedelta(hours=5))
+        # An initial consultation: a follow-up's says it uses the month's follow-up (care/test_late_follow_ups.py).
+        soon = self.appointment(starts_at=timezone.now() + timedelta(hours=5), appointment_type='initial')
         self.login(self.patient_user)
         html = self.client.get(self.url('patient-appointments')).content.decode()
         start = html.index(f'<dialog class="app-dialog" id="cancel-appointment-{soon.pk}"')

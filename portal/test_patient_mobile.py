@@ -17,7 +17,6 @@ from care.models import MessageThread, WeightEntry
 from practices.models import Company, CompanyMembership, Patient
 from practices.services import ACTIVE_PATIENT_COMPANY_SESSION_KEY
 
-from .intake_views import CallbackForm
 from .operations_forms import DeliveryAddressForm
 
 
@@ -51,7 +50,7 @@ class PatientPhoneLayoutTests(TestCase):
                 response = self.page(name)
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'css/patient_mobile.css')
-                self.assertContains(response, 'class="patient-navigation__short">info</span>')
+                self.assertContains(response, 'class="patient-navigation__short">Info</span>')
 
     def test_messages_show_the_list_or_one_conversation_with_a_way_back(self):
         listing = self.page('patient-messages')
@@ -65,6 +64,21 @@ class PatientPhoneLayoutTests(TestCase):
                 self.assertContains(response, 'patient-inbox-toolbar patient-inbox-toolbar--open')
                 self.assertContains(response, 'class="patient-conversation__back" href="/patient/messages/?status=all&amp;page=1"')
                 self.assertContains(response, 'All conversations</a>')
+
+    def test_an_open_conversation_fills_the_phone_screen(self):
+        # Only an open conversation is marked: the list and New Message keep the title and the notice (James, 3 Dec 2026).
+        marker = 'patient-messages-page--thread'
+        self.assertContains(self.page('patient-messages', thread=self.thread.pk), f'patient-messages-page {marker}"')
+        self.assertNotContains(self.page('patient-messages'), marker)
+        self.assertNotContains(self.page('patient-messages', compose=1), marker)
+        # Its rules sit in the phone layout only, so the web app is unchanged.
+        css = (settings.BASE_DIR / 'static/css/patient_mobile.css').read_text()
+        before, phone = css.split('@media (max-width: 52rem) {\n  .patient-inbox-thread-list', 1)
+        self.assertNotIn(marker, before)
+        phone_block = phone.split('\n}\n', 1)[0]
+        self.assertIn('.patient-messages-page--thread .page-breadcrumbs, .patient-messages-page--thread .patient-inbox-heading { display: none; }', phone_block)
+        self.assertIn('var(--patient-thread-height', phone_block)
+        self.assertNotIn(marker, phone.split('\n}\n', 1)[1])
 
     def test_profile_account_buttons_share_the_width(self):
         # Half each on a phone only; the web layout keeps the two buttons side by side at their own widths.
@@ -108,7 +122,7 @@ class PhoneKeyboardAndAutofillTests(SimpleTestCase):
         self.assertEqual(attrs['id_number']['autocomplete'], 'off')
         self.assertEqual(attrs['height_cm']['inputmode'], 'decimal')
         self.assertEqual(attrs['weight_kg']['inputmode'], 'decimal')
-        self.assertEqual(CallbackForm().fields['phone'].widget.input_type, 'tel')
+        self.assertEqual(attrs['goal_weight_kg']['inputmode'], 'decimal')
         self.assertEqual(WeightEntryForm.base_fields['weight_kg'].widget.attrs['inputmode'], 'decimal')
 
     def test_weights_and_heights_take_a_comma_or_a_point(self):

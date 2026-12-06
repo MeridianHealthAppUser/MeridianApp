@@ -5,7 +5,7 @@
   <summary class="filter-menu__toggle"><svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5.5h8M15 5.5h2M3 14.5h2M9 14.5h8"/><circle cx="13" cy="5.5" r="2"/><circle cx="7" cy="14.5" r="2"/></svg><span>Filters</span>{% if filter_menu.count %}<span class="filter-menu__badge">{{ filter_menu.count }}<span class="sr-only"> applied</span></span>{% endif %}<svg class="filter-menu__chevron" aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 5 5 5-5"/></svg></summary>
   <form class="filter-menu__panel" method="get" action="{{ filter_menu.action }}" aria-label="{{ filter_menu.label }}">
     {% for name, value in filter_menu.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-    <div class="filter-menu__head"><h3>Filters</h3>{% if filter_menu.count %}<a class="filter-menu__clear" href="{{ filter_menu.clear_url }}">Clear all</a>{% endif %}</div>
+    <div class="filter-menu__head"><h3>Filters</h3>{% if filter_menu.count %}<a class="filter-menu__clear" href="{{ filter_menu.clear_url }}">Clear All</a>{% endif %}</div>
     {% if filter_menu.invalid %}<p class="filter-menu__error" role="alert">Check the filters below. Nothing is shown until they’re corrected, or you clear all.</p>{% endif %}
     <div class="filter-menu__sections">
       {% for section in filter_menu.sections %}

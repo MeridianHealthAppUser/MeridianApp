@@ -8,7 +8,7 @@
 {% block patient_heading %}
   <header class="patient-page-heading">
     <div>
-      <h1>Everything that’s happened</h1>
+      <h1>Everything That’s Happened</h1>
       <p>Appointments, messages, deliveries and changes to your care that {{ patient_company.name }} has shared with you.</p>
     </div>
     <span class="patient-pill patient-pill--teal">{{ page_obj.paginator.count }} update{{ page_obj.paginator.count|pluralize }}</span>
@@ -50,7 +50,7 @@
       </section>
     {% empty %}
       <div class="patient-updates__empty">
-        <p class="patient-plan__empty-title">Nothing here yet</p>
+        <p class="patient-plan__empty-title">Nothing Here Yet</p>
         <p class="patient-small">{% if filter_form.errors %}Correct the filters above to see your updates.{% else %}Try a different type or a wider date range.{% endif %}</p>
       </div>
     {% endfor %}

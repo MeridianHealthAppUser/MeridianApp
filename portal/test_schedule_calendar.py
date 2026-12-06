@@ -400,7 +400,7 @@ class ScheduleCalendarTests(TestCase):
                 response = self.page(view=mode, page=3)
                 self.assertEqual(response.context['next_appointment_date'], next_day)
                 self.assert_schedule_url(response.context['next_appointment_url'], day=next_day, clinician=self.doctor, view=mode)
-                self.assertContains(response, 'Next appointment day:')
+                self.assertContains(response, 'Next Appointment Day:')
         # Practice administrators don't get the button.
         self.login(self.admin)
         self.assertNotContains(self.page(), 'Next appointment day:')
@@ -495,7 +495,7 @@ class ScheduleCalendarTests(TestCase):
         self.assertContains(response, 'aria-label="Previous week"')
         self.assertContains(response, 'aria-label="Next week"')
         # Not this week: a link back to it.
-        self.assertContains(response, '>This week</a>')
+        self.assertContains(response, '>This Week</a>')
         for day in response.context['week_days']:
             self.assert_schedule_url(day['url'], day=day['date'], clinician=self.doctor, view='table')
             self.assertContains(response, f'href="{escape(day["url"])}#appointment-list-heading"')
@@ -506,7 +506,7 @@ class ScheduleCalendarTests(TestCase):
         today = timezone.localdate()
         response = self.page(view='week', date=today.isoformat())
         self.assertTrue(response.context['week_has_today'])
-        self.assertNotContains(response, '>This week</a>')
+        self.assertNotContains(response, '>This Week</a>')
         self.assertEqual([day['date'] for day in response.context['week_days'] if day['is_today']], [today])
         self.assertContains(response, 'schedule-week__day--today')
         self.assertContains(response, 'aria-current="date"', count=1)

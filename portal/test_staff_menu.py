@@ -78,16 +78,16 @@ class StaffMenuTests(TestCase):
                 self.assertEqual(self.client.get(reverse('portal:staff-menu-section', args=[section])).status_code, 404)
         self.assertEqual(self.client.get(reverse('portal:staff-menu-section', args=['invented'])).status_code, 404)
 
-    def test_archived_records_follows_screening_questions_in_settings(self):
+    def test_screening_setup_is_the_last_settings_tab(self):
         from .navigation import SETTINGS_TABS
-        self.assertEqual(SETTINGS_TABS[-1][0], 'archived_records')
-        self.assertEqual(SETTINGS_TABS[-2][0], 'screening')
+        self.assertEqual(SETTINGS_TABS[-1][0], 'screening')
+        self.assertEqual(SETTINGS_TABS[-2][0], 'practice_settings')
 
     def test_insights_and_settings_are_pages_of_tabs_for_super_admins(self):
         # James, 6 Nov 2026: like Operations and Administration, each is one page with its pages as tabs.
         self.login('super_admin')
         groups = (('Insights', ('metrics', 'activity-statements')),
-                  ('Settings', ('treatment-review-rules', 'management-users', 'email-journeys', 'practice-settings', 'screening-questions', 'archived-records')))
+                  ('Settings', ('treatment-review-rules', 'management-users', 'email-journeys', 'practice-settings', 'screening-setup', 'archived-records')))
         for heading, pages in groups:
             for name in pages:
                 with self.subTest(page=name):
@@ -110,7 +110,7 @@ class StaffMenuTests(TestCase):
         self.login('super_admin')
         appointments, calendar = reverse('portal:schedule-appointments'), reverse('portal:staff-schedule')
         for url, current in ((appointments, 'Appointments'), (calendar, 'Calendar'),
-                             (f'{calendar}?section=availability', 'Working hours &amp; availability')):
+                             (f'{calendar}?section=availability', 'Working Hours &amp; Availability')):
             with self.subTest(url=url):
                 html = self.client.get(url).content.decode()
                 sidebar = html[html.index('class="console-nav'):]
@@ -124,7 +124,7 @@ class StaffMenuTests(TestCase):
                                    care[care.index('console-nav__links'):])
                 self.assertEqual([(href, label) for _, href, label in links][-3:], [
                     (appointments, 'Appointments'), (calendar, 'Calendar'),
-                    (f'{calendar}?section=availability', 'Working hours &amp; availability')])
+                    (f'{calendar}?section=availability', 'Working Hours &amp; Availability')])
                 self.assertEqual([label for state, _, label in links if state == 'page'], [current])
         # On a phone they are in Care's page of options; the bar has no Calendar of its own.
         html = self.client.get(reverse('portal:mobile-dashboard')).content.decode()
@@ -135,7 +135,7 @@ class StaffMenuTests(TestCase):
                          [appointments, calendar, f'{calendar}?section=availability'])
 
     def test_breadcrumbs_name_the_menu_section_a_page_is_in(self):
-        # James, 20 Nov 2026: Overview > Care > Blood tests, Care linking to its page of options (as on phones).
+        # James, 20 Nov 2026: Overview > Care > Blood Tests, Care linking to its page of options (as on phones).
         care, purchasing = reverse('portal:staff-menu-section', args=['care']), reverse('portal:staff-menu-section', args=['purchasing'])
 
         def trail(url):
@@ -218,13 +218,13 @@ class StaffMenuTests(TestCase):
         sidebar = overview[overview.index('class="console-nav'):]
         sidebar = sidebar[:sidebar.index('</nav>')]
         self.assertIn(f'href="{reverse("portal:ops-shipping")}"', sidebar)
-        self.assertIn('<span class="console-nav__text">Weekly shipping</span>', sidebar)
+        self.assertIn('<span class="console-nav__text">Weekly Shipping</span>', sidebar)
         page = self.client.get(reverse('portal:ops-shipping'))
         self.assertEqual(page.status_code, 200)
         tabs = page.content.decode()
         tabs = tabs[tabs.index('class="patient-workspace-tabs"'):]
         tabs = tabs[:tabs.index('</nav>')]
-        self.assertEqual(re.findall(r'<a href="[^"]+"[^>]*>([^<]+)', tabs), ['Weekly shipping', 'Dispatch history'])
+        self.assertEqual(re.findall(r'<a href="[^"]+"[^>]*>([^<]+)', tabs), ['Weekly Shipping', 'Dispatch History'])
         self.assertEqual(self.client.get(reverse('portal:ops-history')).status_code, 200)
         for name in ('treatment-subscriptions', 'ops-orders', 'ops-catalogue', 'ops-billing', 'staff-leads'):
             with self.subTest(page=name):
@@ -243,7 +243,7 @@ class StaffMenuTests(TestCase):
         sidebar = page[page.index('class="console-nav'):]
         sidebar = sidebar[:sidebar.index('</nav>')]
         self.assertNotIn('<details', sidebar)
-        labels = ['Overview', 'My tasks', 'Patient Records &amp; Messages', 'Calendar']
+        labels = ['Overview', 'My Tasks', 'Patient Records &amp; Messages', 'Calendar']
         self.assertEqual([label for label in labels if label in sidebar], labels)
         self.assertNotIn('My Messages', sidebar)
         # Both red navigation badges combine patient/team unread counts.
@@ -253,23 +253,23 @@ class StaffMenuTests(TestCase):
         self.assertIn('<span class="message-unread-dot" data-live-unread="total" aria-hidden="true">2</span>', mobile[:mobile.index('</nav>')])
         inbox = self.client.get(reverse('portal:staff-inbox'))
         self.assertContains(inbox, '<h1>Patient Records &amp; Messages</h1>', html=True)
-        # Practice admins get a flat menu too, with Messages (no patient list), then Purchasing, Inventory, Shipping and Leads and dropouts.
+        # Practice admins get a flat menu too, with Messages (no patient list), then Purchasing, Inventory, Shipping and Leads and Dropouts.
         # They sent the team message, so nothing is unread for them.
         self.login('practice_admin')
         page = self.client.get(reverse('portal:desktop-dashboard')).content.decode()
         sidebar = page[page.index('class="console-nav'):]
         sidebar = sidebar[:sidebar.index('</nav>')]
         self.assertNotIn('<details', sidebar)
-        labels = ['Overview', 'My tasks', 'Messages', 'Calendar', 'Purchasing', 'Inventory', 'Shipping', 'Leads and dropouts']
+        labels = ['Overview', 'My Tasks', 'Messages', 'Calendar', 'Purchasing', 'Inventory', 'Shipping', 'Leads and Dropouts']
         self.assertEqual(re.findall(r'<span class="console-nav__text">([^<]+)</span>', sidebar), labels)
         self.assertNotIn('Insights', sidebar)
         self.assertIn('data-live-unread="total" hidden', sidebar)
         self.assertContains(self.client.get(reverse('portal:staff-inbox')), '<h1>Messages</h1>', html=True)
 
     def test_patient_orders_are_a_records_tab(self):
-        # James, 26 Nov 2026: Patient orders (Subscriptions and Non-prescription requests) is the second tab of Patient
+        # James, 26 Nov 2026: Patient Orders (Subscriptions and Non-prescription Requests) is the second tab of Patient
         # Records & Messages, for those who can open it; the Records menu entry stays current on it.
-        for role, first in (('super_admin', 'All patients'), ('practice_admin', 'Patient orders')):
+        for role, first in (('super_admin', 'All Patients'), ('practice_admin', 'Patient Orders')):
             self.login(role)
             for name, label in (('treatment-subscriptions', 'Subscriptions'), ('ops-orders', 'Non-prescriptions')):
                 with self.subTest(role=role, page=name):
@@ -277,26 +277,26 @@ class StaffMenuTests(TestCase):
                     html = response.content.decode()
                     tabs = html[html.index('class="records-tabs"'):]
                     tabs = [tab.strip() for tab in re.findall(r'<a href="[^"]+"[^>]*>([^<]+)', tabs[:tabs.index('</nav>')])]
-                    expected = ['All patients', 'Patient orders', 'Patient messages', 'Team messages']
-                    self.assertEqual(tabs, expected if first == 'All patients' else expected[1:])
-                    self.assertContains(response, f'<a href="{reverse("portal:treatment-subscriptions")}" class="is-active" aria-current="page">Patient orders</a>', html=False)
+                    expected = ['All Patients', 'Patient Orders', 'Patient Messages', 'Team Messages']
+                    self.assertEqual(tabs, expected if first == 'All Patients' else expected[1:])
+                    self.assertContains(response, f'<a href="{reverse("portal:treatment-subscriptions")}" class="is-active" aria-current="page">Patient Orders</a>', html=False)
                     self.assertContains(response, f'<a href="{reverse(f"portal:{name}")}" class="is-active" aria-current="page">{label}</a>', html=False)
                     self.assertNotContains(response, 'class="patient-workspace-tabs"')
                     sidebar = html[html.index('class="console-nav'):]
                     self.assertIn('aria-current="true"', sidebar[:sidebar.index('</nav>')])
-        # The All patients tab shows it too; doctors don't have it.
+        # The All Patients tab shows it too; doctors don't have it.
         self.login('super_admin')
-        self.assertContains(self.client.get(reverse('portal:patient-list')), f'href="{reverse("portal:treatment-subscriptions")}">Patient orders</a>', html=False)
+        self.assertContains(self.client.get(reverse('portal:patient-list')), f'href="{reverse("portal:treatment-subscriptions")}">Patient Orders</a>', html=False)
         self.login('doctor')
-        self.assertNotContains(self.client.get(reverse('portal:patient-list')), '>Patient orders</a>')
+        self.assertNotContains(self.client.get(reverse('portal:patient-list')), '>Patient Orders</a>')
 
     def test_practice_admins_open_operations_and_administration_as_pages_of_tabs_without_insights(self):
         self.login('practice_admin')
         tabs = {
-            # Patient orders is on their Messages page now (James, 26 Nov 2026: test_patient_orders_are_a_records_tab).
-            'Shipping': [('ops-shipping', 'Weekly shipping'), ('ops-history', 'Dispatch history'), ('ops-billing', 'Billing')],
+            # Patient Orders is on their Messages page now (James, 26 Nov 2026: test_patient_orders_are_a_records_tab).
+            'Shipping': [('ops-shipping', 'Weekly Shipping'), ('ops-history', 'Dispatch History'), ('ops-billing', 'Billing')],
             # Data requests is a Super Admin's tab only (Dr Czech, 4 Nov 2026).
-            'Leads and dropouts': [('staff-leads', 'Leads'), ('dropouts', 'Dropouts'), ('email-log', 'Emails')],
+            'Leads and Dropouts': [('staff-leads', 'Leads'), ('dropouts', 'Dropouts'), ('email-log', 'Emails')],
         }
         for group, pages in tabs.items():
             for name, label in pages:
@@ -309,15 +309,15 @@ class StaffMenuTests(TestCase):
                     self.assertEqual(re.findall(r'<a href="[^"]+"[^>]*>([^<]+)', nav), [tab for _, tab in pages])
                     self.assertIn(f'<a href="{reverse(f"portal:{name}")}" class="is-active" aria-current="page">{label}', nav)
                     # Each tab's table has its search at the top right with the Filters menu before it, except
-                    # Dispatch history, which opens on a week: its search only, the week being the dates; and Leads,
-                    # which is the Please call list (its search is on Full Lead History).
+                    # Dispatch History, which opens on a week: its search only, the week being the dates; and Leads,
+                    # which is the Please Call list (its search is on Full Lead History).
                     if name == 'staff-leads':
                         continue
                     self.assertContains(response, 'class="staff-list-tools"')
                     self.assertContains(response, 'data-conversation-search')
                     if name != 'ops-history':
                         self.assertTrue(response.context['filter_menu']['sections'])
-                    self.assertNotContains(response, 'Apply filters')
+                    self.assertNotContains(response, 'Apply Filters')
                     # The menu entry stays current on every tab.
                     sidebar = html[html.index('class="console-nav'):]
                     self.assertIn(f'aria-current="true" href="{reverse(f"portal:{pages[0][0]}")}"', sidebar[:sidebar.index('</nav>')])

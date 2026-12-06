@@ -1,5 +1,5 @@
 <dialog id="supplier-editor" class="app-dialog supplier-editor" open aria-labelledby="supplier-editor-title"><div class="app-dialog__body">
-  <header class="supplier-editor-heading"><div><h2 id="supplier-editor-title">{% if editor_supplier %}Edit supplier{% else %}Add supplier{% endif %}</h2><p class="app-dialog__sub">Supplier details and the products you can order from them.</p></div><a href="{{ supplier_return_url }}" class="supplier-icon" data-dialog-close aria-label="Close supplier editor"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></a></header>
+  <header class="supplier-editor-heading"><div><h2 id="supplier-editor-title">{% if editor_supplier %}Edit Supplier{% else %}Add Supplier{% endif %}</h2><p class="app-dialog__sub">Supplier details and the products you can order from them.</p></div><a href="{{ supplier_return_url }}" class="supplier-icon" data-dialog-close aria-label="Close supplier editor"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></a></header>
   <form method="post" action="{% if editor_supplier %}{% url 'portal:supplier-edit' editor_supplier.pk %}{% else %}{% url 'portal:supplier-create' %}{% endif %}" class="ops-form" data-supplier-editor>
     {% csrf_token %}<input type="hidden" name="workflow_context" value="{{ supplier_context }}"><input type="hidden" name="q" value="{{ search }}">
     {{ supplier_form.non_field_errors }}
@@ -9,18 +9,18 @@
     <div class="supplier-fields">{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_street wide=True %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_suburb %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_city %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_province %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_postal_code %}</div>
     <h3 class="supplier-section-title">Ordering</h3>
     <div class="supplier-fields">{% include 'portal/includes/supplier_field.html' with field=supplier_form.email %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.accounts_email %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.contact_name %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.phone %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.payment_terms %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.account_number %}</div>
-    <h3 class="supplier-section-title">SAHPRA licence <span>Required when they supply prescription medicines</span></h3>
+    <h3 class="supplier-section-title">SAHPRA Licence <span>Required When They Supply Prescription Medicines</span></h3>
     <div class="supplier-fields">{% include 'portal/includes/supplier_field.html' with field=supplier_form.sahpra_licence_number %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.sahpra_licence_expiry %}</div>
-    <h3 class="supplier-section-title" id="supplier-order-form-title">Purchase order PDF</h3>
+    <h3 class="supplier-section-title" id="supplier-order-form-title">Purchase Order PDF</h3>
     <fieldset class="supplier-choice" aria-labelledby="supplier-order-form-title"><legend class="sr-only">Purchase order PDF</legend>
       <div class="supplier-choice__options">{% for option in supplier_form.uses_own_order_form %}<label class="supplier-choice__option" for="{{ option.id_for_label }}">{{ option.tag }}<span><strong>{{ option.choice_label }}</strong><small>{% if option.data.value == 'true' %}They only accept their own order form. You attach it when you email the order.{% else %}Meridian’s purchase order PDF is attached when you email the order.{% endif %}</small></span></label>{% endfor %}</div>
       {{ supplier_form.uses_own_order_form.errors }}
     </fieldset>
-    <div class="supplier-products-heading"><div><h3>Products supplied</h3><p>Use the code this supplier uses for each product.</p></div><span data-supplier-product-count></span></div>
+    <div class="supplier-products-heading"><div><h3>Products Supplied</h3><p>Use the code this supplier uses for each product.</p></div><span data-supplier-product-count></span></div>
     {{ product_formset.management_form }}{{ product_formset.non_form_errors }}
     <div data-supplier-product-rows>{% for line in product_formset %}{% include 'portal/includes/supplier_product_row.html' %}{% endfor %}</div>
     <template data-supplier-product-template>{% include 'portal/includes/supplier_product_row.html' with line=product_formset.empty_form %}</template>
-    <button type="button" class="console-button console-button--secondary" data-add-supplier-product>+ Add product</button>
-    <footer class="supplier-editor-footer"><a href="{{ supplier_return_url }}" class="console-button console-button--secondary" data-dialog-close>Cancel</a><button class="console-button console-button--primary" type="submit">{% if editor_supplier %}Save changes{% else %}Create supplier{% endif %}</button></footer>
+    <button type="button" class="console-button console-button--secondary" data-add-supplier-product>+ Add Product</button>
+    <footer class="supplier-editor-footer"><a href="{{ supplier_return_url }}" class="console-button console-button--secondary" data-dialog-close>Cancel</a><button class="console-button console-button--primary" type="submit">{% if editor_supplier %}Save Changes{% else %}Create Supplier{% endif %}</button></footer>
   </form>
 </div></dialog>

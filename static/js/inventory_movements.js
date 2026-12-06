@@ -35,9 +35,9 @@
         const controls = document.createElement('div');
         controls.className = 'inventory-movements-error-actions';
         const retry = document.createElement('button');
-        retry.type = 'button'; retry.className = 'console-button console-button--secondary'; retry.textContent = 'Try again'; retry.dataset.movementsRetry = '';
+        retry.type = 'button'; retry.className = 'console-button console-button--secondary'; retry.textContent = 'Try Again'; retry.dataset.movementsRetry = '';
         const fallback = document.createElement('a');
-        fallback.className = 'console-button console-button--secondary'; fallback.href = section.dataset.movementsUrl; fallback.textContent = 'Open history page';
+        fallback.className = 'console-button console-button--secondary'; fallback.href = section.dataset.movementsUrl; fallback.textContent = 'Open History Page';
         controls.append(retry, fallback); content.append(controls);
       } finally {
         busy = false;
@@ -45,7 +45,7 @@
       }
     }
     listen(section, 'toggle', () => {
-      label.textContent = section.open ? 'Hide history' : 'View history';
+      label.textContent = section.open ? 'Hide History' : 'View History';
       if (section.open && !loaded) load(current);
     });
     listen(content, 'click', event => {

@@ -6,7 +6,6 @@ Production submissions remain pending until a reviewed clinical workflow exists.
 
 import hashlib
 import json
-from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -16,8 +15,8 @@ from django.utils import timezone
 from practices.models import Company
 from practices.tenancy import company_is_enabled
 
-from .models import ConsentDocument, ConsentRecord, Lead, ScreeningQuestionnaire
-from .screening import evaluate_flags
+from .models import ConsentDocument, ConsentRecord, Lead, ScreeningFormVersion, ScreeningQuestionnaire
+from .screening import overall_outcome, screening_findings
 from .services import record_audit
 
 
@@ -55,30 +54,18 @@ def notice_fingerprint(documents):
     return hashlib.sha256(json.dumps(documents, sort_keys=True).encode()).hexdigest()
 
 
-def screening_outcome(data, flags=()):
-    """A flag only ever refers or holds a lead for review; it never declines."""
-    flag_reasons = list(dict.fromkeys(flag['reason'] for flag in flags if flag['reason']))
-    if not settings.DEBUG:
-        return Lead.ScreeningStatus.PENDING, flag_reasons, 'clinical-review-required'
-    # Mirror the supplied mock for demo navigation only. Use unrounded BMI at
-    # thresholds: a displayed 27.00 must not round a sub-threshold value up.
-    bmi = data['weight_kg'] / (data['height_cm'] / 100) ** 2
-    reasons = []
-    checks = (
-        (data['adult'] == 'no', 'The prototype consultation pathway is for adults aged 18 or older.'),
-        (data['pregnancy'] == 'yes', 'Your pregnancy or breastfeeding answer needs a clinician’s review.'),
-        (data['thyroid_history'] != 'no', 'Your thyroid/MEN2 history answer needs a clinician’s review.'),
-        (data['pancreatitis'] == 'yes', 'Your pancreatitis history needs a clinician’s review.'),
-        (bmi < Decimal('27'), 'Your BMI is below the prototype’s screening threshold.'),
-        (Decimal('27') <= bmi < Decimal('30') and data['weight_related_condition'] == 'no',
-         'The prototype requires a weight-related condition at a BMI from 27 to below 30.'),
-    )
-    for needs_review, reason in checks:
-        if needs_review:
-            reasons.append(reason)
-    reasons = list(dict.fromkeys(reasons + flag_reasons))
-    return (Lead.ScreeningStatus.REFERRED if reasons else Lead.ScreeningStatus.CLEARED,
-            reasons, 'prototype-rev2.6-demo')
+def screening_outcome(version, answers):
+    """What the screening leads to, from the practice's rules in Screening Setup (James, 28 Nov 2026): each answer's
+    outcome and the BMI rules (care.screening.screening_findings). A decline wins, then a doctor's review; otherwise the
+    person may book. Returns (status, reasons the person sees, rules version, findings)."""
+    if version is None:
+        return Lead.ScreeningStatus.PENDING, [], 'no-screening-version', []
+    findings = screening_findings(version, answers)
+    outcome = overall_outcome(findings)
+    status = {ScreeningFormVersion.Outcome.DECLINE: Lead.ScreeningStatus.DECLINED,
+              ScreeningFormVersion.Outcome.REVIEW: Lead.ScreeningStatus.REFERRED}.get(outcome, Lead.ScreeningStatus.CLEARED)
+    reasons = list(dict.fromkeys(f['reason'] for f in findings if f['reason']))
+    return status, reasons, f'screening-v{version.number}', findings
 
 
 def save_intake(*, form, submission_key, expected_notices, request=None):
@@ -97,8 +84,7 @@ def save_intake(*, form, submission_key, expected_notices, request=None):
         if len(documents) != len(CONSENT_KINDS) or notice_fingerprint(documents) != expected_notices:
             raise ValidationError('The practice notices have changed or are unavailable. Reload the questionnaire and read them before accepting again.')
         answers = form.cleaned_answers()
-        flags = evaluate_flags(form.version, answers['custom']) if form.version is not None else []
-        status, reasons, rules_version = screening_outcome(data, flags)
+        status, reasons, rules_version, flags = screening_outcome(form.version, answers)
         values = {field: data[field] for field in ('first_name', 'last_name', 'email', 'phone', 'id_number')}
         answers.update(screening_reasons=reasons, screening_rules_version=rules_version, consent_snapshot=documents,
                        flags=flags, form_version=form.version.number if form.version is not None else None)
@@ -146,4 +132,8 @@ def save_intake(*, form, submission_key, expected_notices, request=None):
             )
         record_audit(company=company, actor=None, action='lead.created' if created else 'lead.updated',
                      target=lead, request=request, metadata={'screening_status': status, 'stage': lead.stage})
+        if answers.get('wants_call') == 'yes':
+            # Would you like us to call you? Yes please: on the Please call list, as Please Call Me was (30 Nov 2026).
+            from .followups import request_callback
+            request_callback(lead=lead, phone=lead.phone)
         return lead

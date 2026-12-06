@@ -9,6 +9,6 @@
         <td data-label="Dispatched">{% if shipment.dispatched_at %}{{ shipment.dispatched_at|timezone:'Africa/Johannesburg'|date:'j M Y, H:i' }}{% else %}-{% endif %}</td>
         <td data-label="Status"><span class="console-status console-status--{{ shipment.status }}">{{ shipment.get_status_display }}</span>{% if shipment.courier_status_label %}<small>The Courier Guy: {{ shipment.courier_status_label }}</small>{% endif %}</td>
         <td data-label="Note">{% if shipment.note %}<span class="ops-note">{{ shipment.note }}</span>{% else %}-{% endif %}</td>
-        <td data-label="Actions">{% if shipment.history_record_url %}<a class="console-button console-button--secondary" href="{{ shipment.history_record_url }}">Open record</a>{% else %}<span class="record-small">Read-only</span>{% endif %}</td>
+        <td data-label="Actions">{% if shipment.history_record_url %}<a class="console-button console-button--secondary" href="{{ shipment.history_record_url }}">Open Record</a>{% else %}<span class="record-small">Read-only</span>{% endif %}</td>
       </tr>{% empty %}<tr><td class="ops-empty" colspan="7">No dispatch history matches these filters.</td></tr>{% endfor %}</tbody>
     </table></div>

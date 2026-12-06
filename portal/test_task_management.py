@@ -235,7 +235,7 @@ class TaskManagementTests(TestCase):
         self.assertEqual(tasks(tag=[self.tag.pk, second_tag.pk]), {self.created_task.pk, self.own_task.pk})
         response = self.client.get(url, {'status': 'all', 'tag': [self.tag.pk, second_tag.pk]})
         self.assertContains(response, '<span class="filter-menu__badge">3<span class="sr-only"> applied</span></span>')
-        self.assertContains(response, f'<a class="filter-menu__clear" href="{url}">Clear all</a>')
+        self.assertContains(response, f'<a class="filter-menu__clear" href="{url}">Clear All</a>')
 
     def test_a_tasks_patient_is_a_tag_as_in_messages(self):
         self.login()
@@ -248,8 +248,8 @@ class TaskManagementTests(TestCase):
     def test_task_rows_have_secondary_buttons_then_a_tick_to_complete(self):
         self.login()
         response = self.client.get(reverse('portal:staff-tasks'))
-        self.assertContains(response, f'<a class="console-button console-button--secondary" href="{reverse("portal:task-edit", args=[self.own_task.pk])}">Edit task</a>')
-        self.assertContains(response, f'<a class="console-button console-button--secondary" href="{reverse("portal:patient-detail", args=[self.patient.pk])}">Open record')
+        self.assertContains(response, f'<a class="console-button console-button--secondary" href="{reverse("portal:task-edit", args=[self.own_task.pk])}">Edit Task</a>')
+        self.assertContains(response, f'<a class="console-button console-button--secondary" href="{reverse("portal:patient-detail", args=[self.patient.pk])}">Open Record')
         self.assertContains(response, f'<button class="console-button console-button--primary task-complete" type="submit" aria-label="Complete {self.own_task.title}" data-tooltip="Complete">')
         self.assertContains(response, 'css/task_list.css')
 

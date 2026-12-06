@@ -1,8 +1,8 @@
 {% extends 'portal/operations_base.html' %}
 {% load workspace_ui %}
-{% block title %}{% if dose %}{{ dose }}{% else %}New dose{% endif %} | Meridian{% endblock %}
+{% block title %}{% if dose %}{{ dose }}{% else %}New Dose{% endif %} | Meridian{% endblock %}
 {% block breadcrumbs %}{% if dose %}{% breadcrumbs 'Inventory' 'portal:inventory' 'Catalogue' 'portal:ops-catalogue' 'Dose' %}{% else %}{% breadcrumbs 'Inventory' 'portal:inventory' 'Catalogue' 'portal:ops-catalogue' 'Add a dose' %}{% endif %}{% endblock %}
-{% block page_heading %}<header class="staff-page-header"><div><h1>{% if dose %}{{ dose }}{% else %}Add a dose{% endif %}</h1><p>{{ company.name }}</p></div><div class="staff-list-tools">{% if can_edit and dose %}<a class="console-button console-button--secondary" href="{% url 'portal:archive-action' 'doses' dose.pk %}" data-archive-open data-native-navigation aria-haspopup="dialog">{% if dose.is_active %}Archive dose{% else %}Restore dose{% endif %}</a>{% endif %}<a class="console-button console-button--secondary" href="{% url 'portal:ops-catalogue' %}">Back to catalogue</a></div></header>{% endblock %}
+{% block page_heading %}<header class="staff-page-header"><div><h1>{% if dose %}{{ dose }}{% else %}Add a Dose{% endif %}</h1><p>{{ company.name }}</p></div><div class="staff-list-tools">{% if can_edit and dose %}<a class="console-button console-button--secondary" href="{% url 'portal:archive-action' 'doses' dose.pk %}" data-archive-open data-native-navigation aria-haspopup="dialog">{% if dose.is_active %}Archive Dose{% else %}Restore Dose{% endif %}</a>{% endif %}<a class="console-button console-button--secondary" href="{% url 'portal:ops-catalogue' %}">Back to Catalogue</a></div></header>{% endblock %}
 {% block operations_content %}
   <div class="ops-notice">A dose is what a doctor prescribes in Change prescription and starting plans: how much is taken how often, the pen it comes in, how many pens are sent how often, and what the patient pays how often. {% if in_use %}This dose has been prescribed or is in a starting plan, so its pen, amount and supply stay as they are; add a new dose for those changes. Price, billing, tier and whether it is offered may be updated.{% else %}A dose without a price can’t be prescribed until it has one.{% endif %}</div>
   <section class="staff-page-card ops-panel">
@@ -10,7 +10,7 @@
       <form method="post" action="{{ request.path }}" class="ops-form">
         {% csrf_token %}<input type="hidden" name="workflow_context" value="{{ workflow_context }}">
         {% include 'portal/operations_fields.html' %}
-        <div><button class="console-button console-button--primary" type="submit">Save dose</button></div>
+        <div><button class="console-button console-button--primary" type="submit">Save Dose</button></div>
       </form>
     {% else %}
       <p>Read-only catalogue record.</p>
@@ -27,15 +27,15 @@
   {# Prices set from a later date (care.dose_prices), and the changes that have taken effect. #}
   {% if scheduled_prices or price_history %}
   <section class="staff-page-card ops-panel" aria-labelledby="price-changes-heading">
-    <h2 id="price-changes-heading">Price changes</h2>
+    <h2 id="price-changes-heading">Price Changes</h2>
     {% if scheduled_prices %}
       <p>Now R{{ dose.price }} {{ dose.billing_text }}. Billing periods that start on or after each date below use its price, and on that day patients on this dose whose card was approved for less are asked to confirm it for the new amount.</p>
       <ul class="dose-price-changes">{% for change in scheduled_prices %}
-        <li><div>{% include 'portal/includes/price_change_tag.html' %}<small>Scheduled by {{ change.created_by.get_full_name|default:change.created_by.email }} on {{ change.created_at|date:'j M Y' }}</small></div>{% if can_edit %}<form method="post" action="{{ request.path }}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ workflow_context }}"><button class="console-button console-button--secondary" type="submit" name="cancel_price_change" value="{{ change.pk }}">Cancel change<span class="sr-only"> to R{{ change.price }} from {{ change.effective_on|date:'j M Y' }}</span></button></form>{% endif %}</li>
+        <li><div>{% include 'portal/includes/price_change_tag.html' %}<small>Scheduled by {{ change.created_by.get_full_name|default:change.created_by.email }} on {{ change.created_at|date:'j M Y' }}</small></div>{% if can_edit %}<form method="post" action="{{ request.path }}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ workflow_context }}"><button class="console-button console-button--secondary" type="submit" name="cancel_price_change" value="{{ change.pk }}">Cancel Change<span class="sr-only"> to R{{ change.price }} from {{ change.effective_on|date:'j M Y' }}</span></button></form>{% endif %}</li>
       {% endfor %}</ul>
     {% endif %}
     {% if price_history %}
-      <h3>Earlier changes</h3>
+      <h3>Earlier Changes</h3>
       <ul class="dose-price-changes dose-price-changes--past">{% for change in price_history %}
         <li><div><strong>{% if change.previous_price is not None %}R{{ change.previous_price }} → {% endif %}R{{ change.price }} from {{ change.effective_on|date:'j M Y' }}</strong><small>Set by {{ change.created_by.get_full_name|default:change.created_by.email }} on {{ change.created_at|date:'j M Y' }}</small></div></li>
       {% endfor %}</ul>

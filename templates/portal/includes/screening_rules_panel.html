@@ -1,0 +1,18 @@
+{% comment %}Screening Rules (James, 28 Nov 2026): the draft's BMI rules and the fail message (pass or fail only since 30 Nov 2026). Saved like a
+   question panel (static/js/screening_builder.js, key 'rules'). What each answer leads to is set on its question.{% endcomment %}
+<section class="screening-panel" data-panel-for="rules"{% if selected_key != 'rules' %} hidden{% endif %}>
+  <form class="console-form screening-panel__form" method="post" action="{% url 'portal:screening-rules-save' %}" data-screening-panel="rules" data-autosave>
+    {% csrf_token %}<input type="hidden" name="draft_id" value="{{ draft.pk }}">
+    <header class="screening-panel__head">
+      <span class="screening-panel__eyebrow">Screening Rules</span>
+      <h3>BMI Limits and Fail Message</h3>
+    </header>
+    <p class="screening-note"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.25v4M8 4.9v.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Whether each answer passes or fails is set on its question. Anything that fails stops the form on its step with the fail message; otherwise the person goes on to book and pay.</span></p>
+    {# The weight-related condition band is hidden while the form doesn't ask about one (1 Dec 2026). #}
+    {% for field in rules_form.visible_fields %}
+    <div class="console-form__field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="screening-field-hint">{{ field.help_text }}</small>{% endif %}</div>
+    {% endfor %}{% for field in rules_form.hidden_fields %}{{ field }}{% endfor %}
+    <p class="screening-panel__errors" data-panel-errors role="alert"></p>
+    <button class="console-button console-button--primary screening-panel__save" type="submit">Save Rules</button>
+  </form>
+</section>

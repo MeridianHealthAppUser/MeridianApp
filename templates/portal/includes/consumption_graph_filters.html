@@ -7,11 +7,11 @@
   <div class="consumption-graph-field consumption-graph-products">
     <span id="consumption-products-label">Products</span>
     <details class="consumption-product-picker" data-product-picker>
-      <summary aria-labelledby="consumption-products-label consumption-products-summary"><span id="consumption-products-summary" data-product-summary>Choose products</span><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <summary aria-labelledby="consumption-products-label consumption-products-summary"><span id="consumption-products-summary" data-product-summary>Choose Products</span><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
       <div class="consumption-product-menu">
         <label class="sr-only" for="consumption-product-search">Find products</label>
         <input type="search" id="consumption-product-search" placeholder="Find products…" autocomplete="off" data-product-search>
-        <div class="consumption-product-actions"><button type="button" data-products-all>Select all</button><button type="button" data-products-clear>Clear</button><span data-product-count aria-live="polite"></span></div>
+        <div class="consumption-product-actions"><button type="button" data-products-all>Select All</button><button type="button" data-products-clear>Clear</button><span data-product-count aria-live="polite"></span></div>
         <fieldset class="consumption-product-options"><legend class="sr-only">Products to graph</legend>
           {% for product in graph_product_options %}<label data-product-option><input type="checkbox" name="products" value="{{ product.id }}"{% if product.selected %} checked{% endif %}><span>{{ product.label }}</span></label>{% empty %}<p class="consumption-product-none">No products available.</p>{% endfor %}
           <p class="consumption-product-none" data-product-no-match hidden>No matching products.</p>

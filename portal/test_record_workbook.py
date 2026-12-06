@@ -91,7 +91,7 @@ class RecordWorkbookTests(TestCase):
     def test_export_record_button_downloads_the_workbook(self):
         self.login(self.super_admin)
         overview = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))
-        self.assertContains(overview, f'href="{self.url()}">Export record</a>')
+        self.assertContains(overview, f'href="{self.url()}">Export Record</a>')
         # Only Super Admins export a record; the patient's own doctor has no button.
         self.login(self.doctor)
         overview = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))

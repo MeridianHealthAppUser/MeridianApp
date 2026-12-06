@@ -34,7 +34,7 @@ class ScreeningFormTests(TestCase):
         data = {
             'practice': self.company.pk, 'submission_token': 'x', 'first_name': 'A', 'last_name': 'B',
             'email': 'a@example.com', 'phone': '0821234567', 'id_number': '123', 'height_cm': '170', 'weight_kg': '90',
-            'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
+            'age': '34', 'goal_weight_kg': '75', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no', 'thyroid_history': 'no',
             'pancreatitis': 'no', 'service_consent': 'on',
         }
         data.update(extra)
@@ -68,10 +68,83 @@ class ScreeningFormTests(TestCase):
         form = EligibilityQuestionnaireForm(version=version)
         keys = [q.key for q, _ in form.screening_items]
         self.assertEqual(keys[-1], 'c_a')
-        self.assertEqual(set(keys[:-1]), {'adult', 'weight_related_condition', 'pregnancy', 'thyroid_history', 'pancreatitis'})
-        self.assertEqual(set(form.fixed_items), {'health_context', 'heard_from'})
+        # Are you 18 or older? is answered from Age, so it is never asked (30 Nov 2026).
+        self.assertEqual(set(keys[:-1]), {'health_context', 'weight_related_condition', 'pregnancy', 'thyroid_history', 'pancreatitis'})
+        self.assertEqual(set(form.fixed_items), {'heard_from'})
         question, bound = form.screening_items[-1]
         self.assertEqual(bound.name, 'custom_c_a')
+
+    def test_each_question_is_asked_on_its_step(self):
+        # The form in steps (Dr Czech, 30 Nov 2026): a question's step comes from Screening Setup.
+        version = self.v2()
+        self.custom(version, 'c_goal', AT.SHORT_TEXT, 1, step=1)
+        self.custom(version, 'c_extra', AT.YES_NO, 50, step=5)
+        form = EligibilityQuestionnaireForm(version=version)
+        by_step = {step['number']: [q.key for q, _ in step['items']] for step in form.steps}
+        # Five steps since 1 Dec 2026, as on the Meridian website: the call-back shares the last one.
+        self.assertEqual([step['title'] for step in form.steps], ['Personal Information', 'Height and Weight', 'Medical History',
+                                                                 'Health Questions', 'Last Step'])
+        self.assertEqual(by_step, {1: ['c_goal'], 2: [], 3: ['health_context'],
+                                   4: ['weight_related_condition', 'pregnancy', 'thyroid_history', 'pancreatitis'],
+                                   5: ['c_extra']})
+        self.assertTrue(form.steps[-1]['last'])
+
+    def test_age_answers_whether_they_are_an_adult(self):
+        version = self.v2()
+        for age, adult in (('17', 'no'), ('18', 'yes'), ('64', 'yes')):
+            with self.subTest(age=age):
+                form = self.form(version, age=age, adult='')
+                self.assertTrue(form.is_valid(), form.errors)
+                self.assertEqual(form.cleaned_answers()['adult'], adult)
+                self.assertEqual(form.cleaned_answers()['age'], int(age))
+        self.assertTrue(EligibilityQuestionnaireForm(version=version).age_fails)  # an under-18 fails, from Version 1's rules
+        for missing in ('age', 'gender'):
+            with self.subTest(missing=missing):
+                data = self.valid_data()
+                data.pop(missing)
+                self.assertIn(missing, EligibilityQuestionnaireForm(data, version=version).errors)
+        self.assertFalse(self.form(version, age='0').is_valid())
+
+    def test_gender_and_the_call_back_are_saved_and_the_call_back_is_optional(self):
+        version = self.v2()
+        form = self.form(version)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual((form.cleaned_answers()['gender'], form.cleaned_answers()['wants_call']), ('female', ''))
+        form = self.form(version, gender='male', wants_call='yes')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual((form.cleaned_answers()['gender'], form.cleaned_answers()['wants_call']), ('male', 'yes'))
+        self.assertNotIn('title', form.fields)
+        self.assertNotIn('title', form.cleaned_answers())
+
+    def test_free_text_left_blank_is_saved_as_none(self):
+        # Dr Czech, 30 Nov 2026: the box says to leave it blank if none, and the answer reads None.
+        version = self.v2()
+        self.custom(version, 'c_allergies', AT.LONG_TEXT, 10, required=False, step=3)
+        form = EligibilityQuestionnaireForm(version=version)
+        for name in ('health_context', 'custom_c_allergies'):
+            self.assertEqual(form.fields[name].widget.attrs['placeholder'], 'Type here, or leave blank if none')
+        form = self.form(version, health_context='  ', custom_c_allergies='')
+        self.assertTrue(form.is_valid(), form.errors)
+        answers = form.cleaned_answers()
+        self.assertEqual((answers['health_context'], answers['custom']['c_allergies']), ('None', 'None'))
+        form = self.form(version, health_context='Metformin', custom_c_allergies='Penicillin')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual((form.cleaned_answers()['health_context'], form.cleaned_answers()['custom']['c_allergies']),
+                         ('Metformin', 'Penicillin'))
+
+    def test_the_answers_that_fail_are_marked_for_the_form_to_stop_on(self):
+        version = self.v2()
+        self.custom(version, 'c_meds', AT.MULTIPLE, 10, options=[
+            {'value': 'a', 'label': 'A', 'outcome': 'continue', 'reason': ''},
+            {'value': 'b', 'label': 'B', 'outcome': 'review', 'reason': 'Was a review'},
+            {'value': 'c', 'label': 'C', 'outcome': 'decline', 'reason': 'No'}])
+        form = EligibilityQuestionnaireForm(version=version)
+        fails = {q.key: q.fail_values for q, _ in form.screening_items}
+        self.assertEqual(fails['c_meds'], 'b c')  # a review fails too (30 Nov 2026)
+        self.assertEqual(fails['pregnancy'], 'yes')
+        self.assertEqual(fails['health_context'], '')
+        self.assertEqual(form.bmi_rules, {'minimum': '27.0', 'condition_below': '30.0', 'below_fails': True,
+                                          'condition_fails': True})
 
     def test_each_custom_type_validates(self):
         version = self.v2()
@@ -108,7 +181,7 @@ class ScreeningFormTests(TestCase):
         self.custom(version, 'c_num', AT.NUMBER, 13, required=False)
         form = self.form(version)
         self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_answers()['custom'], {'c_long': '', 'c_one': '', 'c_many': [], 'c_num': ''})
+        self.assertEqual(form.cleaned_answers()['custom'], {'c_long': 'None', 'c_one': '', 'c_many': [], 'c_num': ''})
         self.assertFalse(self.form(version, custom_c_long='x' * 2001).is_valid())
 
     def test_cleaned_answers_keep_core_keys_and_add_custom(self):

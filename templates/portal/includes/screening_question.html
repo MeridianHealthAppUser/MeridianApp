@@ -1,15 +1,16 @@
-{% comment %}One screening question card, core or custom. Expects `question` (a ScreeningQuestion) and `field` (its bound field).
-  Doctor-written label, help text and option labels are escaped, never marked safe.
-  Only required choice questions carry data-screening-question, which questionnaire.js counts for "N of M answered".{% endcomment %}
+{% comment %}One screening question on its step, core or custom. Expects `question` (a ScreeningQuestion) and `field` (its bound field).
+  Doctor-written label, help text and option labels are escaped, never marked safe. A required one has a red star. A choice question carries the
+  answers that fail it (data-fail-values, from Screening Setup), so the form stops on its step (static/js/questionnaire.js);
+  a required one with several choices carries data-required, as its tick boxes can't be marked required.{% endcomment %}
 {% if question.answer_type == 'yes_no' or question.answer_type == 'yes_no_unsure' or question.answer_type == 'single' or question.answer_type == 'multiple' %}
-<fieldset class="questionnaire-card questionnaire-question" id="screening-q-{{ question.key }}"{% if question.required %} data-screening-question="{{ question.key }}"{% endif %}>
-  <legend>{{ question.label }}</legend>
+<fieldset class="questionnaire-question{% if field.errors %} is-invalid{% endif %}" id="screening-q-{{ question.key }}" data-question-key="{{ question.key }}"{% if question.fail_values %} data-fail-values="{{ question.fail_values }}"{% endif %}{% if question.required and question.answer_type == 'multiple' %} data-required{% endif %}>
+  <legend>{{ question.label }}{% if field.field.required %}<span class="questionnaire-required" aria-hidden="true">*</span>{% endif %}</legend>
   {% if question.help_text %}<p>{{ question.help_text }}</p>{% endif %}
   <div class="questionnaire-options">{% for option in field %}<label>{{ option.tag }}<span>{{ option.choice_label }}</span></label>{% endfor %}</div>
   {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
 </fieldset>
 {% else %}
-<section class="questionnaire-card questionnaire-question" id="screening-q-{{ question.key }}">
-  <div class="question-field"><label for="{{ field.id_for_label }}">{{ question.label }}</label>{{ field }}{% if question.help_text %}<small>{{ question.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
-</section>
+<div class="questionnaire-question" id="screening-q-{{ question.key }}" data-question-key="{{ question.key }}">
+  <div class="question-field{% if field.errors %} is-invalid{% endif %}"><label for="{{ field.id_for_label }}">{{ question.label }}{% if field.field.required %}<span class="questionnaire-required" aria-hidden="true">*</span>{% endif %}</label>{% if question.help_text %}<small class="question-field__help">{{ question.help_text }}</small>{% endif %}{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+</div>
 {% endif %}

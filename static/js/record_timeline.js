@@ -122,13 +122,13 @@
       automatic = false;
       status.textContent = 'Older entries could not be loaded. Your current entries are unchanged.';
       loader.dataset.state = 'error';
-      button.textContent = 'Try again';
+      button.textContent = 'Try Again';
     } finally {
       clearTimeout(timeout);
       loading = false;
       scroll.removeAttribute('aria-busy');
       button.disabled = false;
-      if (loader.dataset.state !== 'error') button.textContent = 'Load older entries';
+      if (loader.dataset.state !== 'error') button.textContent = 'Load Older Entries';
       // Re-observe after append: short pages may not have moved the sentinel
       // outside the root, so there would otherwise be no new intersection event.
       if (next && automatic && !stopped && observer) {

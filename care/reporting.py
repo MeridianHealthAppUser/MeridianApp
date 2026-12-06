@@ -21,8 +21,9 @@ from .services import record_audit
 # report (care.activity_reports) both count these, at a rate each.
 ACTIVITIES = (('initial', 'New consults'), ('follow_up', 'Follow-up consults'), ('messages', 'Messages answered'),
               ('review', 'Blood results reviewed'))
-# The appointment types each kind of consult is. A six-month review is a follow-up consult.
-CONSULT_TYPES = {'initial': ('initial',), 'follow_up': ('follow_up', 'review', 'ad_hoc')}
+# The appointment types each kind of consult is. Six-month reviews and ad-hoc appointments, before they went
+# (29 Nov 2026), became follow-ups.
+CONSULT_TYPES = {'initial': ('initial',), 'follow_up': ('follow_up',)}
 # A consult that was cancelled or missed didn't take place, so it never counts.
 NOT_HELD = ('cancelled', 'no_show')
 REPORT_TIMEZONE = ZoneInfo('Africa/Johannesburg')

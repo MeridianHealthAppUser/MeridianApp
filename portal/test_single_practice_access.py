@@ -117,12 +117,14 @@ class SinglePracticeAccessTests(TestCase):
 
     def test_own_access_history_is_pinned(self):
         self.assertEqual(self.client.get(reverse('portal:account-access-history')).status_code, 403)
-        AuditEvent.objects.filter(pk__in=[self.audit.pk, self.other_audit.pk]).update(actor=self.admin)
+        # The change log is append-only, so the admin's own entries are new ones rather than the doctor's reassigned.
+        own = AuditEvent.objects.create(company=self.company, actor=self.admin, action='patient.contact_updated')
+        other = AuditEvent.objects.create(company=self.other, actor=self.admin, action='patient.contact_updated')
         self.client.force_login(self.admin)
         response = self.client.get(reverse('portal:account-access-history'))
         self.assertEqual(response.status_code, 200)
-        self.assertIn(self.audit, list(response.context['page_obj']))
-        self.assertNotIn(self.other_audit, list(response.context['page_obj']))
+        self.assertIn(own, list(response.context['page_obj']))
+        self.assertNotIn(other, list(response.context['page_obj']))
         response = self.client.get(reverse('portal:account-access-history'), {'scope': 'all'})
         self.assertFalse(response.context['filter_form'].is_valid())
         self.assertEqual(list(response.context['page_obj']), [])

@@ -50,8 +50,16 @@
 
 /* Mobile: one section picker instead of several rows of tabs; desktop keeps the tabs. */
 .patient-workspace-picker { display: none; }
+/* Task status tags on the Tasks tab (task_status.html): Complete is green (James, 5 Dec 2026). */
+.console-status.task-status--open { background: var(--c-e3f4fb); color: var(--c-173d4d); }
+.console-status.task-status--in_progress { background: var(--c-fff4df); color: var(--c-916111); }
+.console-status.task-status--done { background: var(--c-e8f5ed); color: var(--c-288254); }
+.console-status.task-status--cancelled { background: var(--c-fcedeb); color: var(--c-aa4d47); }
+
 @media (max-width: 52rem) {
   .patient-workspace-tabs { display: none; }
+  /* Phone cards: a status tag keeps its own width instead of filling the cell. */
+  .workspace-page .meridian-console .patient-workspace-table td > .console-status { justify-self: start; }
   .patient-workspace-picker { display: block; margin: .25rem 0 1.2rem; }
   .patient-workspace-picker > summary { align-items: center; background: var(--c-ffffff); border: 1px solid var(--console-line); border-radius: .75rem; color: var(--console-ink); cursor: pointer; display: flex; font-size: .95rem; font-weight: 700; gap: .75rem; justify-content: space-between; list-style: none; min-height: 3rem; padding: .7rem 1rem; }
   .patient-workspace-picker > summary::-webkit-details-marker { display: none; }

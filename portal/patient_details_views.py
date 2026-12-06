@@ -53,7 +53,7 @@ class PatientDetailsForm(forms.Form):
 @method_decorator(never_cache, name='dispatch')
 class PatientDetailsEditView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
     http_method_names = ('get', 'post', 'head', 'options')
-    page_title = 'Edit profile'
+    page_title = 'Edit Profile'
 
     def patient(self, pk):
         from .patient_workspace import workspace_url

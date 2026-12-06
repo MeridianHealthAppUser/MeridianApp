@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Pay for Your Consultation | {{ lead.company.name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/questionnaire.css' %}?v=20261204a"><link rel="stylesheet" href="{% static 'css/theme_switch.css' %}?v=20261113b">{% endblock %}
+{% block public_header_actions %}<div class="header-actions">{% include 'includes/theme_switch.html' %}</div>{% endblock %}
+
+{% block content %}
+  {% comment %}Peach's card form (COPYandPAY) for the initial-consultation fee (4 Dec 2026), after Continue to Payment held the
+    time. Its script fills the form below, then sends them on to form.action (QuestionnaireCheckoutReturnView). Card
+    details go straight to Peach; nothing here sees them. A screening page, so it works inside the WordPress frame.{% endcomment %}
+  <section class="questionnaire-checkout-layout" aria-labelledby="pay-title">
+    <header class="questionnaire-result-heading questionnaire-booking-heading">
+      <h1 id="pay-title">Pay for Your Consultation</h1>
+      <p>Your card details go straight to Peach Payments, our payment provider. {{ lead.company.name }} never sees them.</p>
+    </header>
+    <section class="questionnaire-card questionnaire-payment" aria-labelledby="pay-summary-heading">
+      <h2 id="pay-summary-heading">Payment</h2>
+      <dl class="questionnaire-price-list">
+        <div class="questionnaire-price-row"><dt>Initial consultation<span>{{ consult_minutes }} minutes by video with {{ clinician.titled_name }}, {{ when|date:'l j F' }} at {{ when|date:'H:i' }}</span></dt><dd>{{ amount }}</dd></div>
+      </dl>
+      <p class="questionnaire-note">We hold this time for you for {{ hold_minutes }} minutes. Your bank may ask you to approve the payment.</p>
+      {# Peach's script replaces this form with its own, so the styling goes on the wrapper. #}
+      <div class="questionnaire-card-widget"><form action="{{ form.action }}" class="paymentWidgets" data-brands="{{ form.brands }}"></form></div>
+      <noscript><p class="questionnaire-note">The card form needs JavaScript. Turn it on to pay.</p></noscript>
+      <div class="questionnaire-checkout-actions"><a class="questionnaire-button questionnaire-button--secondary" href="{{ back_url }}">Choose Another Time</a></div>
+      <p class="questionnaire-legal">A consultation does not guarantee a prescription.</p>
+    </section>
+  </section>
+  <script>var wpwlOptions = {style: "card", locale: "en", labels: {submit: "Pay {{ amount|escapejs }}"}};</script>
+  <script src="{{ form.script }}"{% if form.integrity %} integrity="{{ form.integrity }}"{% endif %} crossorigin="anonymous"></script>
+{% endblock %}

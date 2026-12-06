@@ -17,12 +17,12 @@
       {% endif %}
       <form method="post" action="{{ request.path }}" class="patient-card-actions patient-card-actions--stack">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ workflow_context }}">
         {% if mandate %}
-          <button class="console-button console-button--primary" type="submit" name="choice" value="approve">{% if mandate.method == 'card' %}Save my card{% else %}Approve{% endif %}</button>
-          <button class="console-button console-button--secondary" type="submit" name="choice" value="fail">{% if mandate.method == 'card' %}Save it, but fail the charges{% else %}Approve, but fail the debits{% endif %} (to test the failure queue)</button>
+          <button class="console-button console-button--primary" type="submit" name="choice" value="approve">{% if mandate.method == 'card' %}Save My Card{% else %}Approve{% endif %}</button>
+          <button class="console-button console-button--secondary" type="submit" name="choice" value="fail">{% if mandate.method == 'card' %}Save It, but Fail the Charges{% else %}Approve, but Fail the Debits{% endif %} (To Test the Failure Queue)</button>
           <button class="console-button console-button--secondary patient-button--rose" type="submit" name="choice" value="decline">Decline</button>
         {% else %}
           <button class="console-button console-button--primary" type="submit" name="choice" value="pay">Pay {{ amount }}</button>
-          <button class="console-button console-button--secondary patient-button--rose" type="submit" name="choice" value="decline">Decline the card</button>
+          <button class="console-button console-button--secondary patient-button--rose" type="submit" name="choice" value="decline">Decline the Card</button>
         {% endif %}
       </form>
     </div>

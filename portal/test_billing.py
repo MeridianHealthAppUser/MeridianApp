@@ -51,7 +51,7 @@ class PatientBillingPageTests(BillingPageFixture):
         # Card only, to start: no DebiCheck choice, and the card goes in a hidden field.
         self.assertTrue(page.context['debit_form']['method'].is_hidden)
         self.assertNotContains(page, 'DebiCheck')
-        self.assertContains(page, 'Add my card')
+        self.assertContains(page, 'Add My Card')
         refused = self.client.post(reverse('portal:patient-debit-order'), {
             'workflow_context': page.context['debit_context'], 'method': 'debicheck'})
         self.assertFalse(DebitMandate.objects.exists())
@@ -63,7 +63,7 @@ class PatientBillingPageTests(BillingPageFixture):
                              fetch_redirect_response=False)
         approval = self.client.get(response['Location'])
         self.assertContains(approval, 'R3 295.00')
-        self.assertContains(approval, 'Save my card')
+        self.assertContains(approval, 'Save My Card')
         self.client.post(response['Location'], {'workflow_context': approval.context['workflow_context'], 'choice': 'approve'})
         mandate.refresh_from_db()
         self.assertEqual((mandate.method, mandate.status), ('card', 'active'))
@@ -72,7 +72,7 @@ class PatientBillingPageTests(BillingPageFixture):
         # Paid up: no banner, the Card row says it (James, 26 Nov 2026).
         self.assertContains(page, '<dt>Card</dt><dd>Visa ···4242</dd>', html=True)
         self.assertNotContains(page, 'Paid by Visa')
-        self.assertContains(page, 'Use a different card')
+        self.assertContains(page, 'Use a Different Card')
         invoice = SubscriptionCycle.objects.get().invoice
         self.assertContains(self.client.get(reverse('portal:patient-invoice', args=[invoice.pk])), invoice.invoice_number)
 
@@ -80,7 +80,7 @@ class PatientBillingPageTests(BillingPageFixture):
         self.approved(fail=True)
         self.login(self.patient_user)
         page = self.client.get(reverse('portal:patient-billing'))
-        self.assertContains(page, 'Payment needed')
+        self.assertContains(page, 'Payment Needed')
         cycle = page.context['due'][0]
         response = self.client.post(reverse('portal:patient-cycle-pay', args=[cycle.pk]), {'workflow_context': cycle.pay_context})
         payment = Payment.objects.get(checkout=True)
@@ -118,7 +118,7 @@ class PatientBillingPageTests(BillingPageFixture):
         order = PharmacyOrder.objects.create(company=self.company, patient=self.patient, status='submitted', subtotal='120.00')
         self.login(self.patient_user)
         detail = self.client.get(reverse('portal:patient-order-detail', args=[order.pk]))
-        self.assertContains(detail, 'Pay R120 by card')
+        self.assertContains(detail, 'Pay R120 by Card')
         response = self.client.post(reverse('portal:patient-order-pay', args=[order.pk]),
                                     {'workflow_context': detail.context['pay_context']})
         payment = Payment.objects.get(pharmacy_order=order)
@@ -377,24 +377,57 @@ class HostedProviderPageTests(BillingPageFixture):
         checkout = FakePeach(checkouts=(200, {'id': 'CHK5', 'integrity': 'sha384-xyz', 'result': {'code': '000.200.100'}}))
         with patch('care.peach.http_call', checkout):
             form_page = self.client.get(reverse('portal:patient-card-form', args=['mandate', mandate.pk]))
-        self.assertContains(form_page, '<script src="https://peach.test/v1/paymentWidgets.js?checkoutId=CHK5/registration" '
+        self.assertContains(form_page, '<script src="https://peach.test/v1/paymentWidgets.js?checkoutId=CHK5" '
                                        'integrity="sha384-xyz" crossorigin="anonymous"></script>', html=False)
         self.assertContains(form_page, f'action="https://meridian.test/patient/billing/return/mandate/{mandate.pk}/"')
-        approved = FakePeach(checkouts_CHK5_registration=(200, {'id': 'reg-5', 'paymentBrand': 'MASTER', 'card': {'last4Digits': '0005'},
-                                                                'result': {'code': '000.100.110'}}))
+        # Saving a card is a zero-rand check, so the button says so and nothing about paying.
+        self.assertContains(form_page, 'labels: {submit: "Save Card"}')
+        self.assertContains(form_page, 'Saving your card takes nothing from it now. Your bank may ask you to approve it.')
+        self.assertNotContains(form_page, '{#')  # A template comment over two lines shows on the page (James, 4 Dec 2026).
+        approved = FakePeach(checkouts_CHK5_payment=(200, {'id': 'pa-5', 'registrationId': 'reg-5', 'paymentBrand': 'MASTER',
+                                                           'card': {'last4Digits': '0005'}, 'result': {'code': '000.100.110'},
+                                                           'standingInstruction': {'initialTransactionId': 'cit-5'}}))
         with patch('care.peach.http_call', approved), self.captureOnCommitCallbacks(execute=True):
             # What the patient's browser brings back isn't trusted: Peach is asked.
             back = self.client.get(reverse('portal:patient-payment-return', args=['mandate', mandate.pk]),
                                    {'id': 'CHK5', 'resourcePath': '/v1/checkouts/forged/registration'})
         self.assertRedirects(back, reverse('portal:patient-billing'), fetch_redirect_response=False)
         mandate.refresh_from_db()
-        self.assertEqual((mandate.status, mandate.account_label, mandate.provider_reference), ('active', 'Mastercard ···0005', 'reg-5'))
+        self.assertEqual((mandate.status, mandate.account_label, mandate.provider_reference, mandate.provider_initial_transaction),
+                         ('active', 'Mastercard ···0005', 'reg-5', 'cit-5'))
         self.assertTrue(all('forged' not in call['url'] for call in approved.calls))
         self.assertEqual(SubscriptionCycle.objects.get().status, 'paid')
         # Only the patient: staff aren't patients here (403), and the debit order isn't open any more (404).
         self.assertEqual(self.client.get(reverse('portal:patient-card-form', args=['mandate', mandate.pk])).status_code, 404)
         self.login(self.admin)
         self.assertEqual(self.client.get(reverse('portal:patient-payment-return', args=['mandate', mandate.pk])).status_code, 403)
+
+    def test_a_card_that_fails_tells_the_patient_plainly_and_the_practice_what_peach_said(self):
+        from django.contrib.messages import get_messages
+
+        from care.test_payment_providers import FakePeach
+
+        self.login(self.patient_user)
+        mandate, _ = start_debit_order(subscription=self.plan, actor=self.patient_user, method='card')
+        mandate.provider_reference = 'checkout:CHK6'
+        mandate.save()
+        # James's sandbox, 4 Dec 2026: Peach's own words meant nothing to a patient.
+        refused = FakePeach(checkouts_CHK6_payment=(200, {'result': {'code': '100.390.115', 'description': 'Authentication failed due to invalid message format'}}))
+        with patch('care.peach.http_call', refused), self.assertLogs('care.peach', 'WARNING'):
+            back = self.client.get(reverse('portal:patient-payment-return', args=['mandate', mandate.pk]))
+        self.assertEqual([str(message) for message in get_messages(back.wsgi_request)],
+                         ['Your card wasn’t saved. Your bank couldn’t confirm it. Try again, or use another card.'])
+        mandate.refresh_from_db()
+        self.assertEqual((mandate.status, mandate.failure_reason), ('failed', 'Authentication failed due to invalid message format'))
+        # A card form Peach won't open says so plainly too; Peach's reason goes in the log.
+        retry, _ = start_debit_order(subscription=self.plan, actor=self.patient_user, method='card')
+        closed = FakePeach(checkouts=(200, {'result': {'code': '200.300.404', 'description': 'invalid or missing parameter'}}))
+        with patch('care.peach.http_call', closed), self.assertLogs('care.peach', 'WARNING') as logs:
+            page = self.client.get(reverse('portal:patient-card-form', args=['mandate', retry.pk]))
+        self.assertRedirects(page, reverse('portal:patient-billing'), fetch_redirect_response=False)
+        self.assertEqual([str(message) for message in get_messages(page.wsgi_request)][-1],
+                         'We couldn’t open the card form just now. Try again in a minute. If it keeps happening, message your care team.')
+        self.assertIn('200.300.404 invalid or missing parameter', logs.output[0])
 
     def test_each_hosted_provider_has_a_webhook_that_refuses_what_it_cant_verify(self):
         # Stitch's address is closed while patients pay by card.
@@ -431,7 +464,7 @@ class DebiCheckFilePageTests(BillingPageFixture):
         self.login(self.super_admin)
         page = self.client.get(reverse('portal:ops-billing'))
         self.assertEqual(page.context['debicheck']['waiting'], 1)
-        self.assertContains(page, 'Download collection file')
+        self.assertContains(page, 'Download Collection File')
         download = self.client.post(reverse('portal:ops-billing-debicheck'), {'workflow_context': page.context['debicheck']['context'],
                                                                               'action': 'download'})
         self.assertEqual(download['Content-Type'], 'text/csv; charset=utf-8')
@@ -490,7 +523,7 @@ class OldPrescriptionPageTests(BillingPageFixture):
         self.login(self.patient_user)
         page = self.client.get(reverse('portal:patient-treatment'))
         self.assertContains(page, 'needs to confirm it’s still right before you start')
-        self.assertNotContains(page, 'Start my subscription</button>')
+        self.assertNotContains(page, 'Start My Subscription</button>')
         refused = self.client.post(reverse('portal:patient-subscription-enroll'), {
             **ADDRESS, 'authorization': self.auth.pk, 'method': 'card', 'confirm': 'on',
             'treatment_context': page.context['enrollment_context']})
@@ -503,13 +536,13 @@ class OldPrescriptionPageTests(BillingPageFixture):
         self.login(self.doctor)
         record = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))
         self.assertContains(record, 'Prescription needs confirming')
-        self.assertContains(record, 'Confirm prescription</button>')
+        self.assertContains(record, 'Confirm Prescription</button>')
         self.client.post(reverse('portal:patient-prescription-confirm', args=[self.patient.pk]), {
             'workflow_context': record.context['prescription_context_token'], 'current': self.auth.pk})
         self.auth.refresh_from_db()
         self.assertEqual((self.auth.starts_on, self.auth.needs_confirmation), (self.today, False))
         self.login(self.patient_user)
-        self.assertContains(self.client.get(reverse('portal:patient-treatment')), 'Start my subscription</button>')
+        self.assertContains(self.client.get(reverse('portal:patient-treatment')), 'Start My Subscription</button>')
 
 
 class TimelinePaymentTests(BillingPageFixture):

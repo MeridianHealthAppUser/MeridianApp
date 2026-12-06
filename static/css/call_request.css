@@ -1,0 +1,11 @@
+/* The phone beside a patient's name while the call they asked for is still to be made (Please Call Me, 5 Dec 2026):
+   All patients and a Super Admin's Overview. Its words show above it on hover or keyboard focus. */
+.call-request-icon { align-items: center; background: var(--console-teal-soft); border-radius: 99rem; color: var(--console-teal-dark); display: inline-flex; flex: 0 0 auto; height: 1.35rem; justify-content: center; position: relative; vertical-align: middle; width: 1.35rem; }
+.call-request-icon svg { display: block; }
+.call-request-icon:focus-visible { outline: 2px solid var(--console-teal); outline-offset: 2px; }
+.call-request-icon[data-tooltip]::after { background: var(--c-183643); border-radius: .4rem; bottom: calc(100% + .4rem); color: var(--c-ffffff); content: attr(data-tooltip); font-size: .72rem; font-weight: 600; left: 50%; letter-spacing: 0; line-height: 1.3; opacity: 0; padding: .35rem .55rem; pointer-events: none; position: absolute; text-transform: none; transform: translate(-50%, .2rem); transition: opacity .12s ease, transform .12s ease; visibility: hidden; white-space: nowrap; z-index: 20; }
+.call-request-icon[data-tooltip]:is(:hover, :focus-visible)::after { opacity: 1; transform: translate(-50%, 0); visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .call-request-icon[data-tooltip]::after { transition: none; } }
+
+/* The patient's number in Confirm Called (includes/call_task_dialog.html): tap to call on a phone. */
+.call-task-phone { color: var(--console-teal-dark); font-weight: 600; text-underline-offset: 2px; }

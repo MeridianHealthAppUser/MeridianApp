@@ -18,7 +18,7 @@
       const html=await response.text();if(pending!==controller || !dialog.open)return;
       const panel=new DOMParser().parseFromString(html,'text/html').querySelector('[data-demo-data-panel]');if(!panel)throw new Error('Unavailable');
       content.replaceChildren(panel);dialog.scrollTop=0;content.querySelector('[data-demo-data-close]')?.focus();
-    }catch(error){if(error.name==='AbortError'||pending!==controller)return;message.textContent='Could not load demo options. ';const fallback=document.createElement('a');url.searchParams.delete('fragment');fallback.href=url.href;fallback.dataset.nativeNavigation='';fallback.textContent='Open demo data';message.append(fallback);}
+    }catch(error){if(error.name==='AbortError'||pending!==controller)return;message.textContent='Could not load demo options. ';const fallback=document.createElement('a');url.searchParams.delete('fragment');fallback.href=url.href;fallback.dataset.nativeNavigation='';fallback.textContent='Open Demo Data';message.append(fallback);}
     finally{if(pending===controller)dialog.removeAttribute('aria-busy');}
   }
   listen(document,'click',event=>{
@@ -31,7 +31,7 @@
     if(form.dataset.submitted){event.preventDefault();return;}
     if(!form.reportValidity()){event.preventDefault();return;}
     form.dataset.submitted='true';form.setAttribute('aria-busy','true');
-    const button=form.querySelector('[data-demo-data-submit]');button.disabled=true;button.textContent='Please wait…';
+    const button=form.querySelector('[data-demo-data-submit]');button.disabled=true;button.textContent='Please Wait…';
   });
   listen(dialog,'click',event=>{if(event.target===dialog)close();});
   listen(dialog,'cancel',event=>{event.preventDefault();close();});

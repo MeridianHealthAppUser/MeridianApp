@@ -48,7 +48,7 @@ class JourneyListView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
         tracks = [{'value': value, 'label': label, 'emails': [journey for journey in journeys if journey.track == value]}
                   for value, label in EmailJourney.Track.choices]
         return render(request, 'portal/email_journeys.html', dict(
-            company=self.company, active_membership=self.membership, nav_section='email_journeys', page_title='Email journeys',
+            company=self.company, active_membership=self.membership, nav_section='email_journeys', page_title='Email Journeys',
             tracks=tracks, active_count=sum(1 for journey in journeys if journey.is_active)))
 
 
@@ -68,7 +68,7 @@ class JourneyEditView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
             message = render_journey(journey, sample)
             preview = {'subject': message.subject, 'body': message.body}
         return render(request, 'portal/email_journey_form.html', dict(
-            company=self.company, active_membership=self.membership, nav_section='email_journeys', page_title='Email journey',
+            company=self.company, active_membership=self.membership, nav_section='email_journeys', page_title='Email Journey',
             journey=journey, form=form, preview=preview), status=status)
 
     def get(self, request, pk=None):
@@ -103,7 +103,7 @@ KIND_GROUPS = {
 
 @method_decorator(never_cache, name='dispatch')
 class EmailLogView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
-    """Administration > Emails: the communications log, every email sent to a patient or an enquiry."""
+    """Leads and Dropouts > Emails: the communications log, every email sent to a patient or an enquiry."""
 
     admin_only = True
     http_method_names = ('get', 'head', 'options')

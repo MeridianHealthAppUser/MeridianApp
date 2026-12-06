@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 {% block title %}Purchasing | Meridian{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Purchasing' %}{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/purchasing.css' %}?v=20261123g"><link rel="stylesheet" href="{% static 'css/purchase_orders.css' %}?v=20261123a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261115b" defer></script><script src="{% static 'js/shipping_help.js' %}?v=20261102b" defer></script><script src="{% static 'js/purchasing_selection.js' %}?v=20261123b" defer></script><script src="{% static 'js/purchase_order_receiving.js' %}?v=20261103a" defer></script><link rel="stylesheet" href="{% static 'css/purchase_order_email.css' %}?v=20261123f"><script src="{% static 'js/purchase_order_email.js' %}?v=20261123a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/purchasing.css' %}?v=20261123g"><link rel="stylesheet" href="{% static 'css/purchase_orders.css' %}?v=20261123a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><script src="{% static 'js/shipping_help.js' %}?v=20261102b" defer></script><script src="{% static 'js/purchasing_selection.js' %}?v=20261123b" defer></script><script src="{% static 'js/purchase_order_receiving.js' %}?v=20261128b" defer></script><link rel="stylesheet" href="{% static 'css/purchase_order_email.css' %}?v=20261123f"><script src="{% static 'js/purchase_order_email.js' %}?v=20261123a" defer></script>{% endblock %}
 {% block page_heading %}
   <header class="staff-page-header"><div><h1>Purchasing</h1></div></header>
 {% endblock %}
@@ -11,9 +11,9 @@
   {% if purchasing_view == 'to-order' %}
   <section class="staff-page-card" aria-labelledby="to-order-heading" data-purchasing-selection>
     <header class="staff-page-card__header staff-list-header">
-      <div class="purchasing-table-title"><h2 id="to-order-heading">To order</h2><div class="shipping-help" data-shipping-help>
+      <div class="purchasing-table-title"><h2 id="to-order-heading">To Order</h2><div class="shipping-help" data-shipping-help>
         <button type="button" class="shipping-help-trigger" aria-label="How To order is calculated" aria-describedby="to-order-formula" aria-expanded="false">{% include 'portal/includes/shipping_help_icon.html' %}</button>
-        <div class="shipping-help-popover" id="to-order-formula" role="tooltip" popover="auto"><strong>How much to order</strong><p>(AWC × lead time in weeks) + safety stock − stock on hand − quantity on order.</p><p>Positive results are rounded up to whole units. A negative result is shown as zero. AWC uses a super admin’s starting value when set, otherwise the previous eight completed weeks of dispatches.</p><p>Lead time and safety stock must be set in Inventory. Explicit zero values are valid. On order means units ordered but not yet received.</p></div>
+        <div class="shipping-help-popover" id="to-order-formula" role="tooltip" popover="auto"><strong>How Much to Order</strong><p>(AWC × lead time in weeks) + safety stock − stock on hand − quantity on order.</p><p>Positive results are rounded up to whole units. A negative result is shown as zero. AWC uses a super admin’s starting value when set, otherwise the previous eight completed weeks of dispatches.</p><p>Lead time and safety stock must be set in Inventory. Explicit zero values are valid. On order means units ordered but not yet received.</p></div>
       </div></div>
       {% include 'portal/includes/list_tools.html' with search_label='Search products to order' %}
     </header>
@@ -43,7 +43,7 @@
   {% else %}
   <section class="staff-page-card" aria-labelledby="purchase-orders-heading">
     <header class="staff-page-card__header staff-list-header"><h2 id="purchase-orders-heading">{{ purchasing_title }}</h2>{% include 'portal/includes/list_tools.html' with search_label='Search purchase orders' %}</header>
-    {% if purchasing_view == 'history' %}<nav class="patient-order-subtabs purchase-history-views" aria-label="Purchase history views"><a href="{{ history_orders_url }}"{% if purchasing_group == 'orders' %} class="is-active" aria-current="page"{% endif %}>Purchase orders</a><a href="{{ history_products_url }}"{% if purchasing_group == 'products' %} class="is-active" aria-current="page"{% endif %}>Products</a></nav>{% endif %}
+    {% if purchasing_view == 'history' %}<nav class="patient-order-subtabs purchase-history-views" aria-label="Purchase history views"><a href="{{ history_orders_url }}"{% if purchasing_group == 'orders' %} class="is-active" aria-current="page"{% endif %}>Purchase Orders</a><a href="{{ history_products_url }}"{% if purchasing_group == 'products' %} class="is-active" aria-current="page"{% endif %}>Products</a></nav>{% endif %}
     <div data-search-region="list">{% if filter_form.errors %}<p class="staff-filter-error" role="alert">Correct the filters to view purchase orders.</p>{% elif purchasing_group == 'products' %}{% include 'portal/includes/purchase_history_products.html' %}{% else %}{% include 'portal/includes/purchase_order_list.html' %}{% endif %}</div>
   </section>
   <div data-search-region="pages">{% include 'portal/includes/numbered_pagination.html' with pagination_label='Purchase orders' %}</div>

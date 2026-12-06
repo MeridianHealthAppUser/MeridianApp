@@ -27,18 +27,18 @@ class PurchasingAndInventoryNavigationTests(OperationsPortalFixture):
         }
 
     def test_purchasing_tabs_have_real_tables_and_correct_active_states(self):
-        for params, expected, title in (({}, 'to-order', 'To order'),
-                                        ({'view': 'to-order'}, 'to-order', 'To order'),
-                                        ({'view': 'on-order'}, 'on-order', 'On order'),
-                                        ({'view': 'history'}, 'history', 'Purchase history'),
-                                        ({'view': 'unknown'}, 'to-order', 'To order'),
-                                        ({'view': 'order-plan'}, 'to-order', 'To order')):
+        for params, expected, title in (({}, 'to-order', 'To Order'),
+                                        ({'view': 'to-order'}, 'to-order', 'To Order'),
+                                        ({'view': 'on-order'}, 'on-order', 'On Order'),
+                                        ({'view': 'history'}, 'history', 'Purchase History'),
+                                        ({'view': 'unknown'}, 'to-order', 'To Order'),
+                                        ({'view': 'order-plan'}, 'to-order', 'To Order')):
             with self.subTest(params=params):
                 response = self.purchasing(**params)
                 self.assertEqual(response.context['purchasing_view'], expected)
                 self.assertContains(response, '<h1>Purchasing</h1>', html=True)
                 if expected == 'to-order':
-                    self.assertContains(response, '<h2 id="to-order-heading">To order</h2>', html=True)
+                    self.assertContains(response, '<h2 id="to-order-heading">To Order</h2>', html=True)
                     self.assertNotContains(response, 'purchasing-placeholder')
                     self.assertContains(response, '<th scope="col">Product</th>', html=True)
                     self.assertContains(response, response.context['table_export_url'])
@@ -48,7 +48,7 @@ class PurchasingAndInventoryNavigationTests(OperationsPortalFixture):
                     self.assertIn('page_obj', response.context)
                     self.assertContains(response, response.context['table_export_url'])
                 tabs = self.links(response, 'Purchasing views')
-                self.assertEqual([tab['text'] for tab in tabs], ['To order', 'On order', 'Purchase history'])
+                self.assertEqual([tab['text'] for tab in tabs], ['To Order', 'On Order', 'Purchase History'])
                 self.assertEqual([tab['text'] for tab in tabs if tab.get('aria-current') == 'page'], [title])
                 self.assertEqual(tabs[0]['href'], reverse('portal:purchasing'))
                 self.assertEqual(urlsplit(tabs[1]['href']).path, reverse('portal:purchasing'))

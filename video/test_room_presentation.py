@@ -24,8 +24,8 @@ class VideoRoomPresentationTests(SimpleTestCase):
     def test_room_is_standalone_and_starts_with_explicit_join_choices(self):
         html = self.render_room()
         self.assertIn('data-state="preflight"', html)
-        self.assertIn('Join with camera', html)
-        self.assertIn('Join with audio only', html)
+        self.assertIn('Join with Camera', html)
+        self.assertIn('Join with Audio Only', html)
         self.assertIn('id="video-csrf"', html)
         self.assertNotIn('workspace_polish.css', html)
         self.assertNotIn('site-header', html)

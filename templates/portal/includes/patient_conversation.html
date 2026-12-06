@@ -5,31 +5,52 @@
   `conversation_notes` (clinical staff only) lists the patient's notes under the reply box (conversation_notes.html).
   A Super Admin can read a conversation they aren't in (thread.is_member is false): no Mark as unread or Message
   action until they reply, which adds them to it.
+  On a phone the header's actions move into a sheet (#conversation-tools) behind one round button (James, 5 Dec 2026).
 {% endcomment %}
 <div class="record-messages__pane-head" data-live-region="header">
   <h3>{{ thread.subject|default:"Patient message" }}</h3>
   <span class="record-messages__tools">
-    {% if open_record_url %}<a class="console-button console-button--secondary record-messages__tool" href="{{ open_record_url }}">Open record<span class="sr-only"> for {{ patient }}</span></a>{% endif %}
+    {% if open_record_url %}<a class="console-button console-button--secondary record-messages__tool" href="{{ open_record_url }}">Open Record<span class="sr-only"> for {{ patient }}</span></a>{% endif %}
     {% if thread.has_others_message and thread.is_member %}
       <form class="record-messages__read" method="post" action="{% url 'portal:staff-thread-read-state' thread.pk %}">
         {% csrf_token %}{% for name, value in read_state_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-        <button class="console-button console-button--secondary record-messages__tool" type="submit" name="state" value="unread">{% include 'portal/includes/read_state_icon.html' with name='unread' %}Mark as unread</button>
+        <button class="console-button console-button--secondary record-messages__tool" type="submit" name="state" value="unread">{% include 'portal/includes/read_state_icon.html' with name='unread' %}Mark as Unread</button>
       </form>
     {% endif %}
     {% url 'portal:conversation-manage' thread.pk as manage_url %}
-    {% if thread.is_member %}<a class="console-button console-button--secondary record-messages__tool" href="{{ manage_url }}{% if conversation_return_to == 'record' %}?from=record{% endif %}"{% if thread.manage_form %} data-modal-open="conversation-manage" aria-haspopup="dialog"{% endif %}>Message action</a>{% endif %}
+    {% if thread.is_member %}<a class="console-button console-button--secondary record-messages__tool" href="{{ manage_url }}{% if conversation_return_to == 'record' %}?from=record{% endif %}"{% if thread.manage_form %} data-modal-open="conversation-manage" aria-haspopup="dialog"{% endif %}>Message Action</a>{% endif %}
   </span>
+  {# On a phone the actions above wait behind one round button beside the subject (staff_mobile.css; hidden on wider screens). #}
+  {% if open_record_url or thread.is_member %}{% include 'portal/includes/conversation_tools_button.html' with dialog_id='conversation-tools' %}{% endif %}
 </div>
+{# The same actions as a sheet from the bottom of a phone's screen. Its list refreshes with the conversation, so replying to a conversation you weren't in adds Mark as Unread and Message Action. #}
+<dialog class="app-dialog conversation-tools" id="conversation-tools" aria-labelledby="conversation-tools-title">
+  <div class="app-dialog__body">
+    <h2 id="conversation-tools-title">Conversation Actions</h2>
+    <p class="app-dialog__sub">{{ thread.subject|default:"Patient message" }}</p>
+    <div class="conversation-tools__list" data-live-region="tools">
+      {% if open_record_url %}<a class="conversation-tools__item" href="{{ open_record_url }}">{% include 'portal/includes/conversation_tools_icon.html' with name='record' %}Open Record<span class="sr-only"> for {{ patient }}</span></a>{% endif %}
+      {% if thread.has_others_message and thread.is_member %}
+        <form class="conversation-tools__form" method="post" action="{% url 'portal:staff-thread-read-state' thread.pk %}">
+          {% csrf_token %}{% for name, value in read_state_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+          <button class="conversation-tools__item" type="submit" name="state" value="unread">{% include 'portal/includes/read_state_icon.html' with name='unread' %}Mark as Unread</button>
+        </form>
+      {% endif %}
+      {% if thread.is_member %}<a class="conversation-tools__item" href="{{ manage_url }}{% if conversation_return_to == 'record' %}?from=record{% endif %}"{% if thread.manage_form %} data-modal-open="conversation-manage" aria-haspopup="dialog"{% endif %}>{% include 'portal/includes/conversation_tools_icon.html' with name='manage' %}Message Action</a>{% endif %}
+    </div>
+    <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Close</button></div>
+  </div>
+</dialog>
 {% if thread.manage_form and thread.is_member %}
   {# Message action: add a clinician, close or reopen, in a modal. It posts to the action's own page, which goes back to this conversation. #}
   <dialog class="app-dialog" id="conversation-manage" aria-labelledby="conversation-manage-title">
     <div class="app-dialog__body">
-      <h2 id="conversation-manage-title">Message action</h2>
+      <h2 id="conversation-manage-title">Message Action</h2>
       <p class="app-dialog__sub">In this conversation: {{ patient }}{% for row in thread.participant_rows %}, {{ row.user.full_name }}{% endfor %}. Only these people can read it. Closing keeps every message.</p>
       <form class="console-form" method="post" action="{{ manage_url }}{% if conversation_return_to == 'record' %}?from=record{% endif %}" data-conversation-manage>
         {% csrf_token %}<input type="hidden" name="workflow_context" value="{{ thread.manage_context }}">
         {% for field in thread.manage_form %}{% if field.name == 'doctor' %}<div data-shows-for-action="handover">{% include 'portal/includes/form_field.html' %}</div>{% else %}{% include 'portal/includes/form_field.html' %}{% endif %}{% endfor %}
-        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Apply conversation action</button></div>
+        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Cancel</button><button class="console-button console-button--primary" type="submit">Apply Conversation Action</button></div>
       </form>
     </div>
   </dialog>
@@ -55,14 +76,15 @@
 {% if not patient.user_id %}
   <p class="record-messages__note">{{ patient.first_name }} doesn’t have a login yet, so they can’t read messages.</p>
 {% elif not thread.is_closed %}
-  {% if not thread.is_member %}<p class="record-messages__note">You’re not in this conversation. Replying adds you to it.</p>{% endif %}
+  {# Refreshes with the conversation: it goes once your reply has added you. #}
+  <div data-live-region="membership">{% if not thread.is_member %}<p class="record-messages__note">You’re not in this conversation. Replying adds you to it.</p>{% endif %}</div>
   <form class="record-reply" method="post" action="{% url 'portal:staff-message-create' thread.pk %}" data-record-reply data-live-reply>
     {% csrf_token %}
     <input type="hidden" name="return_to" value="{{ conversation_return_to }}">{% if conversation_return_to == 'patient_messages' %}<input type="hidden" name="status" value="{{ read_state_fields.status }}"><input type="hidden" name="patients" value="{{ read_state_fields.patients }}"><input type="hidden" name="q" value="{{ read_state_fields.q }}">{% if read_state_fields.scope %}<input type="hidden" name="scope" value="{{ read_state_fields.scope }}">{% endif %}{% endif %}
     {% if message_form.errors %}<p class="record-error" role="alert">{% for errors in message_form.errors.values %}{{ errors|join:' ' }} {% endfor %}</p>{% endif %}
     <label class="sr-only" for="record-reply-body">Reply to {{ patient.first_name }}</label>
     <textarea id="record-reply-body" name="body" rows="1" maxlength="5000" required placeholder="Reply to {{ patient.first_name }}…">{{ message_form.body.value|default:'' }}</textarea>
-    <button class="console-button console-button--primary" type="submit">Send reply</button>
+    {# "Send" on a phone, beside the box (staff_mobile.css): the hidden short label shows instead. #}<button class="console-button console-button--primary" type="submit"><span class="record-reply__long">Send Reply</span><span class="record-reply__short" hidden>Send</span></button>
   </form>
 {% else %}
   <p class="record-messages__note">This conversation is closed.{% if new_url %} <a href="{{ new_url }}">Start a new one</a>.{% endif %}</p>

@@ -100,7 +100,7 @@ class PathCareFormTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         email = mail.outbox[0]
         self.assertEqual(email.to, ['nadia@example.test'])
-        self.assertEqual(email.subject, 'Your blood test request from Meridian Health')
+        self.assertEqual(email.subject, 'Your Blood Test Request from Meridian Health')
         self.assertIn('Dr Marchant has requested blood tests', email.body)
         self.assertIn('any PathCare collection point', email.body)
         # The same look as every email, with a button to Blood tests for a patient with a login.
@@ -108,7 +108,7 @@ class PathCareFormTests(TestCase):
         self.assertEqual(mimetype, 'text/html')
         self.assertIn('Dr Marchant has requested blood tests for you. The PathCare request form is attached.', html)
         self.assertIn(f'{settings.SITE_URL}/patient/blood-tests/', email.body)
-        self.assertIn('>View blood tests</a>', html)
+        self.assertIn('>View Blood Tests</a>', html)
         self.assertIn('alt="Meridian Health - Medical Weight Loss"', html)
         self.assertIn('Please do not reply to this email.', email.body)
         name, attachment, mimetype = email.attachments[0]

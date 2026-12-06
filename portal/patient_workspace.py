@@ -37,15 +37,18 @@ from .workflow_context import make_workflow_context
 
 TABS = (
     ('overview', 'Overview'), ('history', 'History'), ('appointments', 'Appointments'),
-    ('consultations', 'Consultations'), ('blood-tests', 'Blood results'), ('notes', 'Notes'),
+    ('consultations', 'Consultations'), ('blood-tests', 'Blood Results'), ('notes', 'Notes'),
     ('weights', 'Weight'), ('messages', 'Messages'), ('tasks', 'Tasks'),
-    ('payments', 'Payments'), ('treatment', 'Treatment'), ('deliveries', 'Dispatch history'),
+    ('payments', 'Payments'), ('treatment', 'Treatment'), ('deliveries', 'Dispatch History'),
 )
 CLINICAL_TABS = {'consultations', 'blood-tests', 'notes', 'treatment'}
-# Doctors (the Clinician role) work from the Overview: they also see Blood results, Treatment (James, 26 Nov 2026: the
-# patient's subscriptions with their weekly timelines, and their non-prescription orders) and, for their own patients,
-# Messages.
-CLINICIAN_TABS = {'overview', 'blood-tests', 'treatment', 'messages'}
+# The Tasks tab's Status filter says "Complete" for Done, as its status tags do (task_status.html; James, 5 Dec 2026).
+TASK_STATUS_CHOICES = [(value, 'Complete' if value == ClinicalTask.Status.DONE else label)
+                       for value, label in ClinicalTask.Status.choices]
+# Doctors (the Clinician role) work from the Overview: they also see Appointments and Consultations (James, 29 Nov 2026),
+# Blood results, Treatment (James, 26 Nov 2026: the patient's subscriptions with their weekly timelines, and their
+# non-prescription orders) and, for their own patients, Messages.
+CLINICIAN_TABS = {'overview', 'appointments', 'consultations', 'blood-tests', 'treatment', 'messages'}
 OPERATIONAL_AUDIT_LABELS = {
     'appointment.created': 'Appointment booked', 'appointment.patient_booked': 'Appointment booked by patient',
     'appointment.status_changed': 'Appointment status changed', 'appointment.proposal.accepted': 'Appointment time changed',
@@ -73,8 +76,9 @@ def workspace_url(patient, tab='overview', **query):
 
 
 def shows_tab(membership, user, patient, tab):
-    """Doctors (the Clinician role) see the Overview, Blood results, Treatment and, only as the patient's Prescribing
-    doctor, Messages: another doctor's conversations with the patient aren't theirs to read. Super Admins see every tab.
+    """Doctors (the Clinician role) see the Overview, Appointments, Consultations, Blood results, Treatment and, only as
+    the patient's Prescribing doctor, Messages: another doctor's conversations with the patient aren't theirs to read.
+    Super Admins see every tab.
     Practice administrators don't open records (portal.record_access)."""
     if tab in CLINICAL_TABS and not membership.has_clinical_access:
         return False
@@ -99,7 +103,7 @@ def patient_workspace_context(request, company, membership, patient, tab='overvi
         workspace_patient=patient, workspace_tab=tab, workspace_url=workspace_url(patient, tab),
         workspace_tabs=[dict(name=name, label=label, url=workspace_url(patient, name), active=name == section)
                         for name, label in TABS if shows_tab(membership, request.user, patient, name)],
-        workspace_return_url=workspace_url(patient, section), workspace_return_label=f'Back to {dict(TABS)[section].lower()}',
+        workspace_return_url=workspace_url(patient, section), workspace_return_label=f'Back to {dict(TABS)[section]}',
         is_super_admin=membership.role == CompanyMembership.Role.SUPER_ADMIN,
         can_edit_details=can_edit_details(membership),
         patient=patient, company=company, active_membership=membership, nav_section='record',
@@ -295,8 +299,8 @@ def workspace_tab_context(request, company, membership, patient, tab, **override
     elif tab == 'messages':
         context.update(workspace_messages(request, company, membership, patient, **overrides))
     elif tab == 'tasks':
-        tasks = scoped(ClinicalTask, company, patient).select_related('assigned_to', 'created_by', 'encounter_signing', 'lab_review_request', 'compounding_record', 'authorization_reminder').prefetch_related(Prefetch('tags', queryset=RecordTag.objects.for_company(company))).order_by('-created_at', '-pk')
-        context.update(paginated(request, patient, tab, tasks, ClinicalTask.Status.choices))
+        tasks = scoped(ClinicalTask, company, patient).select_related('assigned_to', 'created_by', 'encounter_signing', 'lab_review_request', 'compounding_record', 'authorization_reminder', 'callback_request').prefetch_related(Prefetch('tags', queryset=RecordTag.objects.for_company(company))).order_by('-created_at', '-pk')
+        context.update(paginated(request, patient, tab, tasks, TASK_STATUS_CHOICES))
         context['tasks'] = attach_clinical_task_links(context['rows'], request.user, membership)
         from .patient_action_context import workspace_destination
         for task in context['tasks']:

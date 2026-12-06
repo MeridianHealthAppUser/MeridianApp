@@ -15,8 +15,8 @@ from care.operations import can_ship
 # Patient orders moved to Patient Records & Messages (James, 26 Nov 2026: care and patient data more than shipping).
 OPERATIONS_TABS = (
     # Weekly shipping holds what was Dispatch stock (the week's pens) since 24 Oct 2026.
-    ('shipping', 'Weekly shipping', 'portal:ops-shipping'),
-    ('history', 'Dispatch history', 'portal:ops-history'),
+    ('shipping', 'Weekly Shipping', 'portal:ops-shipping'),
+    ('history', 'Dispatch History', 'portal:ops-history'),
     ('billing', 'Billing', 'portal:ops-billing'),
 )
 ADMINISTRATION_TABS = (
@@ -37,16 +37,16 @@ INSIGHTS_TABS = (
     ('metrics', 'Insights', 'portal:metrics'),
     # Cohort retention on its own tab, the insight Dr Czech uses most (Nov 2026).
     ('cohorts', 'Cohorts', 'portal:insights-cohorts'),
-    ('statements', 'Activity statements', 'portal:activity-statements'),
+    ('statements', 'Activity Statements', 'portal:activity-statements'),
 )
 SETTINGS_TABS = (
-    ('review_rules', 'Review rules', 'portal:treatment-review-rules'),
-    ('users', 'Users and roles', 'portal:management-users'),
-    ('email_journeys', 'Email journeys', 'portal:email-journeys'),
-    ('policies', 'Policy versions', 'portal:policy-list'),
-    ('practice_settings', 'Practice settings', 'portal:practice-settings'),
-    ('screening', 'Screening questions', 'portal:screening-questions'),
+    ('review_rules', 'Review Rules', 'portal:treatment-review-rules'),
+    ('users', 'Users and Roles', 'portal:management-users'),
+    ('email_journeys', 'Email Journeys', 'portal:email-journeys'),
+    ('policies', 'Policy Versions', 'portal:policy-list'),
     ('archived_records', 'Archived Records', 'portal:archived-records'),
+    ('practice_settings', 'Practice Settings', 'portal:practice-settings'),
+    ('screening', 'Screening Setup', 'portal:screening-setup'),
 )
 # Calendar's tabs (Calendar & Bookings until Nov 2026; templates/portal/includes/schedule_tabs.html). For Super Admins
 # they are three pages in Care (James, 20 Nov 2026); the flat menu has one Calendar entry opening Appointments.
@@ -55,10 +55,10 @@ SETTINGS_TABS = (
 SCHEDULE_TABS = (
     ('schedule', 'Appointments', 'portal:schedule-appointments'),
     ('calendar', 'Calendar', 'portal:staff-schedule'),
-    ('availability', 'Working hours & availability', 'portal:staff-schedule'),
+    ('availability', 'Working Hours & Availability', 'portal:staff-schedule'),
 )
 SCHEDULE_TAB_QUERY = {'availability': '?section=availability'}
-TAB_GROUPS = {'operations': ('Shipping', OPERATIONS_TABS), 'administration': ('Leads and dropouts', ADMINISTRATION_TABS),
+TAB_GROUPS = {'operations': ('Shipping', OPERATIONS_TABS), 'administration': ('Leads and Dropouts', ADMINISTRATION_TABS),
               'insights': ('Insights', INSIGHTS_TABS), 'settings': ('Settings', SETTINGS_TABS)}
 # The Operations tabs a doctor has when the practice lets doctors ship (Practice settings).
 SHIPPING_TABS = ('shipping', 'history')
@@ -171,7 +171,7 @@ def build_flat_menu(membership, *, nav_section='', unread=0):
     page of tabs."""
     items = [
         _item('overview', 'Overview', 'portal:desktop-dashboard', mobile_url_name='portal:mobile-dashboard'),
-        _item('tasks', 'My tasks', 'portal:staff-tasks', short_label='Tasks'),
+        _item('tasks', 'My Tasks', 'portal:staff-tasks', short_label='Tasks'),
         _records_item(membership),
         _schedule_item(),
     ]
@@ -181,7 +181,7 @@ def build_flat_menu(membership, *, nav_section='', unread=0):
                   _group_item('operations', 'Shipping'), _group_item('administration', 'Leads')]
     elif membership.role == 'doctor' and can_ship(membership.company, membership):
         # Only when Practice settings lets doctors ship; off by default.
-        items.append(_item('operations', 'Weekly shipping', 'portal:ops-shipping', also=SHIPPING_TABS, short_label='Shipping'))
+        items.append(_item('operations', 'Weekly Shipping', 'portal:ops-shipping', also=SHIPPING_TABS, short_label='Shipping'))
     for item in items:
         item['current'] = _current(item, nav_section)
     _set_badges(items, unread=unread)
@@ -205,10 +205,10 @@ def build_staff_menu(membership, *, multi_practice=False, nav_section='', unread
             _item('tasks', 'Tasks', 'portal:staff-tasks'),
             _records_item(membership),
             *([_item('consultations', 'Consultations', 'portal:clinical-consultations'),
-               _item('labs', 'Blood tests', 'portal:clinical-labs'),
+               _item('labs', 'Blood Tests', 'portal:clinical-labs'),
                _item('authorisations', 'Authorisations', 'portal:treatment-authorisations')] if clinical else []),
             # Only for a practice whose catalogue has a compounded product (Meridian has none).
-            *([_item('compounding', 'Compounding records', 'portal:compounding-list')]
+            *([_item('compounding', 'Compounding Records', 'portal:compounding-list')]
               if clinical and MedicationProduct.objects.filter(company=membership.company, is_compounded=True).exists() else []),
             # Calendar's three tabs, where Calendar & Bookings was (James, 20 Nov 2026).
             *_schedule_tab_items(),
@@ -220,7 +220,7 @@ def build_staff_menu(membership, *, multi_practice=False, nav_section='', unread
         ] if admin else []),
         ('inventory', 'Inventory', 'Inventory', [_item(*tab) for tab in INVENTORY_TABS] if admin else []),
         ('operations', 'Shipping', 'Shipping', _tab_items('operations') if admin else []),
-        ('administration', 'Leads and dropouts', 'Leads', _tab_items('administration') if admin else []),
+        ('administration', 'Leads and Dropouts', 'Leads', _tab_items('administration') if admin else []),
         # Insights and Settings are for Super Admins only.
         ('insights', 'Insights', 'Insights', _tab_items('insights') if super_admin else []),
         # Practices, only when the app runs more than one, is in the menu but not among the Settings tabs.

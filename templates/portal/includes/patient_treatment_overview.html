@@ -4,7 +4,7 @@
   <div class="patient-course__track" aria-hidden="true"><span style="width:{{ treatment.progress|unlocalize }}%"></span></div>
 </div>
 <div class="patient-plan__note">
-  <h3 class="patient-eyebrow">How your dose works</h3>
+  <h3 class="patient-eyebrow">How Your Dose Works</h3>
   <p>Your dose is <strong>{{ treatment.amount }} {{ treatment.how_often }}</strong>, as your doctor prescribed. You receive <strong>{{ treatment.supply }}</strong>.{% if treatment.next_step %} From week {{ treatment.next_step.week }}{% if not treatment.not_started %} ({{ treatment.next_step.week_starts_on|date:"j M" }}){% endif %} your dose changes to {{ treatment.next_step.dose }}, with the pens for it.{% endif %}</p>
 </div>
 <dl class="patient-kv">

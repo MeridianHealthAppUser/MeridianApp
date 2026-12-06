@@ -1,0 +1,44 @@
+{% comment %}Choose a Time (Dr Czech, 1 Dec 2026): a month calendar marking the days with free consultation times, and the
+  chosen day's times beside it (under it on a phone). The days and months are links, so it works without scripts;
+  static/js/questionnaire_booking.js swaps just this part in place (?partial=calendar). The chosen day goes with the form.{% endcomment %}
+<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+<h2 id="checkout-time-heading">Choose a Time</h2>
+<p>{{ consult_minutes }} minutes by video with a doctor. Days with free times are marked.</p>
+<div class="booking-calendar">
+  <div class="booking-calendar__month">
+    <div class="booking-calendar__head">
+      {% if prev_month %}<a class="booking-calendar__nav" href="?month={{ prev_month|date:'Y-m' }}#booking-calendar" data-calendar-link aria-label="Previous month, {{ prev_month|date:'F Y' }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 6-6 6 6 6"/></svg></a>{% else %}<span class="booking-calendar__nav is-off" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m15 6-6 6 6 6"/></svg></span>{% endif %}
+      <h3 id="booking-month" tabindex="-1">{{ month|date:'F Y' }}</h3>
+      {% if next_month %}<a class="booking-calendar__nav" href="?month={{ next_month|date:'Y-m' }}#booking-calendar" data-calendar-link aria-label="Next month, {{ next_month|date:'F Y' }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a>{% else %}<span class="booking-calendar__nav is-off" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 6 6 6-6 6"/></svg></span>{% endif %}
+    </div>
+    <div class="booking-calendar__weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    <ol class="booking-calendar__days" aria-labelledby="booking-month">
+      {% for week in weeks %}{% for cell in week %}<li>{% if not cell.in_month %}{% elif cell.open %}<a class="booking-calendar__day is-open{% if cell.selected %} is-selected{% endif %}" href="?date={{ cell.date|date:'Y-m-d' }}#booking-calendar" data-calendar-link aria-label="{{ cell.date|date:'l j F' }}, free times"{% if cell.selected %} aria-current="date"{% endif %}>{{ cell.date.day }}</a>{% else %}<span class="booking-calendar__day{% if cell.selected %} is-selected{% endif %}" aria-label="{{ cell.date|date:'l j F' }}, no free times">{{ cell.date.day }}</span>{% endif %}</li>{% endfor %}{% endfor %}
+    </ol>
+  </div>
+  <div class="booking-calendar__times" id="booking-times" tabindex="-1" aria-live="polite">
+    {% if day %}
+      <fieldset class="questionnaire-slots"><legend>{{ day|date:"l, j F" }}</legend>
+        {% if slots %}
+          {% comment %}Like the staff Calendar's Available Time (James, 1 Dec 2026): each doctor's free times as small tiles, the
+            time alone, as only free times show.{% endcomment %}
+          {% for group in slot_groups %}{% with outer=forloop.counter %}
+          <div class="booking-slots">
+            <p class="booking-slots__head"><strong>{{ group.clinician.titled_name }}</strong><span class="booking-slots__count">{{ group.slots|length }} free</span></p>
+            <div class="questionnaire-slots__grid">
+              {% for slot in group.slots %}<label class="questionnaire-slot" for="checkout-slot-{{ outer }}-{{ forloop.counter }}"><input type="radio" id="checkout-slot-{{ outer }}-{{ forloop.counter }}" name="slot" value="{{ slot.token }}" data-booking-slot aria-label="{{ slot.starts_at|date:'H:i' }} with {{ group.clinician.titled_name }}"{% if slot.selected %} checked{% endif %}><span><strong>{{ slot.starts_at|date:"H:i" }}</strong></span></label>{% endfor %}
+            </div>
+          </div>
+          {% endwith %}{% endfor %}
+        {% else %}
+          <p class="questionnaire-note">No times are free on this day. Choose a marked day.</p>
+        {% endif %}
+      </fieldset>
+    {% elif month_has_times %}
+      <p class="questionnaire-note">Choose a marked day to see its times.</p>
+    {% else %}
+      <p class="questionnaire-note">No times are free in {{ month|date:'F' }}.{% if next_month %} Try the next month.{% endif %}</p>
+    {% endif %}
+    {% for error in form.slot.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+  </div>
+</div>

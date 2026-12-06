@@ -8,11 +8,11 @@
 {% block patient_content %}
   {% if next_consult.video_room_url %}{% include 'portal/includes/patient_next_consult.html' with consult=next_consult %}{% endif %}
   <section class="patient-home__heading" aria-labelledby="patient-dashboard-heading">
-    <h1 id="patient-dashboard-heading">Welcome back, {{ patient.first_name|default:user.first_name }}.</h1>
+    <h1 id="patient-dashboard-heading">Welcome Back, {{ patient.first_name|default:user.first_name }}.</h1>
     <div class="patient-home__actions">
-      <a class="console-button console-button--primary" href="{% url 'portal:patient-treatment' %}">Go to my treatment</a>
-      <a class="console-button console-button--secondary" href="{% url 'portal:patient-appointments' %}?book=1">Book my follow-up</a>
-      <a class="console-button console-button--secondary" href="#weight-log" data-weight-log-open>Log my weight</a>
+      <a class="console-button console-button--primary" href="{% url 'portal:patient-treatment' %}">Go to My Treatment</a>
+      <a class="console-button console-button--secondary" href="{% url 'portal:patient-appointments' %}?book=1">Book My Follow-Up</a>
+      <a class="console-button console-button--secondary" href="#weight-log" data-weight-log-open>Log My Weight</a>
     </div>
     <div class="patient-pills" aria-label="Your treatment at a glance">
       {% if current_authorization %}<span class="patient-pill patient-pill--teal">Authorised until {{ current_authorization.expires_on|date:"j M" }}</span>
@@ -28,7 +28,7 @@
   <div class="patient-home__grid">
     <section class="console-card patient-home__status" aria-labelledby="patient-status-heading">
       <div class="console-card__body">
-        <h2 class="patient-eyebrow" id="patient-status-heading">Where things stand</h2>
+        <h2 class="patient-eyebrow" id="patient-status-heading">Where Things Stand</h2>
         <dl class="patient-kv">
           <div><dt>Your medicine</dt><dd>{% if current_authorization %}{{ current_authorization.product }}{% else %}Not prescribed yet{% endif %}</dd></div>
           <div><dt>Next delivery</dt><dd>{% if next_delivery %}{% if next_delivery.status == 'dispatched' %}On its way{% if next_delivery.tracking_number %} · {{ next_delivery.tracking_number }}{% endif %}{% elif next_delivery.status == 'held' %}On hold · planned {{ next_delivery.scheduled_for|date:"D j M" }}{% else %}Dispatch on {{ next_delivery.scheduled_for|date:"D j M" }}{% endif %}{% else %}Nothing scheduled{% endif %}</dd></div>
@@ -40,8 +40,8 @@
 
     <section class="console-card patient-home__chart-card" id="weight-progress" aria-labelledby="weight-headline">
       <div class="console-card__body">
-        <p class="patient-eyebrow">Your progress</p>
-        <h2 class="patient-home__display" id="weight-headline">{% if weight_change is not None %}{% if weight_change < 0 %}−{{ weight_change_abs|floatformat:1 }} kg since you started{% elif weight_change > 0 %}+{{ weight_change_abs|floatformat:1 }} kg since you started{% else %}No change since you started{% endif %}{% elif latest_weight %}Your first check-in is saved{% else %}Start your weight chart{% endif %}</h2>
+        <p class="patient-eyebrow">Your Progress</p>
+        <h2 class="patient-home__display" id="weight-headline">{% if weight_change is not None %}{% if weight_change < 0 %}−{{ weight_change_abs|floatformat:1 }} kg Since You Started{% elif weight_change > 0 %}+{{ weight_change_abs|floatformat:1 }} kg Since You Started{% else %}No Change Since You Started{% endif %}{% elif latest_weight %}Your First Check-In Is Saved{% else %}Start Your Weight Chart{% endif %}</h2>
         <p class="patient-home__lead">Your doctor sees these check-ins during your follow-up consults.</p>
         <div class="patient-home__chart-head">
           {% if latest_weight %}<span class="patient-pill">Latest {{ latest_weight.weight_kg|kg }} kg · {{ latest_weight.recorded_on|date:"j M" }}</span>{% endif %}
@@ -54,7 +54,7 @@
         {% endif %}
 
         <details class="patient-weight-log" id="weight-log"{% if failed_form == 'weight_form' or not latest_weight %} open{% endif %}>
-          <summary class="console-button console-button--secondary patient-weight-log__toggle"><span>Log today’s weight</span><span class="patient-weight-log__indicator" aria-hidden="true"></span></summary>
+          <summary class="console-button console-button--secondary patient-weight-log__toggle"><span>Log Today’s Weight</span><span class="patient-weight-log__indicator" aria-hidden="true"></span></summary>
           <form class="console-form" method="post" action="{% url 'portal:patient-weight-add' %}">
             {% csrf_token %}
             <input type="hidden" name="patient_context" value="{{ patient_context }}">

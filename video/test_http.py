@@ -262,14 +262,14 @@ class VideoHTTPTests(AppointmentLifecycleFixture):
                 self.assertNotContains(response, self.url())
         self.login(self.patient_user)
         response = self.client.get(reverse('portal:patient-appointments'))
-        # While the room is open, Open meeting room is the blue link into it in the banner and in the row (Dr Czech,
-        # Nov 2026: no appointment page, so no Details, and not Join video call), and the banner says the room is open.
+        # While the room is open, Open Meeting Room is the blue link into it in the banner and in the row (Dr Czech,
+        # Nov 2026: no appointment page, so no Details, and not Join Video Call), and the banner says the room is open.
         self.assertContains(response, f'<a class="console-button console-button--primary" role="link" data-appointment-video-join href="{self.url()}"', count=1)
         self.assertContains(response, f'<a class="console-button console-button--primary patient-row-action" role="link" data-appointment-video-join href="{self.url()}"', count=1)
-        self.assertContains(response, 'data-waiting-text="Your next consult">Meeting room is now open</p>')
-        self.assertContains(response, '</svg>Open meeting room</a>', count=2)
+        self.assertContains(response, 'data-waiting-text="Your Next Consult">Meeting Room Is Now Open</p>')
+        self.assertContains(response, '</svg>Open Meeting Room</a>', count=2)
         self.assertNotContains(response, '>Details</a>')
-        self.assertNotContains(response, 'Join video call')
+        self.assertNotContains(response, 'Join Video Call')
         self.assertNotContains(response, 'aria-disabled')
         self.assertRedirects(self.client.get(reverse('portal:patient-appointment-detail', args=[self.booking.pk])),
                              reverse('portal:patient-appointments'), fetch_redirect_response=False)
@@ -291,7 +291,7 @@ class VideoHTTPTests(AppointmentLifecycleFixture):
             response = self.client.get(url)
             self.assertContains(response, self.url())
             # The banner's heading says the room is open, and the line under it is only the date and time.
-            self.assertContains(response, 'data-waiting-text="Your next consult">Meeting room is now open</p>')
+            self.assertContains(response, 'data-waiting-text="Your Next Consult">Meeting Room Is Now Open</p>')
             self.assertContains(response, '<span id="next-consult-video-%s" data-appointment-video-message hidden>' % self.booking.pk)
             self.assertNotContains(response, 'the room is open now')
         past = self.client.get(reverse('portal:patient-appointments') + '?tab=past')
@@ -344,7 +344,7 @@ class VideoHTTPTests(AppointmentLifecycleFixture):
                 self.assertNotContains(response, 'Connection history')
                 self.assertNotContains(response, 'Signalling duration')
                 self.assertNotIn('call_sessions', response.context)
-        self.assertContains(response, '>Video consultation</h2>')
+        self.assertContains(response, '>Video Consultation</h2>')
         self.assertEqual(CallSession.objects.filter(appointment=self.booking).count(), 1)
         self.assertEqual(AuditEvent.objects.count(), before)
         self.booking.refresh_from_db()

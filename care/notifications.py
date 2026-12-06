@@ -265,7 +265,7 @@ def _patient_message_email(message, user, actor_id):
     thread = message.thread
     sender = person_name(message.sender) if message.sender else 'someone'
     if user.pk == thread.patient.user_id:
-        return build_email(to=user.email, subject='New message from Meridian Health', template='patient_message', context={
+        return build_email(to=user.email, subject='New Message from Meridian Health', template='patient_message', context={
             'greeting': user.first_name, 'sender': sender if message.sender else 'your care team',
             'url': site_link('portal:patient-messages', query=f'thread={thread.pk}', fragment='patient-conversation'),
         })
@@ -273,7 +273,7 @@ def _patient_message_email(message, user, actor_id):
     from_patient = message.sender_id is not None and message.sender_id == thread.patient.user_id
     return build_email(
         to=user.email, template='staff_message',
-        subject=f'New message from {patient}' if from_patient else f'New message in your conversation with {patient}',
+        subject=f'New Message from {patient}' if from_patient else f'New Message in Your Conversation with {patient}',
         context={'greeting': greeting_name(user), 'sender': sender, 'patient': patient, 'from_patient': from_patient,
                  'url': site_link('portal:staff-inbox', query=f'thread={thread.pk}')},
     )
@@ -293,7 +293,7 @@ def _team_message_recipients(message, actor_id):
 
 def _team_message_email(message, user, actor_id):
     sender = person_name(message.sender) if message.sender else 'A colleague'
-    return build_email(to=user.email, subject=f'New team message from {sender}', template='team_message', context={
+    return build_email(to=user.email, subject=f'New Team Message from {sender}', template='team_message', context={
         'greeting': greeting_name(user), 'sender': sender,
         'url': site_link('portal:team-inbox', query=f'thread={message.thread_id}'),
     })
@@ -337,7 +337,7 @@ def _cancellation_email(appointment, user, actor_id):
     when = _when(appointment)
     by_patient = actor_id is not None and actor_id == appointment.patient.user_id
     if user.pk == appointment.patient.user_id:
-        return build_email(to=user.email, subject=f'Appointment cancelled: {when}', template='appointment_cancelled', context={
+        return build_email(to=user.email, subject=f'Appointment Cancelled: {when}', template='appointment_cancelled', context={
             'greeting': user.first_name, 'by_patient': by_patient,
             'reason': '' if by_patient else appointment.cancellation_reason,
             'details': appointment_details(appointment, clinician=person_name(appointment.clinician)),
@@ -347,7 +347,7 @@ def _cancellation_email(appointment, user, actor_id):
     actor = get_user_model().objects.filter(pk=actor_id).first() if actor_id else None
     cancelled_by = '' if actor is None else (f'{patient}, the patient' if by_patient else person_name(actor))
     starts = timezone.localtime(appointment.starts_at)
-    return build_email(to=user.email, subject=f'Appointment cancelled: {patient} on {when}',
+    return build_email(to=user.email, subject=f'Appointment Cancelled: {patient} on {when}',
                        template='staff_appointment_cancelled', context={
                            'greeting': greeting_name(user), 'cancelled_by': cancelled_by,
                            'details': appointment_details(appointment, patient=patient),
@@ -373,10 +373,10 @@ def _appointment_email(appointment, user, *, moved=False, changed=False, reminde
     when = _when(appointment)
     if user.pk == appointment.patient.user_id:
         if reminder:
-            subject = f'{"Starting soon" if starting else "Reminder"}: your appointment on {when}'
+            subject = f'{"Starting Soon" if starting else "Reminder"}: Your Appointment on {when}'
         else:
-            subject = (f'Your appointment has moved to {when}' if moved else f'Your appointment has changed: {when}' if changed
-                       else f'Appointment confirmed: {when}')
+            subject = (f'Your Appointment Has Moved to {when}' if moved else f'Your Appointment Has Changed: {when}' if changed
+                       else f'Appointment Confirmed: {when}')
         # Everything is on My Appointments: patients have no page for one appointment (Dr Czech, Nov 2026).
         url = site_link('portal:patient-appointments')
         message = build_email(
@@ -392,10 +392,10 @@ def _appointment_email(appointment, user, *, moved=False, changed=False, reminde
         return message
     patient = str(appointment.patient)
     if reminder:
-        subject = f'{"Starting soon" if starting else "Reminder"}: {patient} on {when}'
+        subject = f'{"Starting Soon" if starting else "Reminder"}: {patient} on {when}'
     else:
-        subject = (f'Appointment moved: {patient} on {when}' if moved else f'Appointment changed: {patient} on {when}' if changed
-                   else f'New appointment: {patient} on {when}')
+        subject = (f'Appointment Moved: {patient} on {when}' if moved else f'Appointment Changed: {patient} on {when}' if changed
+                   else f'New Appointment: {patient} on {when}')
     booked_by = ''
     if actor_id and not moved and not changed and not reminder:
         actor = get_user_model().objects.filter(pk=actor_id).first()
@@ -405,7 +405,7 @@ def _appointment_email(appointment, user, *, moved=False, changed=False, reminde
     return build_email(
         to=user.email, subject=subject,
         template='staff_appointment_reminder' if reminder else 'staff_appointment_confirmed',
-        context={'greeting': greeting_name(user), 'moved': moved, 'changed': changed, 'booked_by': booked_by,
+        context={'greeting': greeting_name(user), 'moved': moved, 'changed': changed, 'starting': starting, 'booked_by': booked_by,
                  'details': appointment_details(appointment, patient=patient),
                  'url': site_link('portal:appointment-detail', appointment.pk) if reminder
                  else site_link('portal:staff-schedule', query=f'view=table&date={starts:%Y-%m-%d}')},
@@ -423,9 +423,16 @@ def _welcome_recipients(user, actor_id):
 
 
 def _welcome_email(user, recipient, actor_id):
-    return build_email(to=recipient.email, subject='Welcome to Meridian Health', template='welcome', context={
-        'greeting': recipient.first_name, 'email': recipient.email, 'url': site_link('portal:patient-dashboard'),
-    })
+    context = {'greeting': recipient.first_name, 'email': recipient.email, 'url': site_link('portal:patient-dashboard')}
+    if not recipient.has_usable_password():
+        # Made at booking, they choose a password straight after paying (1 Dec 2026); if they left before doing so,
+        # the email's link lets them, as a password reset does.
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        context['set_password_url'] = site_link('accounts:password-reset-confirm', urlsafe_base64_encode(force_bytes(recipient.pk)),
+                                                default_token_generator.make_token(recipient))
+    return build_email(to=recipient.email, subject='Welcome to Meridian Health', template='welcome', context=context)
 
 
 # Win-back, once, after a patient cancels their subscription
@@ -440,7 +447,7 @@ def _winback_recipients(subscription, actor_id):
 
 
 def _winback_email(subscription, user, actor_id):
-    return build_email(to=user.email, subject='Can we help before you go?', template='subscription_winback', context={
+    return build_email(to=user.email, subject='Can We Help Before You Go?', template='subscription_winback', context={
         'greeting': subscription.patient.first_name,
         'url': site_link('portal:patient-messages', query='compose=1&subject=Before+I+go'),
     })
@@ -464,7 +471,7 @@ def _patient_only(obj, actor_id):
 def _payment_failed_email(cycle, user, actor_id):
     from .billing import money
 
-    return build_email(to=user.email, subject='We couldn’t take your payment', template='payment_failed', context={
+    return build_email(to=user.email, subject='We Couldn’t Take Your Payment', template='payment_failed', context={
         'greeting': cycle.patient.first_name, 'amount': money(cycle.amount), 'retry_on': cycle.next_attempt_on,
         'final': cycle.status == SubscriptionCycle.Status.FAILED, 'url': site_link('portal:patient-billing'),
     })
@@ -477,14 +484,14 @@ def _debit_order_update_email(mandate, user, actor_id):
     # How often the prescription is billed now (every 5 weeks for Tirzepatide 7.5 mg), as the new debit order will be;
     # the old debit order's interval is the one before the change.
     weeks = billing_weeks(mandate.subscription) if mandate.subscription_id else mandate.interval_weeks
-    return build_email(to=user.email, subject='Please confirm your card for the new amount', template='debit_order_update', context={
+    return build_email(to=user.email, subject='Please Confirm Your Card for the New Amount', template='debit_order_update', context={
         'greeting': mandate.patient.first_name, 'amount': money(needed) if needed else '',
         'weeks': weeks, 'url': site_link('portal:patient-billing'),
     })
 
 
 def _debit_order_request_email(subscription, user, actor_id):
-    return build_email(to=user.email, subject='Please add your card again', template='debit_order_request',
+    return build_email(to=user.email, subject='Please Add Your Card Again', template='debit_order_request',
                        context={'greeting': subscription.patient.first_name, 'url': site_link('portal:patient-billing')})
 
 
@@ -497,7 +504,7 @@ def _lab(pk):
 def _blood_tests_due_email(lab, user, actor_id):
     from .blood_tests import pauses_on
 
-    return build_email(to=user.email, subject='Your blood tests are due', template='blood_tests_due', context={
+    return build_email(to=user.email, subject='Your Blood Tests Are Due', template='blood_tests_due', context={
         'greeting': lab.patient.first_name, 'doctor': lab.requested_by.titled_name, 'tests': lab.panel_name,
         'due_on': lab.due_on, 'pauses_on': pauses_on(lab), 'url': site_link('portal:patient-treatment'),
     })

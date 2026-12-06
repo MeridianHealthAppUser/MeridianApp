@@ -89,7 +89,8 @@ class PublicPracticeForm(forms.Form):
 
 class PolicyVersionForm(forms.Form):
     """A new version of the Terms and Conditions or the Privacy Policy: numbered and titled for it (Dr Czech,
-    26 Nov 2026)."""
+    26 Nov 2026). No "approved for publication" tick: pressing Publish Version is the confirmation (Dr Czech,
+    30 Nov 2026)."""
 
     kind = forms.ChoiceField(label='Document type', choices=[
         (kind.value, kind.label) for kind in ConsentDocument.QUESTIONNAIRE_KINDS])
@@ -98,4 +99,3 @@ class PolicyVersionForm(forms.Form):
     effective_from = forms.DateField(label='Effective from', widget=forms.DateInput(attrs={
         'type': 'date', 'min': '1900-01-01', 'max': '2100-12-31',
     }), validators=[MinValueValidator(date(1900, 1, 1)), MaxValueValidator(date(2100, 12, 31))])
-    confirm_publication = forms.BooleanField(label='I confirm this version is approved for publication')

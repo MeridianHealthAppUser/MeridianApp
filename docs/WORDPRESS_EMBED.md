@@ -54,7 +54,7 @@ The page is built in the block editor.
 
 ## Payment
 
-The questionnaire checkout isn't connected to Peach yet; only the test code completes a booking. When it is, test the card form and the 3-D Secure bank step inside the frame on the Peach sandbox. If a bank's page refuses to load in a frame, the payment step has to open in the whole tab.
+Since 4 Dec 2026 the initial-consultation fee is paid by card on Peach's form when `PAYMENT_PROVIDER=peach` and its keys are set: **Continue to Payment** holds the chosen time for 15 minutes and opens `/screening/checkout/pay/`, a screening page, so it stays inside the frame. Peach sends the patient back to `/screening/checkout/return/<id>/<key>/`, which checks the payment with Peach and books it without needing the session cookie, then moves on by itself to `/screening/checkout/done/…`, which signs them in and leaves the frame for the portal. Test the card form and the 3-D Secure bank step inside the frame on the Peach sandbox. If a bank's page refuses to load in a frame, the payment step has to open in the whole tab.
 
 ## Testing locally
 

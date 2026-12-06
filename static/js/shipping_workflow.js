@@ -113,7 +113,7 @@
     const controls = [...document.querySelectorAll('[data-select-all-shipments]')];
     const button = document.querySelector('#shipping-bulk-confirm button');
     const count = new Set(boxes.filter(box => box.checked).map(box => box.value)).size;
-    if (button) { button.disabled = !count; button.textContent = count ? `Confirm & lock ${count} selected` : 'Confirm & lock selected'; }
+    if (button) { button.disabled = !count; button.textContent = count ? `Confirm & Lock ${count} Selected` : 'Confirm & Lock Selected'; }
     controls.forEach(control => {
       control.disabled = boxes.length === 0;
       control.checked = boxes.length > 0 && boxes.every(box => box.checked);
@@ -152,7 +152,7 @@
     const parcel = trigger.dataset.confirmParcel;
     const count = parcel ? 1 : new Set([...document.querySelectorAll('[data-select-shipment]:checked')]
       .filter(box => !box.disabled && box.form === form).map(box => box.value)).size;
-    dialog.querySelector('[data-confirm-title]').textContent = count === 1 ? 'Confirm & lock this parcel?' : `Confirm & lock ${count} parcels?`;
+    dialog.querySelector('[data-confirm-title]').textContent = count === 1 ? 'Confirm & Lock This Parcel?' : `Confirm & Lock ${count} Parcels?`;
     const detail = dialog.querySelector('[data-confirm-detail]');
     detail.textContent = parcel || '';
     detail.hidden = !parcel;

@@ -12,7 +12,7 @@
 <div class="patient-medical__layout">
   <section class="console-card patient-medical__overview" aria-labelledby="medical-information-heading">
     <div class="console-card__body">
-      <div class="patient-medical__section-head"><div><p class="patient-eyebrow">Your health record</p><h2 id="medical-information-heading">At a glance</h2></div><span class="patient-pill patient-pill--plain">Read only</span></div>
+      <div class="patient-medical__section-head"><div><p class="patient-eyebrow">Your Health Record</p><h2 id="medical-information-heading">At a Glance</h2></div><span class="patient-pill patient-pill--plain">Read only</span></div>
       <dl class="patient-medical__metrics">
         {% for label, value in medical_measurements %}<div><dt>{{ label }}</dt><dd{% if value == 'Not recorded' %} class="patient-kv__quiet"{% endif %}>{{ value }}</dd></div>{% endfor %}
       </dl>
@@ -36,8 +36,8 @@
 
   <section class="console-card patient-medical__update" aria-labelledby="medical-update-heading">
     <div class="console-card__body">
-      <div><h2 id="medical-update-heading">Has anything changed?</h2><p>Tell your doctor about new medication, allergies or changes to your health.</p><p class="patient-small">Only your doctor can change your treatment.</p></div>
-      <a class="console-button console-button--primary" href="{{ medical_change_url }}">Tell my doctor something has changed</a>
+      <div><h2 id="medical-update-heading">Has Anything Changed?</h2><p>Tell your doctor about new medication, allergies or changes to your health.</p><p class="patient-small">Only your doctor can change your treatment.</p></div>
+      <a class="console-button console-button--primary" href="{{ medical_change_url }}">Tell My Doctor Something Has Changed</a>
     </div>
   </section>
 </div>

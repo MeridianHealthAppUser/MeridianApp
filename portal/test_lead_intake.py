@@ -1,6 +1,7 @@
 """The public enquiry flow never grants accounts, booking, or payment privileges."""
 
 import hashlib
+import re
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -53,7 +54,7 @@ class PublicLeadIntakeTests(TestCase):
             'first_name': 'Nadia', 'last_name': 'Intake',
             'email': 'new-enquiry@example.test', 'phone': '082 461 7730',
             'id_number': 'P-DEMO-001', 'height_cm': '168', 'weight_kg': '94',
-            'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no',
+            'age': '34', 'goal_weight_kg': '75', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no',
             'thyroid_history': 'no', 'pancreatitis': 'no',
             'health_context': '  Amlodipine 5 mg daily. No known allergies.\nPlease discuss my history.\n',
             'service_consent': 'on', 'submission_token': token,
@@ -79,22 +80,96 @@ class PublicLeadIntakeTests(TestCase):
     def test_the_terms_and_the_privacy_policy_are_read_in_dialogs_and_accepted_with_one_tick(self):
         page = self.client.get(reverse('portal:questionnaire'))
         for kind in ('telehealth', 'service'):
-            document = self.documents[self.company.pk, kind]
-            self.assertContains(page, f'data-consent-open="consent-{self.company.pk}-{kind}"', html=False)
-            self.assertContains(page, f'<dialog class="questionnaire-dialog" id="consent-{self.company.pk}-{kind}"', html=False)
-            self.assertContains(page, f'Read the {document.title}')
-        self.assertContains(page, 'I accept the Terms and Conditions and the Privacy Policy.')
+            self.assertContains(page, f'<dialog class="questionnaire-dialog" id="consent-{self.company.pk}-{kind}" '
+                                      f'data-consent-dialog="{kind}"', html=False)
+            # Their names in the acceptance open them (1 Dec 2026), and the Privacy Policy under the heading too.
+            self.assertContains(page, f'data-consent-kind="{kind}"', count=2 if kind == 'service' else 1)
+        self.assertNotContains(page, 'Read the ')
+        self.assertContains(page, 'Your answers will be kept confidential in accordance with our')
+        # Accepted with Dr Czech's wording (1 Dec 2026).
         content = page.content.decode()
+        start = content.index('<label for="id_service_consent">')
+        label = content[start:content.index('</label>', start)]
+        words = ' '.join(re.sub(r'<[^>]+>', '', label).split())
+        self.assertEqual(words, 'I have read and agree to the Meridian Terms and Conditions, and consent to my personal medical '
+                                'information being processed as outlined in the Privacy Policy. I confirm that I will be '
+                                'within the borders of South Africa at the time of the consultation.*')
         # The Terms and Conditions first.
         self.assertLess(content.index(f'consent-{self.company.pk}-telehealth'), content.index(f'consent-{self.company.pk}-service'))
+
+    def test_the_form_is_in_steps_under_how_it_works(self):
+        # Dr Czech, 30 Nov 2026: How It Works, then the assessment one step at a time under a progress bar; since 1 Dec
+        # 2026 the Meridian website's five steps, with its Did You Know? notes.
+        page = self.client.get(reverse('portal:questionnaire'))
+        content = page.content.decode()
+        for text in ('How It Works', 'Complete Online Medical Assessment', 'Virtual Appointment', 'Initiate Subscription',
+                     'Virtual Follow-Ups', 'R1995 for the first two months and R3295 thereafter', 'data-step-progress',
+                     'data-step-next', 'data-step-back', 'BMI result (calculated for you)', 'Goal weight (kg)',
+                     'Would you like us to call you to answer any questions you may have about medical weight loss with',
+                     'Do you have any of the following conditions?', 'Insert digits only', 'e.g. 174'):
+            self.assertContains(page, text)
+        self.assertNotContains(page, 'Gender')
+        steps = ['Personal Information', 'Height and Weight', 'Medical History', 'Health Questions', 'Last Step']
+        positions = [content.index(f'data-step-title="{title}"') for title in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertLess(content.index('How It Works'), content.index('data-step-progress'))
+        # Did You Know? on steps 2 to 5, twice on Health Questions, none on the first.
+        notes = {step: content[content.index(f'data-step="{step}"'):content.index('</section>', content.index(f'data-step="{step}"'))]
+                 .count('class="questionnaire-know"') for step in range(1, 6)}
+        self.assertEqual(notes, {1: 0, 2: 1, 3: 1, 4: 2, 5: 1})
+        for text in ('regain control of their eating habits', 'expert support and a personalised plan',
+                     'Unlike restrictive diets, expert-guided programmes', 'have more energy, sleep better',
+                     'lose on average 23% of their starting body weight'):
+            self.assertContains(page, text)
+        # Each built-in field sits in its step.
+        for field, step in (('id_age', 1), ('id_goal_weight_kg', 1), ('id_gender_0', 1), ('id_weight_kg', 2),
+                            ('id_health_context', 3), ('id_pancreatitis_0', 4), ('id_wants_call_0', 5),
+                            ('id_heard_from_0', 5), ('id_service_consent', 5)):
+            start = content.index(f'data-step="{step}"')
+            end = content.index('</section>', start)
+            self.assertIn(f'id="{field}"', content[start:end])
+        # The fail message is on every step, hidden until an answer fails.
+        self.assertEqual(content.count('data-step-fail'), len(steps))
+        # A red star on each required answer and none on the optional ones (James, 30 Nov 2026).
+        star = '<span class="questionnaire-required" aria-hidden="true">*</span>'
+        for label in ('First name', 'Last name', 'Email', 'Contact number', 'ID or passport number', 'Age', 'Goal weight (kg)',
+                      'Sex', 'Current weight (kg)', 'Height (cm)', 'Have you ever had pancreatitis?'):
+            self.assertIn(f'{label}{star}', content)
+        self.assertIn(f'at the time of the consultation.{star}', content)
+        for label in ('Chronic medication and allergies', 'How did you hear about us?'):
+            self.assertNotIn(f'{label}{star}', content)
+        self.assertNotIn(f'{self.company.name}?{star}', content)  # the call-back question is optional
+        # The old heading, notes and Title went (30 Nov 2026), and the note under the form (1 Dec 2026).
+        for text in ('First, the Questions That Decide It', 'After you book', 'Who You Are',
+                     'Submitting the questionnaire records you as a lead', 'id_title', 'This is an enquiry, not an account',
+                     'Your answers are private and only seen by'):
+            self.assertNotContains(page, text)
+
+    def test_asking_for_a_call_puts_them_on_the_please_call_list(self):
+        from care.models import CallbackRequest
+        response, _ = self.submit(wants_call='yes')
+        self.assert_successful_submission(response)
+        lead = Lead.objects.get()
+        callback = CallbackRequest.objects.get(lead=lead)
+        self.assertEqual((callback.status, callback.phone), (CallbackRequest.Status.OPEN, lead.phone))
+        self.assertEqual(ScreeningQuestionnaire.objects.get().answers['wants_call'], 'yes')
+        response, _ = self.submit(Client(), wants_call='no', email='no-call@example.test', id_number='P-DEMO-002')
+        self.assert_successful_submission(response)
+        self.assertEqual(CallbackRequest.objects.count(), 1)
+
+    def test_editing_shows_a_blank_box_where_none_was_saved(self):
+        self.submit(health_context='')
+        self.assertEqual(ScreeningQuestionnaire.objects.get().answers['health_context'], 'None')
+        form = self.client.get(reverse('portal:questionnaire'), {'edit': '1'}).context['form']
+        self.assertEqual(form['health_context'].value(), '')
 
     def test_public_form_has_expanded_fields_and_only_active_practices(self):
         response = self.client.get(reverse('portal:questionnaire'))
         form = response.context['form']
         for name in (
             'practice', 'first_name', 'last_name', 'email', 'phone', 'id_number',
-            'height_cm', 'weight_kg', 'adult', 'weight_related_condition', 'pregnancy',
-            'thyroid_history', 'pancreatitis', 'health_context', 'service_consent', 'submission_token',
+            'age', 'gender', 'height_cm', 'weight_kg', 'adult', 'weight_related_condition', 'pregnancy',
+            'thyroid_history', 'pancreatitis', 'health_context', 'wants_call', 'service_consent', 'submission_token',
         ):
             with self.subTest(field=name):
                 self.assertIn(name, form.fields)
@@ -184,7 +259,8 @@ class PublicLeadIntakeTests(TestCase):
         self.assertFalse(ConsentRecord.objects.filter(user=existing).exists())
 
     def test_each_gatekeeping_answer_is_required(self):
-        for field in ('adult', 'weight_related_condition', 'pregnancy', 'thyroid_history', 'pancreatitis'):
+        # Age answers Are you 18 or older? (30 Nov 2026).
+        for field in ('age', 'gender', 'weight_related_condition', 'pregnancy', 'thyroid_history', 'pancreatitis'):
             with self.subTest(field=field):
                 data = self.intake_data()
                 data.pop(field)
@@ -243,28 +319,26 @@ class PublicLeadIntakeTests(TestCase):
         original = Lead.objects.get()
         self.assert_successful_submission(self.client.post(reverse('portal:questionnaire'), data))
         for _ in range(2):
-            self.assertEqual(self.client.get(reverse('portal:questionnaire-result')).status_code, 200)
+            self.assertRedirects(self.client.get(reverse('portal:questionnaire-result')),
+                                 reverse('portal:questionnaire-checkout'), fetch_redirect_response=False)
         self.assertEqual(Lead.objects.get().pk, original.pk)
         self.assertEqual(ScreeningQuestionnaire.objects.count(), 1)
         self.assertEqual(ConsentRecord.objects.count(), 2)
 
-    def test_the_result_shows_each_medicines_starting_plan_and_its_prices(self):
-        pen = dict(company=self.company, price='100.00', category=MedicationProduct.Category.WEIGHT_MANAGEMENT)
-        small = MedicationProduct.objects.create(name='Semaglutide', strength='1 mg', **pen)
-        large = MedicationProduct.objects.create(name='Semaglutide', strength='4 mg', **pen)
-        start = MedicationDose.objects.create(company=self.company, pen=small, amount_mg='0.25', price='1995')
-        then = MedicationDose.objects.create(company=self.company, pen=large, amount_mg='1', price='3295')
-        plan = StartingPlan.objects.create(company=self.company, medicine='Semaglutide', then_dose=then)
-        StartingPlanStep.objects.create(company=self.company, plan=plan, position=1, dose=start, weeks=4)
-        response, _ = self.submit()
+    def test_a_cleared_person_goes_straight_to_booking_with_the_message(self):
+        # Dr Czech, 1 Dec 2026: just his message, the calendar of free times and payment, as frictionless as possible.
+        response, _ = self.submit(first_name='Joshua')
         self.assert_successful_submission(response)
-        page = self.client.get(reverse('portal:questionnaire-result'))
-        self.assertContains(page, '<h3 class="questionnaire-price-medicine">Semaglutide</h3>', html=True)
-        self.assertContains(page, '<dt>Weeks 1–4<span>0.25 mg weekly</span></dt><dd>R1995 <small>every 4 weeks</small></dd>', html=True)
-        self.assertContains(page, '<dt>Thereafter<span>1 mg weekly, cancel any time</span></dt><dd>R3295 <small>every 4 weeks</small></dd>',
-                            html=True)
-        self.assertContains(page, '<dt>Medication ships</dt><dd>Every 4 weeks</dd>', html=True)
-        self.assertNotContains(page, 'Price not configured')
+        page = self.client.get(reverse('portal:questionnaire-result'), follow=True)
+        self.assertEqual(page.redirect_chain, [(reverse('portal:questionnaire-checkout'), 302)])
+        self.assertContains(page, 'Thank You, Joshua')
+        self.assertContains(page, 'Our assessment indicates you may be a good candidate for medical weight loss. Please book '
+                                  'your online consult below. We look forward to meeting you.')
+        self.assertContains(page, 'Choose a Time')
+        for text in ('What You Pay for the Initial Consult', 'If Your Doctor Prescribes Treatment', 'Before You Book',
+                     'Rather Talk to Us First?', 'Your Review Cycle', 'Change an Answer', 'Your Enquiry', 'Back to My Enquiry',
+                     'Your Login'):
+            self.assertNotContains(page, text)
 
     def test_notice_changed_after_form_load_requires_fresh_acceptance(self):
         data = self.intake_data()
@@ -289,9 +363,10 @@ class PublicLeadIntakeTests(TestCase):
         self.assert_successful_submission(response)
         self.assertEqual(Lead.objects.count(), 1)
 
-    def test_prototype_risk_answers_require_review(self):
+    def test_risk_answers_fail(self):
+        # Version 1's reviews fail since 30 Nov 2026: pass or fail only.
         for changes in (
-            {'adult': 'no'}, {'pregnancy': 'yes'}, {'thyroid_history': 'yes'},
+            {'age': '17'}, {'pregnancy': 'yes'}, {'thyroid_history': 'yes'},
             {'thyroid_history': 'unsure'}, {'pancreatitis': 'yes'},
             {'height_cm': '200', 'weight_kg': '100'},
             {'height_cm': '200', 'weight_kg': '112', 'weight_related_condition': 'no'},
@@ -300,7 +375,7 @@ class PublicLeadIntakeTests(TestCase):
                 browser = Client()
                 response, _ = self.submit(browser, **changes)
                 self.assert_successful_submission(response)
-                self.assertEqual(Lead.objects.latest('pk').screening_status, Lead.ScreeningStatus.REFERRED)
+                self.assertEqual(Lead.objects.latest('pk').screening_status, Lead.ScreeningStatus.DECLINED)
                 self.assert_checkout_unavailable(browser)
 
     def test_demo_clearance_uses_bmi_threshold_and_condition_answer(self):
@@ -314,18 +389,52 @@ class PublicLeadIntakeTests(TestCase):
                 self.assert_successful_submission(response)
                 self.assertEqual(Lead.objects.latest('pk').screening_status, Lead.ScreeningStatus.CLEARED)
 
-    def test_screening_uses_unrounded_bmi_not_displayed_rounded_value(self):
-        response, _ = self.submit(height_cm='168', weight_kg='76.2', weight_related_condition='yes')
-        self.assert_successful_submission(response)
-        lead = Lead.objects.get()
-        self.assertEqual(lead.bmi, Decimal('27.00'))
-        self.assertEqual(lead.screening_status, Lead.ScreeningStatus.REFERRED)
+    def test_screening_compares_the_bmi_as_shown(self):
+        # Dr Czech, 1 Dec 2026: the BMI as the form shows it, to one decimal, so a BMI shown as 27.0 passes a limit of 27.
+        for weight, status in (('76.2', Lead.ScreeningStatus.CLEARED), ('76.0', Lead.ScreeningStatus.DECLINED)):
+            with self.subTest(weight=weight):
+                client = Client()
+                response, _ = self.submit(client, height_cm='168', weight_kg=weight, weight_related_condition='yes')
+                self.assert_successful_submission(response)
+                self.assertEqual(Lead.objects.latest('pk').screening_status, status)
+        self.assertEqual(Lead.objects.order_by('pk').first().bmi, Decimal('27.00'))  # 26.998 kept to two decimals
 
     @override_settings(DEBUG=False)
-    def test_production_submission_cannot_automatically_clear_a_patient(self):
+    def test_the_live_site_uses_the_practice_screening_rules(self):
+        # James, 28 Nov 2026: Screening Setup's rules decide on every site, not only with DEBUG on. Someone they let
+        # through can go on to book; a review or a decline can't.
         response, _ = self.submit()
         self.assert_successful_submission(response)
-        self.assertEqual(Lead.objects.get().screening_status, Lead.ScreeningStatus.PENDING)
+        self.assertEqual(Lead.objects.get().screening_status, Lead.ScreeningStatus.CLEARED)
+        self.assertEqual(self.client.get(reverse('portal:questionnaire-checkout')).status_code, 200)
+        for changes, status in (({'pancreatitis': 'yes'}, Lead.ScreeningStatus.DECLINED),):
+            client = Client()
+            response, _ = self.submit(client, **changes)
+            self.assert_successful_submission(response)
+            self.assertEqual(Lead.objects.latest('pk').screening_status, status)
+            self.assert_checkout_unavailable(client)
+
+    def test_a_declined_person_sees_the_practice_message_and_cannot_book(self):
+        # Screening Setup (James, 28 Nov 2026): an answer that fails shows the version's fail message, and offers no
+        # booking; changing an answer and calling are still offered. The reason is for staff (Dr Czech, 30 Nov 2026).
+        from care.screening import live_version
+        version = live_version(self.company)
+        version.decline_message = 'We can’t treat you through this practice.'
+        version.save()
+        question = version.questions.get(key='pancreatitis')
+        question.options = [dict(o, outcome='decline', reason='Pancreatitis rules out this treatment.') if o['value'] == 'yes' else o
+                            for o in question.options]
+        question.save()
+        response, _ = self.submit(pancreatitis='yes')
+        self.assert_successful_submission(response)
+        self.assertEqual(Lead.objects.get().screening_status, Lead.ScreeningStatus.DECLINED)
+        page = self.client.get(reverse('portal:questionnaire-result'))
+        for text in ('We Can’t Offer You a Consultation', 'We can’t treat you through this practice.'):
+            self.assertContains(page, text)
+        # The fail message only (Dr Czech, 1 Dec 2026): no booking, prices, changing an answer or call-back form.
+        for text in ('Book Your Consultation', 'What You Pay for the Initial Consult', 'Prototype', 'Change an Answer',
+                     'Please Call Me', 'Pancreatitis rules out this treatment.'):
+            self.assertNotContains(page, text)
         self.assert_checkout_unavailable()
 
     @override_settings(DEBUG=False)
@@ -340,11 +449,12 @@ class PublicLeadIntakeTests(TestCase):
         response, _ = self.submit()
         self.assert_successful_submission(response)
         foreign = Client()
-        for name in ('questionnaire-result', 'questionnaire-checkout'):
+        # Cleared, the result goes straight on to booking (1 Dec 2026).
+        for name, status in (('questionnaire-result', 302), ('questionnaire-checkout', 200)):
             with self.subTest(page=name):
                 url = reverse(f'portal:{name}')
                 own_response = self.client.get(url)
-                self.assertEqual(own_response.status_code, 200)
+                self.assertEqual(own_response.status_code, status)
                 self.assertIn('no-store', own_response.headers.get('Cache-Control', ''))
                 self.assertEqual(own_response.headers.get('Referrer-Policy'), 'same-origin')
                 self.assertEqual(foreign.get(url, {'lead': Lead.objects.get().pk}).status_code, 404)
@@ -356,7 +466,10 @@ class PublicLeadIntakeTests(TestCase):
         self.submit(other_browser, first_name='Secret other enquirer', email='other-enquirer@example.test')
         foreign_lead = Lead.objects.exclude(pk=own_lead.pk).get()
         response = self.client.get(reverse('portal:questionnaire-result'), {'lead': foreign_lead.pk})
-        self.assertIn(response.status_code, (200, 404))
+        self.assertIn(response.status_code, (200, 302, 404))
+        if response.status_code == 302:
+            self.assertEqual(response.url, reverse('portal:questionnaire-checkout'))
+            response = self.client.get(response.url, {'lead': foreign_lead.pk})
         self.assertNotContains(response, foreign_lead.email, status_code=response.status_code)
         self.assertNotContains(response, foreign_lead.first_name, status_code=response.status_code)
 
@@ -371,7 +484,7 @@ class PublicLeadIntakeTests(TestCase):
         self.assert_successful_submission(self.client.post(f'{reverse("portal:questionnaire")}?edit=1', data))
         original.refresh_from_db()
         self.assertEqual(Lead.objects.count(), 1)
-        self.assertEqual(original.screening_status, Lead.ScreeningStatus.REFERRED)
+        self.assertEqual(original.screening_status, Lead.ScreeningStatus.DECLINED)
         self.assertEqual(ScreeningQuestionnaire.objects.get().answers['pancreatitis'], 'yes')
         self.assert_checkout_unavailable()
 

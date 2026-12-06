@@ -78,7 +78,7 @@ class PatientDashboardPresentationTests(TestCase):
         self.assertContains(response, 'patient-home__heading')
         self.assertNotContains(response, 'class="patient-hero"')
         # Home keeps care navigation and logging, without the two history links.
-        for content in ('Latest 94.5 kg', 'Next consult', 'Log my weight'):
+        for content in ('Latest 94.5 kg', 'Next consult', 'Log My Weight'):
             self.assertContains(response, content)
         for name in ('patient-treatment', 'patient-appointments', 'patient-messages'):
             self.assertContains(response, f'href="{reverse(f"portal:{name}")}"')
@@ -137,7 +137,7 @@ class PatientDashboardPresentationTests(TestCase):
                 response = self.page()
                 self.assertIsNone(response.context['weight_chart']['reference'])
                 self.assertEqual(response.context['weight_chart']['count'], 1)
-                self.assertContains(response, 'Log today’s weight')
+                self.assertContains(response, 'Log Today’s Weight')
                 self.assertNotContains(response, '500g')
                 self.assertNotContains(response, 'listed in your weight history')
 

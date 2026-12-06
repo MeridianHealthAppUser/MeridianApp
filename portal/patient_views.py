@@ -17,6 +17,7 @@ from django.views import View
 
 from care.forms import PatientMessageForm, PatientThreadForm, WeightEntryForm
 from care.messaging import mark_patient_messages_read, practice_administrators
+from care.patient_care import LATE_CHANGE_HOURS
 from care.models import (
     Appointment, MessageThread, PatientMessage, PracticeSettings, WeightEntry,
 )
@@ -45,9 +46,9 @@ APPOINTMENT_TAB_STATUSES = {
 APPOINTMENT_WHEN_CHOICES = (('', 'Any time'), ('today', 'Today'), ('week', 'This week'), ('month', 'This month'))
 # The appointment just booked, shown once at the top of My Appointments (portal/patient_care_views.py).
 JUST_BOOKED = 'patient_just_booked'
-# The cancellation policy's line: changing or cancelling closer to the start than this is charged (Request a change
-# and Cancel say so plainly, in their dialogs on My Appointments).
-LATE_CHANGE_HOURS = 24
+# LATE_CHANGE_HOURS (care.patient_care), the cancellation policy's line: changing or cancelling closer to the start
+# than this is charged (Request a change and Cancel say so plainly, in their dialogs on My Appointments); for a
+# follow-up it uses that month's follow-up.
 
 
 def _when_bounds(when):

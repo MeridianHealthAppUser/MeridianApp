@@ -19,9 +19,12 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from .health import healthcheck
+from .web_app import manifest
 
 urlpatterns = [
     path('health/', healthcheck, name='health'),
+    # Adding the app to a phone's home screen (config/web_app.py).
+    path('manifest.webmanifest', manifest, name='web-app-manifest'),
     # No home page of its own: the website is the front door, so the app's address opens sign-in.
     path('', RedirectView.as_view(pattern_name='accounts:login'), name='landing'),
     path('accounts/', include('accounts.urls')),

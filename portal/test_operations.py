@@ -332,7 +332,7 @@ class OperationsPortalTests(OperationsPortalFixture):
         shipment = self.shipment(quantity=2)
         item = shipment.items.get()
         page = self.page('ops-shipment-detail', [shipment.pk])
-        self.assertContains(page, 'Change this parcel')
+        self.assertContains(page, 'Change This Parcel')
         url = reverse('portal:ops-shipment-change', args=[shipment.pk])
         data = {'workflow_context': page.context['change_context'], 'scheduled_for': self.today + timedelta(days=2), f'pens_{item.pk}': 1}
         self.assertEqual(self.client.post(url, {**data, f'pens_{item.pk}': 0}).status_code, 400)
@@ -449,11 +449,11 @@ class PatientShopPortalTests(OperationsPortalFixture):
     def test_my_treatment_lists_once_off_items_below_previously_prescribed_without_writing(self):
         response = self.page('patient-treatment')
         self.assertEqual(response.context['shop_products'], [self.open_product])
-        self.assertContains(response, 'Once-off items')
-        self.assertContains(response, 'Add to basket')
+        self.assertContains(response, 'Once-Off Items')
+        self.assertContains(response, 'Add to Basket')
         self.assertContains(response, 'Basket · 0')
         self.assertNotContains(response, self.beta_product.name)
-        self.assertNotContains(response, 'My orders')
+        self.assertNotContains(response, 'My Orders')
         self.assertFalse(PharmacyOrder.objects.exists())
         self.assertFalse(AuditEvent.objects.filter(action__startswith='basket').exists())
         # Inactive or unpriced items aren't offered.
@@ -465,7 +465,7 @@ class PatientShopPortalTests(OperationsPortalFixture):
         response = self.page('patient-treatment')
         # The form knows the basket's quantity; the script hides Update basket while the field still says it.
         self.assertContains(response, 'class="patient-product__form" data-in-basket="2"')
-        self.assertContains(response, 'type="submit" data-basket-update>Update basket')
+        self.assertContains(response, 'type="submit" data-basket-update>Update Basket')
         self.assertContains(response, '2 in your basket')
         self.assertContains(response, 'js/basket_quantity.js')
 
@@ -478,7 +478,7 @@ class PatientShopPortalTests(OperationsPortalFixture):
         self.assertContains(self.page('patient-treatment'), 'Basket · 2')
         basket = self.page('patient-basket')
         self.assertContains(basket, '1 Test Street')
-        self.assertContains(basket, 'Pay R80 by card')
+        self.assertContains(basket, 'Pay R80 by Card')
         response = self.place(note='Ring the bell')
         payment = Payment.objects.get(pharmacy_order=order)
         self.assertEqual(response.url, reverse('portal:patient-billing-sandbox-checkout', args=[payment.pk]))
@@ -498,8 +498,8 @@ class PatientShopPortalTests(OperationsPortalFixture):
         self.assertTrue(AuditEvent.objects.filter(action='pharmacy_order.accepted', metadata__automatic=True).exists())
         detail = self.page('patient-order-detail', [order.pk])
         self.assertContains(detail, f'It goes out with the parcels on {parcel.scheduled_for:%-d %b %Y}')
-        self.assertNotContains(detail, 'Cancel order')
-        self.assertContains(self.page('patient-treatment'), 'My orders')
+        self.assertNotContains(detail, 'Cancel Order')
+        self.assertContains(self.page('patient-treatment'), 'My Orders')
         # The practice sees it on that week's shipping list.
         self.login()
         week = parcel.scheduled_for - timedelta(days=(parcel.scheduled_for.weekday() - 1) % 7)
@@ -509,7 +509,7 @@ class PatientShopPortalTests(OperationsPortalFixture):
     def test_without_a_payment_provider_the_order_waits_for_the_practice(self):
         self.add_item()
         with override_settings(PAYMENT_PROVIDER=''):
-            self.assertContains(self.page('patient-basket'), 'Place my order')
+            self.assertContains(self.page('patient-basket'), 'Place My Order')
             response = self.place()
             order = PharmacyOrder.objects.get()
             self.assertRedirects(response, reverse('portal:patient-order-detail', args=[order.pk]), fetch_redirect_response=False)
@@ -525,7 +525,7 @@ class PatientShopPortalTests(OperationsPortalFixture):
         self.address.delete()
         self.add_item()
         basket = self.page('patient-basket')
-        self.assertContains(basket, 'Add my delivery address')
+        self.assertContains(basket, 'Add My Delivery Address')
         self.assertContains(basket, reverse('portal:patient-delivery-address') + '?next=basket')
         self.assertNotContains(basket, 'Pay R')
         self.assertEqual(self.place().status_code, 400)
@@ -533,7 +533,7 @@ class PatientShopPortalTests(OperationsPortalFixture):
         url = reverse('portal:patient-delivery-address') + '?next=basket'
         self.assertContains(self.client.get(url), f'action="{url}"')
         self.assertRedirects(self.client.post(url, DELIVERY), reverse('portal:patient-basket'), fetch_redirect_response=False)
-        self.assertContains(self.page('patient-basket'), 'Pay R80 by card')
+        self.assertContains(self.page('patient-basket'), 'Pay R80 by Card')
 
     def test_prescription_medicine_cannot_be_added_and_an_old_basket_must_remove_it(self):
         url = reverse('portal:patient-basket-item', args=[self.product.pk])
@@ -551,7 +551,7 @@ class PatientShopPortalTests(OperationsPortalFixture):
         self.assertEqual(PharmacyOrder.objects.get().status, 'draft')
         response = self.client.post(url, {'workflow_context': basket.context['items'][0].remove_context, 'quantity': 0, 'next': 'basket'})
         self.assertRedirects(response, reverse('portal:patient-basket'), fetch_redirect_response=False)
-        self.assertContains(self.page('patient-basket'), 'Your basket is empty')
+        self.assertContains(self.page('patient-basket'), 'Your Basket Is Empty')
 
     def test_quantity_repeat_is_set_once_and_bad_or_stale_context_never_writes(self):
         url = reverse('portal:patient-basket-item', args=[self.open_product.pk])
@@ -635,9 +635,9 @@ class PatientShopPortalTests(OperationsPortalFixture):
         self.assertContains(listing, reverse('portal:patient-order-detail', args=[order.pk]))
         detail = self.page('patient-order-detail', [order.pk])
         self.assertContains(detail, self.product.name)
-        self.assertContains(detail, 'Cancel order')
-        self.assertContains(detail, 'Pay R200 by card')
-        self.assertContains(self.page('patient-billing'), 'My orders')
+        self.assertContains(detail, 'Cancel Order')
+        self.assertContains(detail, 'Pay R200 by Card')
+        self.assertContains(self.page('patient-billing'), 'My Orders')
 
     def test_owned_unaccepted_order_can_be_cancelled_only_with_confirmation_and_context(self):
         order = self.submitted()

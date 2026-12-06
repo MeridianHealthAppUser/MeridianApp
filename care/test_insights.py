@@ -62,12 +62,12 @@ class InsightsMeasureTests(InsightsFixture):
         book('initial', date(2026, 10, 5), status='completed')
         book('follow_up', date(2026, 10, 12))
         book('initial', date(2026, 10, 14), status='cancelled')  # Not a booking.
-        book('review', date(2026, 11, 3))
+        book('follow_up', date(2026, 11, 3))
         # A month with historical data has no follow-ups: the app's bookings then were tests (Dr Czech, 26 Nov 2026).
         book('follow_up', date(2026, 9, 21))
         InsightFigure.objects.create(company=self.company, month=date(2026, 9, 1), metric='new_bookings', value=40)
         InsightFigure.objects.create(company=self.company, month=date(2026, 9, 1), metric='source_google', value=31)
-        self.screened(self.person('Booked'), heard_from=['google', 'facebook'], submitted=date(2026, 10, 2))
+        self.screened(self.person('Booked'), heard_from=['google', 'google_search', 'facebook'], submitted=date(2026, 10, 2))
         # An enquiry that never booked isn't a source of a booking.
         lead = Lead.objects.create(company=self.company, first_name='Enquiry', last_name='Only', email='enquiry@insights.test')
         ScreeningQuestionnaire.objects.create(company=self.company, lead=lead, stage=1, status='submitted',
@@ -78,6 +78,7 @@ class InsightsMeasureTests(InsightsFixture):
         self.assertTrue(data['all_time'])
         self.assertEqual(data['bookings'], {'all': [40, 2, 1], 'new': [40, 1, 0], 'follow_up': [0, 1, 1]})
         self.assertEqual(data['sources']['google'], [31, 1, 0])
+        self.assertEqual(data['sources']['google_search'], [0, 1, 0])  # Google (Search Results), from 29 Nov 2026.
         self.assertEqual(data['sources']['facebook'], [0, 1, 0])
         self.assertEqual(data['sources']['instagram'], [0, 0, 0])
         # A period narrows every chart to its months.
@@ -215,7 +216,7 @@ class InsightsPageTests(InsightsFixture):
         self.assertContains(page, 'id="insight-charts"')
         self.assertContains(page, 'Historical data')
         cohorts_page = self.client.get(reverse('portal:insights-cohorts'), {'medicine': 'semaglutide', 'group': 'quarter'})
-        self.assertContains(cohorts_page, 'Cohort heatmap')
+        self.assertContains(cohorts_page, 'Cohort Heatmap')
         self.assertContains(cohorts_page, 'aria-current="page">Semaglutide')
         export = self.client.get(reverse('portal:metrics-export'), {'start': '2026-07-01'})
         self.assertEqual(export['Content-Type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -290,7 +291,7 @@ class InsightsPageTests(InsightsFixture):
         page = self.client.get(reverse('portal:metrics'))
         next_url = reverse('portal:metrics') + '?start=2026-01-01'
         # Dr Czech, 26 Nov 2026: the KPI's name, Sources' line, and Each doctor's three views.
-        self.assertContains(page, '<h2>Average subscription duration</h2>', html=False)
+        self.assertContains(page, '<h2>Average Subscription Duration</h2>', html=False)
         self.assertContains(page, 'As selected on the screening form, for patients who went on to book.')
         for view in ('both', 'ratio', 'mix'):
             self.assertContains(page, f'aria-controls="doctors-view-{view}"', html=False)
@@ -315,7 +316,7 @@ class InsightsPageTests(InsightsFixture):
                       page.context['chart_notes'])
         self.assertEqual(page.context['charts']['signups']['notes'], 'signups')
         self.assertEqual(page.context['note_counts'], {**{chart: 0 for chart in page.context['note_counts']}, 'signups': 1})
-        self.assertContains(page, 'aria-label="Notes on New subscriptions per month, 1"', html=False)
+        self.assertContains(page, 'aria-label="Notes on New Subscriptions per Month, 1"', html=False)
         # Cohorts has the fixed-month trends' notes only.
         cohorts = self.client.get(reverse('portal:insights-cohorts'))
         self.assertEqual([chart['key'] for chart in cohorts.context['note_charts']], ['retention'])

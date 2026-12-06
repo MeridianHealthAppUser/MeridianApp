@@ -284,9 +284,9 @@ class SupplierPortalTests(OperationsPortalFixture):
         self.assertEqual(form.initial['uses_own_order_form'], 'true')
 
     def test_list_flags_incomplete_and_expired_suppliers(self):
-        self.assertContains(self.listing(), 'Details incomplete')
+        self.assertContains(self.listing(), 'Details Incomplete')
         Supplier.objects.filter(pk=self.supplier.pk).update(sahpra_licence_expiry=self.today - timedelta(days=1))
-        self.assertContains(self.listing(), 'Licence expired')
+        self.assertContains(self.listing(), 'Licence Expired')
 
     def test_export_includes_the_new_details(self):
         _, rows = self.export()

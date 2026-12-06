@@ -14,7 +14,7 @@ from openpyxl import load_workbook
 from care.followups import close_callbacks, request_callback
 from care.messaging import add_participant
 from care.models import (
-    AuditEvent, CallbackRequest, ClinicalTask, DoctorTimeOff, DoctorWorkingPattern, HelpRequest, Lead, MessageThread,
+    Appointment, AuditEvent, CallbackRequest, ClinicalTask, DoctorTimeOff, DoctorWorkingPattern, HelpRequest, Lead, MessageThread,
     MessageThreadParticipant, PatientMessage, PatientSubscription, Shipment, TeamThread, TeamThreadMember,
 )
 from care.test_appointment_lifecycle import AppointmentLifecycleFixture
@@ -41,21 +41,21 @@ class PracticeAdminMenuTests(SessionMixin, OperationsFixture):
         self.login(self.admin)
         page = self.client.get(reverse('portal:staff-inbox'))
         labels = re.findall(r'<span class="console-nav__text">([^<]+)</span>', self.sidebar(page))
-        self.assertEqual(labels, ['Overview', 'My tasks', 'Messages', 'Calendar',
-                                  'Purchasing', 'Inventory', 'Shipping', 'Leads and dropouts'])
+        self.assertEqual(labels, ['Overview', 'My Tasks', 'Messages', 'Calendar',
+                                  'Purchasing', 'Inventory', 'Shipping', 'Leads and Dropouts'])
         self.assertContains(page, '<h1>Messages</h1>', html=True)
-        self.assertNotContains(page, '>All patients<')
-        self.assertNotContains(page, 'My access history')
+        self.assertNotContains(page, '>All Patients<')
+        self.assertNotContains(page, 'My Access History')
         self.assertIn(reverse('portal:staff-inbox'), self.sidebar(page))
-        # Their Messages opens on Patient messages; access history isn't theirs.
+        # Their Messages opens on Patient Messages; access history isn't theirs.
         self.assertRedirects(self.client.get(reverse('portal:patient-list')), reverse('portal:staff-inbox'), fetch_redirect_response=False)
         self.assertEqual(self.client.get(reverse('portal:account-access-history')).status_code, 403)
         # Super Admins keep all three.
         self.login(self.super_admin)
         page = self.client.get(reverse('portal:staff-inbox'))
         self.assertContains(page, '<h1>Patient Records &amp; Messages</h1>', html=True)
-        self.assertContains(page, '>All patients<')
-        self.assertContains(page, 'My access history')
+        self.assertContains(page, '>All Patients<')
+        self.assertContains(page, 'My Access History')
         self.assertEqual(self.client.get(reverse('portal:patient-list')).status_code, 200)
         self.assertEqual(self.client.get(reverse('portal:account-access-history')).status_code, 200)
 
@@ -67,7 +67,7 @@ class PracticeAdminMenuTests(SessionMixin, OperationsFixture):
         self.login(self.admin)
         # The enquiries table is only in Full Lead History now (Dr Czech, 4 Nov 2026).
         leads = self.client.get(reverse('portal:staff-leads'))
-        self.assertContains(leads, '<h2 id="please-call-heading">Please call</h2>', html=True)
+        self.assertContains(leads, '<h2 id="please-call-heading">Please Call</h2>', html=True)
         self.assertNotContains(leads, 'Enquiries')
         self.assertNotContains(leads, 'tumi@example.test')
         self.assertNotIn('leads', leads.context)
@@ -77,7 +77,7 @@ class PracticeAdminMenuTests(SessionMixin, OperationsFixture):
         self.assertEqual({lead.pk for lead in history.context['leads']}, {waiting.pk, converted.pk})
         self.assertEqual([lead.pk for lead in self.client.get(reverse('portal:staff-lead-history'), {'stage': 'converted'}).context['leads']],
                          [converted.pk])
-        self.assertContains(history, 'Back to leads')
+        self.assertContains(history, 'Back to Leads')
         self.assertEqual(history.context['search_action'], reverse('portal:staff-lead-history'))
 
     def test_practice_admins_never_open_a_patient_record(self):
@@ -121,22 +121,20 @@ class PracticeAdminCalendarTests(SessionMixin, AppointmentLifecycleFixture):
         # A Super Admin still adds them.
         self.login(self.super_admin)
         page = self.client.get(url)
-        self.assertContains(page, 'Add leave')
+        self.assertContains(page, 'Add Leave')
 
-    def test_practice_admins_book_only_initial_consultations_and_follow_ups(self):
-        # Six-month reviews and ad-hoc appointments are the clinician's to book (Dr Czech, 4 Nov 2026).
-        self.login(self.admin)
-        page = self.client.get(self.day_url())
-        self.assertEqual([value for value, _ in page.context['booking_form'].fields['appointment_type'].choices if value],
-                         ['initial', 'follow_up'])
-        self.assertNotContains(page, 'Six-month review</option>')
-        response = self.client.post(reverse('portal:appointment-book'), {'appointment_type': 'review'})
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('appointment_type', response.context['form'].errors)
-        self.login(self.super_admin)
-        page = self.client.get(self.day_url())
-        self.assertEqual([value for value, _ in page.context['booking_form'].fields['appointment_type'].choices if value],
-                         ['initial', 'follow_up', 'review', 'ad_hoc'])
+    def test_staff_book_only_initial_consultations_and_follow_ups(self):
+        # Six-month reviews and ad-hoc appointments are gone (Dr Czech, 29 Nov 2026).
+        for actor in (self.admin, self.super_admin):
+            self.login(actor)
+            page = self.client.get(self.day_url())
+            self.assertEqual([value for value, _ in page.context['booking_form'].fields['appointment_type'].choices if value],
+                             ['initial', 'follow_up'])
+            for gone in ('Six-month review', 'Ad-hoc'):
+                self.assertNotContains(page, gone)
+            response = self.client.post(reverse('portal:appointment-book'), {'appointment_type': 'review'})
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('appointment_type', response.context['form'].errors)
 
     def test_day_view_moves_and_cancels_a_booking_in_dialogs_and_comes_back(self):
         appointment = self.appointment(appointment_type='follow_up')
@@ -198,7 +196,7 @@ class PracticeAdminCalendarTests(SessionMixin, AppointmentLifecycleFixture):
         html = page.content.decode()
         row = html[html.index(f'href="{calendar}"'):]
         self.assertLess(row.index('Details<span'), row.index(f'data-modal-open="cancel-appointment-{appointment.pk}"'))
-        self.assertLess(row.index(f'data-modal-open="cancel-appointment-{appointment.pk}"'), row.index('Open record<span'))
+        self.assertLess(row.index(f'data-modal-open="cancel-appointment-{appointment.pk}"'), row.index('Open Record<span'))
         # The calendar file names no patient: calendars are often synced elsewhere.
         ics = self.client.get(calendar)
         self.assertEqual(ics['Content-Type'], 'text/calendar; charset=utf-8')
@@ -277,7 +275,10 @@ class PracticeAdminCalendarTests(SessionMixin, AppointmentLifecycleFixture):
         # The patient is booked elsewhere at 09:00.
         self.appointment(clinician=self.colleague, starts_at=timezone.make_aware(datetime.combine(day, time(9))), duration_minutes=15)
         self.assertEqual(grid(duration=15, patient=self.patient.pk)[0][1:], ('clash', 'Patient busy'))
-        # Patients see only what they can book: someone else's booking is just Unavailable.
+        # Patients see only what they can book: someone else's booking is just Unavailable. (They book follow-ups with
+        # an active subscription, one a calendar month, so these two are initial consultations.)
+        PatientSubscription.objects.create(company=self.company, patient=self.patient, plan_name='Plan')
+        Appointment.objects.filter(patient=self.patient).update(appointment_type='initial')
         self.login(self.patient_user)
         response = self.client.get(reverse('portal:patient-booking-times'), {'clinician': self.doctor.pk, 'date': day.isoformat()})
         self.assertEqual([(slot['time'], slot['label']) for slot in response.json()['slots']],
@@ -288,7 +289,7 @@ class PracticeAdminCalendarTests(SessionMixin, AppointmentLifecycleFixture):
         self.appointment()
         self.login(self.doctor)
         page = self.client.get(self.day_url())
-        self.assertContains(page, 'Open record<span')
+        self.assertContains(page, 'Open Record<span')
         self.assertNotContains(page, 'edit-appointment-')
         self.assertFalse(page.context['manage_bookings'])
 
@@ -439,7 +440,7 @@ class DropoutsTests(SessionMixin, OperationsFixture):
                          ('cancelled', ['cost', 'side_effects'], 'Too pricey for now'))
         self.assertIsNotNone(plan.winback_sent_at)
         sent = mail.outbox[before:]
-        self.assertEqual([(message.to, message.subject) for message in sent], [([self.patient_user.email], 'Can we help before you go?')])
+        self.assertEqual([(message.to, message.subject) for message in sent], [([self.patient_user.email], 'Can We Help Before You Go?')])
         self.assertEqual(HelpRequest.objects.get().status, 'cancelled')
         self.login(self.admin)
         page = self.client.get(reverse('portal:dropouts'))
@@ -450,14 +451,10 @@ class DropoutsTests(SessionMixin, OperationsFixture):
     def test_please_call_from_the_questionnaire_until_called_or_booked(self):
         lead = Lead.objects.create(company=self.company, first_name='Thandi', last_name='Caller', email='thandi@example.test',
                                    submission_key='8d3b5a6e-6f63-4b1c-9b21-0d1c7c3f4a10')
-        session = self.client.session
-        session['public_intake_lead_id'] = lead.pk
-        session.save()
-        result = self.client.get(reverse('portal:questionnaire-result'))
-        self.assertContains(result, 'Rather talk to us first?')
-        response = self.client.post(reverse('portal:questionnaire-call-me'), {'phone': '083 382 7292', 'note': 'What does it cost?'})
-        self.assertRedirects(response, f"{reverse('portal:questionnaire-result')}#call-me-heading", fetch_redirect_response=False)
-        self.assertContains(self.client.get(reverse('portal:questionnaire-result')), 'will call you on 083 382 7292')
+        # Asked on the form's last step since 30 Nov 2026 (Would you like us to call you?); the result page's own Please
+        # Call Me went on 1 Dec 2026.
+        from care.followups import request_callback
+        request_callback(lead=lead, phone='083 382 7292', note='What does it cost?')
         callback = CallbackRequest.objects.get()
         self.assertEqual((callback.name, callback.phone, callback.note, callback.email),
                          ('Thandi Caller', '083 382 7292', 'What does it cost?', 'thandi@example.test'))

@@ -42,7 +42,7 @@ class StartReminderTests(NotificationTestCase):
         self.assertEqual(self.run_reminders(), 1)
         sent = {email.to[0]: email for email in mail.outbox}
         self.assertEqual(set(sent), {self.patient_user.email, self.doctor.email})
-        self.assertTrue(all(email.subject.startswith('Starting soon:') for email in sent.values()))
+        self.assertTrue(all(email.subject.startswith('Starting Soon:') for email in sent.values()))
         # Patients have no page for one appointment: the room is joined from My Appointments.
         patient = sent[self.patient_user.email].body
         self.assertIn('Your meeting room is open. Join it from My Appointments in the Meridian Health app:\n'
@@ -50,6 +50,10 @@ class StartReminderTests(NotificationTestCase):
         self.assertNotIn(f'/patient/appointments/{appointment.pk}/', patient)
         self.assertEqual(sent[self.patient_user.email].attachments, [])
         self.assertIn(f'{SITE}/schedule/appointments/{appointment.pk}/', sent[self.doctor.email].body)
+        # The doctor's says the room is open too (James, 3 Dec 2026); the day-before one doesn't.
+        self.assertIn('The meeting room is open: join it from the appointment page.', sent[self.doctor.email].body)
+        self.assertIn('The meeting room is open. Join it from the appointment page.', sent[self.doctor.email].alternatives[0][0])
+        self.assertIn('>View Appointment</a>', sent[self.doctor.email].alternatives[0][0])
         self.assertEqual(set(AppointmentStartReminder.objects.values_list('recipient_id', flat=True)),
                          {self.patient_user.pk, self.doctor.pk})
         appointment.refresh_from_db()
@@ -62,6 +66,7 @@ class StartReminderTests(NotificationTestCase):
         self.assertEqual(self.run_reminders(), 1)
         self.assertEqual(len(mail.outbox), 2)
         self.assertTrue(all(email.subject.startswith('Reminder:') for email in mail.outbox))
+        self.assertFalse(any('meeting room is open' in email.body for email in mail.outbox))
         self.assertFalse(AppointmentStartReminder.objects.exists())
         self.now = appointment.starts_at - timedelta(minutes=15)
         self.assertEqual(self.run_reminders(), 1)
@@ -72,7 +77,7 @@ class StartReminderTests(NotificationTestCase):
         self.appointment(reminder_sent_at=None)
         self.assertEqual(self.run_reminders(), 1)
         self.assertEqual(len(mail.outbox), 2)
-        self.assertTrue(all(email.subject.startswith('Starting soon:') for email in mail.outbox))
+        self.assertTrue(all(email.subject.startswith('Starting Soon:') for email in mail.outbox))
 
     def test_early_started_past_and_cancelled_appointments_are_excluded(self):
         for changes in (

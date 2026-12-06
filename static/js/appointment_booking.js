@@ -9,7 +9,9 @@
    closed dialog, such as each booking's Edit appointment in Day view, wait until it opens. There, the appointment's
    own time (Current) can be chosen too while it fits the length, so only its type or length can change. A free slot in Available
    time ([data-book-slot]) opens Create appointment with its clinician, date and time chosen. The form's button
-   waits until everything it needs is chosen, the time included. */
+   waits until everything it needs is chosen, the time included. Follow-ups (care.patient_care, 28 Nov 2026): a
+   patient's day in a month that already has their follow-up comes back with no times and a notice saying why; staff
+   get a warning above the grid (a second follow-up that month, or no active subscription) but can still book. */
 (() => {
   document.querySelectorAll('[data-booking-form]').forEach((fields) => {
     const control = (name) => fields.querySelector(`[name="${name}"]`);
@@ -41,9 +43,12 @@
     const status = document.createElement('p');
     status.className = 'slot-picker__status';
     status.setAttribute('aria-live', 'polite');
+    const warning = document.createElement('p');
+    warning.className = 'slot-picker__warning';
+    warning.setAttribute('role', 'status');
     const grid = document.createElement('ol');
     grid.className = 'slot-picker__slots';
-    picker.append(heading, status, grid, ...field.querySelectorAll('.errorlist'));
+    picker.append(heading, warning, status, grid, ...field.querySelectorAll('.errorlist'));
     field.after(picker);
     field.hidden = true;
     lifecycle?.cleanup(() => {
@@ -64,6 +69,7 @@
       time.replaceChildren(new Option(text, ''));
       time.disabled = true;
       status.textContent = text;
+      warning.textContent = '';
       grid.replaceChildren();
       ready();
     }
@@ -107,16 +113,18 @@
       pending = new AbortController();
       const query = new URLSearchParams({ clinician: clinician.value, date: date.value, duration: duration ? duration.value : '15' });
       if (patient && patient.value) query.set('patient', patient.value);
+      if (appointmentType && appointmentType.value) query.set('type', appointmentType.value);
       // Change time: the appointment being moved doesn't block times near its own.
       if (fields.dataset.excludeAppointment) query.set('appointment', fields.dataset.excludeAppointment);
       try {
         const response = await fetch(`${fields.dataset.timesUrl}?${query}`, { credentials: 'same-origin', signal: pending.signal });
         if (!response.ok) throw new Error('No times');
-        const { times, slots } = await response.json();
+        const { times, slots, notice, warning: caution } = await response.json();
         bookable = new Set(times);
         time.replaceChildren(new Option('Choose a time', ''), ...times.map((at) => new Option(at, at, false, at === chosen)));
         time.disabled = !times.length;
-        status.textContent = slots.length ? (times.length ? '' : 'No free times on this day.') : 'Not available on this day.';
+        status.textContent = notice || (slots.length ? (times.length ? '' : 'No free times on this day.') : 'Not available on this day.');
+        warning.textContent = caution || '';
         grid.replaceChildren(...slots.map(chip));
         ready();
       } catch (error) {

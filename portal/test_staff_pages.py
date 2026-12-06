@@ -235,7 +235,7 @@ class StaffPagesTests(TestCase):
         # Filters has the clinician to pick, and keeps the search.
         self.assertContains(response, '<span class="filter-menu__label">Clinician</span>')
         self.assertContains(response, f'<input type="radio" name="clinician" value="{self.doctor.pk}" checked>')
-        self.assertContains(response, f'<a class="filter-menu__clear" href="{directory}?q=Alpha">Clear all</a>')
+        self.assertContains(response, f'<a class="filter-menu__clear" href="{directory}?q=Alpha">Clear All</a>')
         # A clinician sees only their own patients, so there's no clinician to filter by (with one practice, the
         # search is all there is).
         self.login()

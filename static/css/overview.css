@@ -1,0 +1,49 @@
+/* A Super Admin's Overview (James, 5 Dec 2026): Please Call Me beside Upcoming Appointments, Open Tasks as a table
+   across the page, then Patients and Recent Conversations, each closed until its title is clicked. Clinicians and
+   practice administrators keep their simpler Overview, which doesn't load this. */
+
+/* Please Call Me: each lead as on Leads (name, contact, when they asked, any note), with Confirm Called beside them. */
+.overview-calls__item { align-items: center; border-bottom: 1px solid var(--console-soft-line); display: grid; gap: .55rem .75rem; grid-template-columns: minmax(0, 1fr) auto; padding: .8rem 0; }
+.overview-calls__item:last-child { border-bottom: 0; }
+.overview-calls__details { min-width: 0; }
+.overview-calls__details strong { color: var(--console-ink); display: block; font-size: .84rem; line-height: 1.35; }
+.overview-calls__contact { color: var(--console-muted); display: flex; flex-wrap: wrap; font-size: .72rem; gap: .1rem .6rem; line-height: 1.45; margin: .25rem 0 0; }
+.overview-calls__contact a { color: var(--console-teal-dark); font-weight: 600; text-decoration: none; }
+.overview-calls__contact a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.overview-calls__contact span { overflow-wrap: anywhere; }
+.overview-calls__asked { color: var(--console-muted); display: block; font-size: .7rem; margin-top: .2rem; }
+.overview-calls__note { color: var(--console-muted); font-size: .7rem; line-height: 1.45; margin: .3rem 0 0; overflow-wrap: anywhere; }
+
+/* Open Tasks: the task and its note, the patient, who it's for, when it's due, its priority and what to do. */
+.overview-task-table { min-width: 52rem; }
+.overview-task-table td:first-child { max-width: 26rem; }
+.overview-task-table__title { color: var(--console-ink); display: block; font-size: .8rem; font-weight: 700; line-height: 1.35; }
+.overview-task-table__note { line-height: 1.45; margin-top: .2rem; white-space: pre-line; }
+.overview-task-table .patient-table__action-cell { white-space: nowrap; }
+
+/* Patients and Recent Conversations: the header opens and closes the card; its button, outside the part that opens,
+   stays at the right of the header either way. */
+.overview-accordion { position: relative; }
+.overview-accordion > details > summary { cursor: pointer; justify-content: flex-start; list-style: none; padding-right: 15rem; }
+.overview-accordion > details > summary::-webkit-details-marker { display: none; }
+.overview-accordion > details > summary::before { border-bottom: 2px solid var(--console-teal-dark); border-right: 2px solid var(--console-teal-dark); content: ''; flex: 0 0 auto; height: .45rem; margin: 0 .35rem 0 .1rem; transform: rotate(-45deg); transition: transform .15s ease; width: .45rem; }
+.overview-accordion > details[open] > summary::before { transform: rotate(45deg); }
+.overview-accordion > details:not([open]) > summary { border-bottom: 0; }
+.overview-accordion > details > summary:hover h2 { color: var(--console-teal-dark); }
+.overview-accordion > details > summary:focus-visible { border-radius: 1.05rem; outline: 2px solid var(--console-teal); outline-offset: -2px; }
+/* As specific as the shared button rule (fluid.css), which sets position; no transform, which pressing uses. */
+.workspace-page .meridian-console .overview-accordion > .overview-accordion__action { position: absolute; right: 1.2rem; top: .8rem; }
+@media (prefers-reduced-motion: reduce) { .overview-accordion > details > summary::before { transition: none; } }
+
+/* Phone cards: the priority pill keeps its own width instead of filling the cell (as staff_appointments.css). */
+@media (max-width: 52rem) {
+  .workspace-page .meridian-console .overview-task-table td > .staff-priority { justify-self: start; }
+}
+
+@media (max-width: 40rem) {
+  .overview-calls__item { grid-template-columns: minmax(0, 1fr); }
+  .overview-calls__item > .console-button { justify-self: start; }
+  .overview-accordion > details > summary { padding-right: 1.2rem; }
+  .workspace-page .meridian-console .overview-accordion > .overview-accordion__action { margin: 0 1.2rem 1rem; position: static; }
+  .overview-accordion > details[open] + .overview-accordion__action { margin-top: 1rem; }
+}

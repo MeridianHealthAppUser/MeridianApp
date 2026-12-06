@@ -7,5 +7,5 @@
   <label for="record-bloods-tests">Tests and relevant clinical data</label>
   <textarea id="record-bloods-tests" name="tests" rows="3" maxlength="300" required placeholder="e.g. FBC, ferritin, TSH">{{ bloods_tests|default:'' }}</textarea>
   <p class="record-card__note">Fills a PathCare request form with the patient’s details, emails it to them and adds it to the clinical log.</p>
-  {% if not in_dialog %}<button class="console-button console-button--primary" type="submit"{% if pathcare_blocked %} disabled{% endif %}>Request blood tests</button>{% endif %}
+  {% if not in_dialog %}<button class="console-button console-button--primary" type="submit"{% if pathcare_blocked %} disabled{% endif %}>Request Blood Tests</button>{% endif %}
 </form>

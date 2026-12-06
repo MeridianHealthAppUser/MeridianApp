@@ -46,13 +46,13 @@
                         {% if forloop.first %}<span class="schedule-period-remove-spacer" aria-hidden="true"></span>{% else %}<button class="schedule-period-remove" type="button" data-period-remove hidden aria-label="Remove these hours on {{ day_form.day_label }}">&times;</button>{% endif %}
                       </div>
                     {% endfor %}
-                    <button class="schedule-period-add" type="button" data-period-add hidden><span aria-hidden="true">+</span> Add hours<span class="sr-only"> on {{ day_form.day_label }}</span></button>
+                    <button class="schedule-period-add" type="button" data-period-add hidden><span aria-hidden="true">+</span> Add Hours<span class="sr-only"> on {{ day_form.day_label }}</span></button>
                   </div>
                 </fieldset>
               {% endfor %}
             </div>
-            <p class="schedule-form-help">Turn Working off for a day you do not work here. Its times are ignored. Use “Add hours” for a day worked in more than one period.</p>
-            <button class="console-button console-button--primary" type="submit">Save regular working hours</button>
+            <p class="schedule-form-help">Turn Working off for a day you do not work here. Its times are ignored. Use “Add Hours” for a day worked in more than one period.</p>
+            <button class="console-button console-button--primary" type="submit">Save Regular Working Hours</button>
           </form>
         {% else %}
           {% if working_pattern_configured %}
@@ -70,7 +70,7 @@
     </div>
     <div class="schedule-availability-tab__column">
     <section class="staff-page-card schedule-special-days" aria-labelledby="special-days-heading">
-      <header class="staff-page-card__header"><div><h2 id="special-days-heading">{% include 'portal/includes/special_hours_icon.html' %}Special days</h2><p>Different hours on a specific date. These replace {% if own_diary %}your{% else %}this doctor's{% endif %} regular working hours for that day only.</p></div></header>
+      <header class="staff-page-card__header"><div><h2 id="special-days-heading">{% include 'portal/includes/special_hours_icon.html' %}Special Days</h2><p>Different hours on a specific date. These replace {% if own_diary %}your{% else %}this doctor's{% endif %} regular working hours for that day only.</p></div></header>
       <div class="schedule-panel-body">
         {% if special_day_error %}<div class="schedule-form-error" role="alert">{{ special_day_error }}</div>{% endif %}
         {% if special_days %}
@@ -101,7 +101,7 @@
         {% if can_manage_days %}
           {# Upcoming special days come first; the form opens from the dashed button (and stays open after an error). #}
           <details class="schedule-add" data-inline-editor{% if special_day_error or special_day_form.errors %} open{% endif %}>
-          <summary><span aria-hidden="true">+</span> Add special day</summary>
+          <summary><span aria-hidden="true">+</span> Add Special Day</summary>
           <form class="console-form schedule-special-day-form" method="post" action="{{ special_day_url }}">
             {% csrf_token %}
             <input type="hidden" name="schedule_context" value="{{ schedule_context }}">
@@ -124,7 +124,7 @@
               </div>
             </div>
             <div class="schedule-add__actions">
-              <button class="console-button console-button--primary" type="submit">Set special hours</button>
+              <button class="console-button console-button--primary" type="submit">Set Special Hours</button>
               <a class="console-button console-button--secondary" href="{{ availability_tab_url }}" data-inline-editor-cancel>Cancel</a>
             </div>
           </form>
@@ -164,7 +164,7 @@
         {% endif %}
         {% if can_manage_days %}
           <details class="schedule-add" data-inline-editor{% if time_off_error or time_off_form.errors %} open{% endif %}>
-          <summary><span aria-hidden="true">+</span> Add leave</summary>
+          <summary><span aria-hidden="true">+</span> Add Leave</summary>
           <form class="console-form schedule-time-off-form" method="post" action="{{ time_off_create_url }}">
             {% csrf_token %}
             <input type="hidden" name="schedule_context" value="{{ schedule_context }}">
@@ -182,7 +182,7 @@
               </div>
             </div>
             <div class="schedule-add__actions">
-              <button class="console-button console-button--primary" type="submit">Mark unavailable</button>
+              <button class="console-button console-button--primary" type="submit">Mark Unavailable</button>
               <a class="console-button console-button--secondary" href="{{ availability_tab_url }}" data-inline-editor-cancel>Cancel</a>
             </div>
           </form>
@@ -194,7 +194,7 @@
     </div>
   {% else %}
     <section class="staff-page-card schedule-select-doctor" aria-labelledby="availability-doctor-heading">
-      <header class="staff-page-card__header"><div><h2 id="availability-doctor-heading">Working hours, leave and special days</h2></div></header>
+      <header class="staff-page-card__header"><div><h2 id="availability-doctor-heading">Working Hours, Leave and Special Days</h2></div></header>
       <div class="schedule-panel-body"><p class="schedule-panel-description">Choose a clinician in the Clinician list above to see their regular working hours, leave and special days at this practice.</p><p class="schedule-form-help">Doctors set their own regular working hours. Doctors and Super Admins add or remove leave and special days{% if active_membership.role == 'practice_admin' %}; here they are read-only{% endif %}.</p></div>
     </section>
   {% endif %}

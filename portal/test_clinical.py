@@ -316,9 +316,10 @@ class ClinicalPortalTests(TestCase):
         record = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))
         self.assertContains(record, 'You looked after Alice before, so you can read this record but not change it.')
         self.assertContains(self.client.get(reverse('portal:clinical-consultation-detail', args=[signed.pk])), signed.clinical_summary)
-        # Doctors work from the Overview, where a past clinician can't add to the log.
-        self.assertRedirects(self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]), {'tab': 'consultations'}),
-                             workspace_url(self.patient), fetch_redirect_response=False)
+        # The Consultations tab (doctors see it since 29 Nov 2026) lists them, but a past clinician can't start one.
+        consultations = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]), {'tab': 'consultations'})
+        self.assertEqual(consultations.status_code, 200)
+        self.assertNotContains(consultations, reverse('portal:clinical-consultation-create', args=[self.patient.pk]))
         self.assertNotContains(record, 'Create note')
         created = self.client.post(reverse('portal:patient-note-create', args=[self.patient.pk]),
                                    {'note_type': 'general', 'body': 'Not mine to add'}, follow=True)
@@ -335,9 +336,11 @@ class ClinicalPortalTests(TestCase):
         page = self.client.get(record)
         self.assertContains(page, f'You’re covering Alice’s appointment on {timezone.localtime(appointment.starts_at):%-d %b}')
         self.assertNotContains(page, 'Click an underlined value to edit')
-        # Notes are written from the Overview's log (doctors don't see the Consultations tab) or a consultation's own page.
-        self.assertContains(page, 'Create note')
-        self.assertRedirects(self.client.get(record, {'tab': 'consultations'}), workspace_url(self.patient), fetch_redirect_response=False)
+        # Notes are written from the Overview's log, the Consultations tab (doctors see it since 29 Nov 2026) or a
+        # consultation's own page.
+        self.assertContains(page, 'Create Note')
+        self.assertContains(self.client.get(record, {'tab': 'consultations'}),
+                            reverse('portal:clinical-consultation-create', args=[self.patient.pk]))
         self.assertEqual(self.client.get(reverse('portal:clinical-consultation-create', args=[self.patient.pk])).status_code, 200)
         saved = self.client.post(reverse('portal:patient-note-create', args=[self.patient.pk]),
                                  {'return_to': 'overview', 'body': 'Covered the review call.'})
@@ -386,7 +389,7 @@ class ClinicalPortalTests(TestCase):
         task = next(task for task in page.context['tasks'] if task['title'] == 'Get your blood tests done')
         self.assertIn('your subscription and deliveries are paused until they are', task['body'])
         done = task['actions'][0]
-        self.assertEqual((done['label'], done['primary'], done['post']['action'], done['post']['next']), ('Mark as done', True, 'done', 'tasks'))
+        self.assertEqual((done['label'], done['primary'], done['post']['action'], done['post']['next']), ('Mark as Done', True, 'done', 'tasks'))
         self.assertContains(page, '<input type="hidden" name="action" value="done">', html=True)
         open_before = page.context['open_task_count']
         self.assertRedirects(self.client.post(done['url'], done['post']), treatment, fetch_redirect_response=False)
@@ -401,7 +404,7 @@ class ClinicalPortalTests(TestCase):
         url = reverse('portal:clinical-lab-detail', args=[lab.pk])
         detail = self.client.get(url)
         self.assertContains(detail, 'marked these blood tests done')
-        self.assertContains(detail, '>Mark as reviewed</button>')
+        self.assertContains(detail, '>Mark as Reviewed</button>')
         self.client.post(url, {'clinical_context': detail.context['clinical_context'], 'action': 'review', 'review_note': ''})
         lab.refresh_from_db()
         self.assertEqual((lab.status, lab.review_task.status), ('reviewed', 'done'))
@@ -451,7 +454,7 @@ class ClinicalPortalTests(TestCase):
         self.login(self.patient_user)
         patient_url = reverse('portal:patient-lab-detail', args=[lab.pk])
         patient_page = self.client.get(patient_url)
-        self.assertNotContains(patient_page, 'Mark as not done')
+        self.assertNotContains(patient_page, 'Mark as Not Done')
         self.client.post(patient_url, {'clinical_context': patient_page.context['clinical_context'], 'action': 'undo_done'})
         lab.refresh_from_db()
         self.assertEqual(lab.status, 'done')
@@ -462,24 +465,24 @@ class ClinicalPortalTests(TestCase):
         # The requesting doctor sets them back from the notice of the patient's Done.
         self.login()
         detail = self.client.get(url)
-        self.assertContains(detail, 'value="undo_done">Mark as not done</button>')
+        self.assertContains(detail, 'value="undo_done">Mark as Not Done</button>')
         response = self.client.post(url, {'clinical_context': detail.context['clinical_context'], 'action': 'undo_done'})
         self.assertRedirects(response, url, fetch_redirect_response=False)
         lab.refresh_from_db()
         review_task.refresh_from_db()
         self.assertEqual((lab.status, lab.done_at, lab.review_task_id, review_task.status), ('requested', None, None, 'cancelled'))
         self.assertTrue(AuditEvent.objects.filter(action='lab_request.done_undone', actor=self.doctor).exists())
-        self.assertNotContains(self.client.get(url), 'Mark as not done')
+        self.assertNotContains(self.client.get(url), 'Mark as Not Done')
         # The patient's My Tasks asks them to mark them done again.
         self.login(self.patient_user)
         page = self.client.get(reverse('portal:patient-treatment'))
         task = next(task for task in page.context['tasks'] if task['title'] == 'Get your blood tests done')
-        self.assertEqual(task['actions'][0]['label'], 'Mark as done')
+        self.assertEqual(task['actions'][0]['label'], 'Mark as Done')
         # Done again, a Super Admin who didn't ask for them can set them back too.
         mark_lab_done(lab_request=lab, actor=self.patient_user)
         self.login(self.super_admin)
         detail = self.client.get(url)
-        self.assertContains(detail, 'Mark as not done')
+        self.assertContains(detail, 'Mark as Not Done')
         self.client.post(url, {'clinical_context': detail.context['clinical_context'], 'action': 'undo_done'})
         lab.refresh_from_db()
         self.assertEqual(lab.status, 'requested')

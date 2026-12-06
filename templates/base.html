@@ -12,33 +12,41 @@
     {# The side menu stays collapsed if they collapsed it (static/js/fluid.js). #}
     {% if not request.questionnaire_embed %}<script>try { var theme = localStorage.getItem('meridian-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme); if (localStorage.getItem('meridian-sidebar') === 'collapsed') document.documentElement.setAttribute('data-sidebar', 'collapsed'); } catch (error) {}</script>{% endif %}
     <title>{% block title %}Meridian Health{% endblock %}</title>
+    {# Browser tab icon, and adding the app to a phone's home screen as "Meridian Health" (config/web_app.py). #}
+    <link rel="icon" href="{% static 'images/favicon-32.png' %}" sizes="32x32" type="image/png">
+    <link rel="icon" href="{% static 'images/app-icon-192.png' %}" sizes="192x192" type="image/png">
+    <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}">
+    <link rel="manifest" href="{% url 'web-app-manifest' %}">
+    <meta name="apple-mobile-web-app-title" content="Meridian Health">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     {# Roboto, Meridian's typeface, on every page. #}
     <link rel="preload" href="{% static 'fonts/roboto/roboto-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{% static 'css/fonts.css' %}?v=20261007">
-    <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261123a">
+    <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261202a">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=20261104a">
     {% if page_navigation_config %}<link rel="stylesheet" href="{% static 'css/page_navigation.css' %}?v=20261104a"><script src="{% static 'js/page_lifecycle.js' %}" defer></script>{% endif %}
     {% block extra_css %}{% endblock %}
     {# Every dropdown's list and every date field's calendar, after each page's own form styles (static/js/select_menu.js, date_picker.js). #}
     <link rel="stylesheet" href="{% static 'css/select_menu.css' %}?v=20261119a"><script src="{% static 'js/select_menu.js' %}?v=20261127a" defer></script>
-    <link rel="stylesheet" href="{% static 'css/date_picker.css' %}?v=20261120a"><script src="{% static 'js/date_picker.js' %}?v=20261120a" defer></script>
+    <link rel="stylesheet" href="{% static 'css/date_picker.css' %}?v=20261120a"><script src="{% static 'js/date_picker.js' %}?v=20261128b" defer></script>
     {% if is_workspace_page %}<link rel="stylesheet" href="{% static 'css/workspace_polish.css' %}?v=20261106a"><script src="{% static 'js/workspace_polish.js' %}?v=20261119a" defer></script>{% endif %}
     {% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/account_menu.css' %}?v=20261117a"><script src="{% static 'js/account_menu.js' %}?v=20261117a" defer></script>{% endif %}
     {% if request.questionnaire_embed %}{# Inside the practice's WordPress page (docs/WORDPRESS_EMBED.md): it sizes the frame and leaves it for the portal. #}<link rel="stylesheet" href="{% static 'css/questionnaire_embed.css' %}?v=20261117a"><script src="{% static 'js/questionnaire_embed.js' %}?v=20261126a" data-parent-origins="{{ request.questionnaire_parent_origins|join:' ' }}" defer></script>{% else %}<script src="{% static 'js/theme.js' %}?v=20261113a" defer></script>{% endif %}
-    {% if active_membership.role == 'super_admin' and not is_patient_portal %}<link rel="stylesheet" href="{% static 'css/demo_data.css' %}?v=20261104a"><script src="{% static 'js/demo_data.js' %}?v=20261103a" defer></script>{% endif %}
+    {% if active_membership.role == 'super_admin' and not is_patient_portal %}<link rel="stylesheet" href="{% static 'css/demo_data.css' %}?v=20261104a"><script src="{% static 'js/demo_data.js' %}?v=20261128c" defer></script>{% endif %}
     {% if active_membership.role == 'super_admin' and not is_patient_portal %}<link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><link rel="stylesheet" href="{% static 'css/management.css' %}?v=20261104a"><script src="{% static 'js/archive_dialogs.js' %}?v=20261206a" defer></script>{% endif %}
     {% if can_switch_practice_role %}<link rel="stylesheet" href="{% static 'css/practice_role_switcher.css' %}?v=20261104a">{% endif %}
     {% if video_notifications_enabled %}<link rel="stylesheet" href="{% static 'css/call_notifications.css' %}?v=20261104a"><script src="{% static 'js/call_notifications.js' %}" defer></script>{% endif %}
-    {% if request.realtime_scope %}<link rel="stylesheet" href="{% static 'css/live_messages.css' %}?v=20261018"><script src="{% static 'js/live_messages.js' %}?v=20261018" defer></script>{% endif %}
+    {% if request.realtime_scope %}<link rel="stylesheet" href="{% static 'css/live_messages.css' %}?v=20261018"><script src="{% static 'js/live_messages.js' %}?v=20261128b" defer></script>{% endif %}
     {% if is_workspace_page %}{% include 'includes/fluid_design.html' %}{% endif %}
     <link rel="stylesheet" href="{% static 'css/branding.css' %}?v=20260913-logo">
     {# The practice's brand palette and type for patients; loaded last so it can finish shared styles. #}
     {% if is_patient_portal %}<link rel="stylesheet" href="{% static 'css/patient_theme.css' %}?v=20261108a">{% endif %}
     {# Most patients use a phone: the portal's phone layout (bottom sheets, list then conversation), after everything it adjusts. #}
-    {% if is_patient_portal %}<link rel="stylesheet" href="{% static 'css/patient_mobile.css' %}?v=20261115d">{% endif %}
+    {% if is_patient_portal %}<link rel="stylesheet" href="{% static 'css/patient_mobile.css' %}?v=20261203c">{% endif %}
     {# Staff use phones too: the same phone layout for staff pages (bottom sheets, list then conversation, card tables). #}
-    {% if is_workspace_page and not is_patient_portal %}<link rel="stylesheet" href="{% static 'css/staff_mobile.css' %}?v=20261120e">{% endif %}
-    {% if page_navigation_config %}<script src="{% static 'js/app_navigation.js' %}?v=20261120c" defer></script>{% endif %}
+    {% if is_workspace_page and not is_patient_portal %}<link rel="stylesheet" href="{% static 'css/staff_mobile.css' %}?v=20261205d">{% endif %}
+    {% if page_navigation_config %}<script src="{% static 'js/app_navigation.js' %}?v=20261128b" defer></script>{% endif %}
   </head>
   <body{% if is_workspace_page or is_patient_portal %} class="{% if is_workspace_page %}workspace-page{% endif %}{% if is_patient_portal %}{% if is_workspace_page %} {% endif %}patient-app{% endif %}"{% endif %}>
     {% if page_navigation_config %}{{ page_navigation_config|json_script:"page-navigation-config" }}{% endif %}

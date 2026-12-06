@@ -37,8 +37,8 @@ class PasswordResetTests(TestCase):
 
     def test_sign_in_page_has_a_forgot_password_button_and_no_intro_panel(self):
         page = self.client.get(reverse('accounts:login'))
-        self.assertContains(page, f'<a class="login-secondary" href="{reverse("accounts:password-reset")}">Forgot password</a>', html=True)
-        self.assertContains(page, '<h1 id="login-title">Welcome back</h1>', html=True)
+        self.assertContains(page, f'<a class="login-secondary" href="{reverse("accounts:password-reset")}">Forgot Password</a>', html=True)
+        self.assertContains(page, '<h1 id="login-title">Welcome Back</h1>', html=True)
         self.assertContains(page, 'class="login-brand"')
         self.assertNotContains(page, 'Care that stays connected')
         self.assertNotContains(page, 'class="site-header')
@@ -48,7 +48,7 @@ class PasswordResetTests(TestCase):
         self.assertRedirects(response, reverse('accounts:password-reset-done'))
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, [self.user.email])
-        self.assertEqual(mail.outbox[0].subject, 'Reset your Meridian Health password')
+        self.assertEqual(mail.outbox[0].subject, 'Reset Your Meridian Health Password')
         self.assertIn('Hello Dana', mail.outbox[0].body)
 
         inactive = get_user_model().objects.create_user('gone@reset.test', 'Old-Meadow!4Stones', is_active=False)
@@ -86,7 +86,7 @@ class PasswordResetTests(TestCase):
         link = self.emailed_link()
         form_url = self.client.get(link)['Location']
         page = self.client.get(form_url)
-        self.assertContains(page, 'Choose a new password')
+        self.assertContains(page, 'Choose a New Password')
         self.assertIsNone(self.user.last_forgot_password_reset)
         response = self.client.post(form_url, {'new_password1': NEW_PASSWORD, 'new_password2': NEW_PASSWORD})
         self.assertRedirects(response, reverse('accounts:password-reset-complete'))
@@ -97,7 +97,7 @@ class PasswordResetTests(TestCase):
         self.assertFalse(self.user.check_password('Old-Meadow!4Stones'))
         # Other sessions end, and the same link can't be used again.
         self.assertEqual(other_device.get(reverse('accounts:profile')).status_code, 302)
-        self.assertContains(Client().get(link), 'This link has expired')
+        self.assertContains(Client().get(link), 'This Link Has Expired')
         event = AuditEvent.objects.get(action='account.password_reset')
         self.assertEqual((event.company, event.actor, event.metadata), (self.company, self.user, {}))
 
@@ -120,8 +120,8 @@ class PasswordResetTests(TestCase):
         self.request_link()
         link = self.emailed_link()
         page = self.client.get(link[:-3] + 'xx/')
-        self.assertContains(page, 'This link has expired')
-        self.assertContains(page, 'Request a new link')
+        self.assertContains(page, 'This Link Has Expired')
+        self.assertContains(page, 'Request a New Link')
         self.assertNotContains(page, 'name="new_password1"')
 
     def test_repeated_requests_for_one_email_stop_sending_but_reply_the_same(self):

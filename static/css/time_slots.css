@@ -26,6 +26,9 @@
 .slot-picker__label { color: var(--console-ink, var(--c-162e39)); font-size: .78rem; font-weight: 700; margin: 0; }
 .slot-picker__status { color: var(--console-muted, var(--c-687d88)); font-size: .74rem; margin: 0; }
 .slot-picker__status:empty { display: none; }
+/* Staff booking a follow-up beyond what patients can book (a second one that month, or no active subscription). */
+.slot-picker__warning { background: var(--c-fff8e9); border: 1px solid var(--c-edd9ae); border-radius: .6rem; color: var(--c-7d642f); font-size: .78rem; font-weight: 600; line-height: 1.45; margin: 0; padding: .55rem .7rem; }
+.slot-picker__warning:empty { display: none; }
 .slot-picker__slots { display: grid; gap: .35rem; grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); list-style: none; margin: 0; max-height: 15.5rem; overflow-y: auto; padding: 0 .1rem .1rem 0; }
 button.schedule-slot { cursor: pointer; font: inherit; text-align: left; width: 100%; }
 button.schedule-slot--current { cursor: pointer; }

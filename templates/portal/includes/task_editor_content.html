@@ -2,7 +2,7 @@
   <section class="staff-page-card staff-task-form-card" aria-labelledby="task-form-heading">
     <header class="staff-page-card__header">
       <div>
-        <h2 id="task-form-heading">Task details</h2>
+        <h2 id="task-form-heading">Task Details</h2>
         <p>Workflow status and free-form tags are separate.</p>
       </div>
     </header>
@@ -67,8 +67,8 @@
       </div>
 
       <div class="staff-task-form__actions">
-        <button class="console-button console-button--primary" type="submit">Save task</button>
-        <a class="console-button console-button--quiet" href="{% if patient_workspace %}{{ workspace_return_url }}{% else %}{% url 'portal:staff-tasks' %}{% endif %}">{% if patient_workspace %}{{ workspace_return_label }}{% else %}Back to tasks{% endif %}</a>
+        <button class="console-button console-button--primary" type="submit">Save Task</button>
+        <a class="console-button console-button--quiet" href="{% if patient_workspace %}{{ workspace_return_url }}{% else %}{% url 'portal:staff-tasks' %}{% endif %}">{% if patient_workspace %}{{ workspace_return_label }}{% else %}Back to Tasks{% endif %}</a>
       </div>
     </form>
   </section>

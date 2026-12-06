@@ -247,7 +247,7 @@ DEFAULT_JOURNEYS = (
     (Track.SCREENED, 5, 'Screening follow-up: questions answered', 'Any questions before your consultation?',
      'Booking a consultation doesn’t commit you to treatment. It’s a conversation with a doctor about your goals and '
      'whether medication is right for you.\n\nIf you’d rather talk to us first, reply through the questionnaire’s '
-     '“Please call me” option and we’ll phone you.', 'questionnaire'),
+     '“Please Call Me” option and we’ll phone you.', 'questionnaire'),
     (Track.CONSULTED, 1, 'After your consultation: start your subscription', 'Your next step, {first_name}',
      'Thank you for your consultation. If your doctor prescribed treatment, start your subscription so your first parcel '
      'can be sent.', 'subscription'),

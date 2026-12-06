@@ -19,7 +19,7 @@ DigitalOcean App Platform supports Dockerfile source builds and a `PRE_DEPLOY` j
 - `DJANGO_CSRF_TRUSTED_ORIGINS`: corresponding HTTPS origins
 - `DJANGO_TIME_ZONE=Africa/Johannesburg`
 - `PAGE_NAVIGATION_ENABLED` (optional, default `true`): URL-first navigation and lightweight page shells. Set to `false` and redeploy to restore complete server-rendered navigation; reload existing tabs. No extra service or migration is needed. See [page navigation](PAGE_NAVIGATION.md).
-- `CHECKOUT_TEST_CODE`: a discount code that settles the initial consultation at R0 and runs the full patient conversion without a payment provider. It defaults to `devtest` only when `DJANGO_DEBUG=true` and is empty (off) otherwise. Leave it unset on any site real patients can reach.
+- `CHECKOUT_TEST_CODE`: a discount code that settles the initial consultation at R0 and runs the full patient conversion without a card payment (with `PAYMENT_PROVIDER=peach`, patients otherwise pay the fee by card on Peach's form). It defaults to `devtest` only when `DJANGO_DEBUG=true` and is empty (off) otherwise. Leave it unset on any site real patients can reach.
 - `MULTI_PRACTICE_ENABLED=false` and `SINGLE_PRACTICE_SLUG=meridian-health`: keep the application restricted to Meridian Health (also the defaults). Existing other-practice data is not automatically deleted. See [single-practice operation](SINGLE_PRACTICE.md).
 - `REDIS_URL` (or `VIDEO_REDIS_URL`): private shared Redis for video signalling and expiring room presence; video is unavailable in production without it.
 - `CELERY_BROKER_URL` (optional): the broker for background tasks, such as emailing PathCare blood-test forms. It can point at the same Redis as `REDIS_URL`, but `REDIS_URL` alone does not turn it on. When you set it, also run a **worker** component from the same image with `celery -A config worker --loglevel=info` and the same environment as the web component; failed emails are then retried. Without it, tasks run inside the web request and a failed email is marked failed straight away, to be resent from the clinical log.
@@ -207,7 +207,7 @@ each payment period. DebiCheck debit orders and Stitch are hidden while `DEBIT_O
 - there is no DebiCheck choice on Start my subscription or Billing and payments, and no "Debit order outside the
   platform" when staff record a payment;
 - `PAYMENT_PROVIDER=stitch` is refused at start-up, Stitch's webhook address answers 404, and the DebiCheck collection
-  files (Operations > Billing and `manage.py stitch_debicheck`) are switched off.
+  files (Shipping > Billing and `manage.py stitch_debicheck`) are switched off.
 
 Use `PAYMENT_PROVIDER=peach` for live payments. The patient and staff wording now speaks of cards ("Add my card", "Next
 payment"), so review it before setting `DEBIT_ORDERS_ENABLED=true` to bring debit orders back. The Stitch notes below
@@ -221,22 +221,27 @@ apply only then.
       `PEACH_RECURRING_ACCESS_TOKEN` (the recurring entity Peach activates on request).
     - `PEACH_API_URL` defaults to the sandbox (`https://sandbox-card.peachpayments.com`) with debug on, and to
       `https://card.peachpayments.com` otherwise.
-    - The patient enters their card in Peach's form on the app's page. Peach keeps it, and the app charges it each
-      period.
-    - The calls were checked against Peach's public sandbox on 25 Oct 2026 (in euros, which is the currency its shared
-      test account takes): the card forms, the first and later charges, a decline, and forgetting a card.
+    - The patient enters their card in Peach's form on the app's page. Saving it is a zero-rand check that the
+      patient's bank can ask them to approve (3-D Secure): the cardholder's own first transaction. Peach keeps the card,
+      and the app charges it each period as the practice's repeat charge on the recurring entity, naming that first
+      transaction. The patient isn't asked again.
+    - Until 4 Dec 2026 the card was kept without a check and the first period was charged from the server as the
+      cardholder's own. Peach refused that charge ("invalid or missing parameter", 200.300.404), which is why it changed.
+      Before patients pay, save a card on the Peach sandbox and check that its first period is paid: the new card
+      check hasn't yet been run against Peach. A card saved before the change has no first transaction on record, so
+      save it again with "Use a Different Card" on Billing and payments.
     - Peach steers new merchants to its newer Orchestration API. Confirm which API the practice's account is on.
   - `stitch` is Stitch (`care/stitch.py`): DebiCheck debit orders, kept cards, and once-off card or bank payments.
     Hidden for now: it needs `DEBIT_ORDERS_ENABLED=true`.
     - Set `STITCH_CLIENT_ID` and `STITCH_CLIENT_SECRET`.
     - Stitch must allowlist the app's domain for the return page.
     - DebiCheck collections go to Stitch as daily collection files, and Stitch's REPLY and OUTPUT files come back.
-      Until Stitch gives SFTP access, exchange them on Operations > Billing (Super Admins), or run
+      Until Stitch gives SFTP access, exchange them on Shipping > Billing (Super Admins), or run
       `python manage.py stitch_debicheck --write DIR` and `--read FILE` beside an SFTP sync.
     - It was written from Stitch's published schema and examples. Stitch issues test clients itself, and none was
       available.
   - Empty means nothing is collected in the app, and the practice records the payments it receives on
-    Operations > Billing.
+    Shipping > Billing.
 - Moving between Peach and Stitch: `PAYMENT_PROVIDER` only decides where new debit orders and payments go. A debit
   order already set up stays with the provider that holds the card or mandate, and is collected there. Keep the old
   provider's settings (and its webhook) in place until its debit orders have all been replaced or cancelled. Sandbox

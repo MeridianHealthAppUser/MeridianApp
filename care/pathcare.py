@@ -284,7 +284,7 @@ def deliver(form_id):
         return
     PathCareRequestForm.objects.filter(pk=form.pk).update(email_attempts=form.email_attempts + 1)
     doctor = form.lab_request.requested_by
-    message = build_email(to=form.email_to, subject=f'Your blood test request from {form.company.name}', template='pathcare_form',
+    message = build_email(to=form.email_to, subject=f'Your Blood Test Request from {form.company.name}', template='pathcare_form',
                           context={'greeting': form.patient.first_name, 'doctor': doctor_name(doctor),
                                    'url': site_link('portal:patient-labs') if form.patient.user_id else ''})
     message.attach(FILENAME, read_patient_file(form.file), 'application/pdf')

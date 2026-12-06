@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}My Treatment | Meridian{% endblock %}
-{% block patient_extra_css %}<link rel="stylesheet" href="{% static 'css/treatment.css' %}?v=20261126d"><link rel="stylesheet" href="{% static 'css/patient_billing.css' %}?v=20261126b"><link rel="stylesheet" href="{% static 'css/patient_medications.css' %}?v=20261108a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261115b" defer></script><script src="{% static 'js/prescription_changes.js' %}?v=20261125a" defer></script><script src="{% static 'js/basket_quantity.js' %}?v=20261108a" defer></script><script src="{% static 'js/appointment_video.js' %}?v=20261108a" defer></script>{% endblock %}
+{% block patient_extra_css %}<link rel="stylesheet" href="{% static 'css/treatment.css' %}?v=20261128b"><link rel="stylesheet" href="{% static 'css/patient_billing.css' %}?v=20261126b"><link rel="stylesheet" href="{% static 'css/patient_medications.css' %}?v=20261108a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><script src="{% static 'js/prescription_changes.js' %}?v=20261125a" defer></script><script src="{% static 'js/basket_quantity.js' %}?v=20261108a" defer></script><script src="{% static 'js/appointment_video.js' %}?v=20261128b" defer></script>{% endblock %}
 {% block patient_content_class %}patient-treatment{% endblock %}
 {% block patient_breadcrumbs %}{% breadcrumbs 'My Treatment' %}{% endblock %}
 {% block patient_heading %}<header class="patient-page-heading"><div><h1>My Treatment</h1><p>Your prescription, deliveries and next steps.</p></div></header>{% endblock %}
@@ -18,7 +18,7 @@
       <div class="console-card__body">
         {% if current_plan %}
           {{ enrollment_form.non_field_errors }}
-          <h2 class="patient-eyebrow" id="treatment-plan-heading">{% if current_plan.status == 'active' %}My active subscription{% else %}My subscription{% endif %}</h2>
+          <h2 class="patient-eyebrow" id="treatment-plan-heading">{% if current_plan.status == 'active' %}My Active Subscription{% else %}My Subscription{% endif %}</h2>
           <div class="patient-plan__head">
             <p class="patient-plan__product">{% if treatment %}<strong>{{ treatment.medicine }} {{ treatment.dose }}</strong>{% elif plan_authorization %}<strong>{{ plan_authorization.product.name }} {{ plan_authorization.max_dose }}</strong> <span>· {{ plan_authorization.quantity_per_cycle }} per cycle</span>{% else %}<strong>{{ current_plan.plan_name }}</strong>{% endif %}</p>
             {% if plan_dose.price is not None %}<p class="patient-plan__amount">R{{ plan_dose.price|floatformat:"-2" }}<span>{{ plan_dose.billing_text }}</span></p>{% endif %}
@@ -35,14 +35,14 @@
             <div><dt>Doctor review due</dt><dd>{{ current_plan.review_due_on|date:"j M Y"|default:"Not specified" }}</dd></div>
           </dl>
           {% if plan_hold_reason %}<p class="patient-plan__hold">Deliveries are on hold. {{ plan_hold_reason }}</p>{% endif %}
-          {% if plan_authorization.instructions %}<div class="patient-plan__note"><h3 class="patient-eyebrow">Your doctor’s instructions</h3><p class="treatment-instructions">{{ plan_authorization.instructions|linebreaksbr }}</p></div>{% endif %}
+          {% if plan_authorization.instructions %}<div class="patient-plan__note"><h3 class="patient-eyebrow">Your Doctor’s Instructions</h3><p class="treatment-instructions">{{ plan_authorization.instructions|linebreaksbr }}</p></div>{% endif %}
 
           {% include 'portal/includes/patient_timeline_link.html' %}
           {# Each a line of text with its button on the right; on a phone the button goes under the text (treatment.css). #}
-          <div class="patient-plan__support"><p>{% if plan_billing %}{{ plan_billing.text }}.{% else %}Your card, payments and invoices.{% endif %}</p><a class="console-button console-button--secondary" href="{% url 'portal:patient-billing' %}"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>Billing and payments</a></div>
-          {% if action_plan %}<div class="patient-plan__support"><p>Questions or concerns about your treatment?</p><a class="console-button console-button--secondary" href="?help=1#treatment-help" data-modal-open="treatment-help" aria-haspopup="dialog">Something is wrong, help me</a></div>{% endif %}
+          <div class="patient-plan__support"><p>{% if plan_billing %}{{ plan_billing.text }}.{% else %}Your card, payments and invoices.{% endif %}</p><a class="console-button console-button--secondary" href="{% url 'portal:patient-billing' %}"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>Billing and Payments</a></div>
+          {% if action_plan %}<div class="patient-plan__support"><p>Questions or concerns about your treatment?</p><a class="console-button console-button--secondary" href="?help=1#treatment-help" data-modal-open="treatment-help" aria-haspopup="dialog">Something Is Wrong, Help Me</a></div>{% endif %}
           <details class="patient-plan__manage patient-plan__settings"{% if action_form.errors or action_plan.status == 'paused' %} open{% endif %}>
-            <summary>Manage subscription <span>Pause, resume or cancel</span></summary>
+            <summary>Manage Subscription <span>Pause, Resume or Cancel</span></summary>
             <div class="patient-plan__settings-body">
             <p class="patient-small">If something isn’t working, such as side effects, cost or results, tell us before you cancel. Most of it can be sorted out at a follow-up consult. Pausing or cancelling holds parcels that have not been dispatched.</p>
             {% if action_plan %}
@@ -54,8 +54,8 @@
                 {{ action_form.confirm.errors }}
                 <div class="patient-card-actions patient-card-actions--split">
                   {# Something is wrong and Cancel each open a dialog below; without scripts their links open it on this page. #}
-                  {% if action_plan.status == 'paused' %}<button type="submit" name="action" value="resume" class="console-button console-button--primary">Resume my subscription</button>{% elif action_plan.status != 'cancelled' %}<button type="submit" name="action" value="pause" class="console-button console-button--secondary">Pause my subscription</button>{% endif %}
-                  {% if action_plan.status != 'cancelled' %}<a class="console-button console-button--secondary patient-button--rose" href="?cancel=1#cancel-subscription" data-modal-open="cancel-subscription" aria-haspopup="dialog">Cancel my subscription</a>{% endif %}
+                  {% if action_plan.status == 'paused' %}<button type="submit" name="action" value="resume" class="console-button console-button--primary">Resume My Subscription</button>{% elif action_plan.status != 'cancelled' %}<button type="submit" name="action" value="pause" class="console-button console-button--secondary">Pause My Subscription</button>{% endif %}
+                  {% if action_plan.status != 'cancelled' %}<a class="console-button console-button--secondary patient-button--rose" href="?cancel=1#cancel-subscription" data-modal-open="cancel-subscription" aria-haspopup="dialog">Cancel My Subscription</a>{% endif %}
                 </div>
               </form>
             {% endif %}
@@ -63,7 +63,7 @@
           </details>
         {% elif current_authorization %}
           {{ action_form.non_field_errors }}
-          <h2 class="patient-eyebrow" id="treatment-plan-heading">My treatment</h2>
+          <h2 class="patient-eyebrow" id="treatment-plan-heading">My Treatment</h2>
           <div class="patient-plan__head">
             {% if treatment %}<p class="patient-plan__product"><strong>{{ treatment.medicine }} {{ treatment.dose }}</strong></p>{% if enroll_dose.price is not None %}<p class="patient-plan__amount">R{{ enroll_dose.price|floatformat:"-2" }}<span>{{ enroll_dose.billing_text }}</span></p>{% endif %}
             {% else %}<p class="patient-plan__product"><strong>{{ current_authorization.product.name }} {{ current_authorization.max_dose }}</strong> <span>· {{ current_authorization.quantity_per_cycle }} per cycle</span></p>{% endif %}
@@ -75,11 +75,11 @@
             <div><dt>Valid until</dt><dd class="patient-kv__amber">{{ current_authorization.expires_on|date:"j M Y" }}</dd></div>
             <div><dt>Prescribing doctor</dt><dd>{{ current_authorization.prescribed_by.titled_name }}</dd></div>
           </dl>{% endif %}
-          {% if current_authorization.instructions %}<div class="patient-plan__note"><h3 class="patient-eyebrow">Your doctor’s instructions</h3><p class="treatment-instructions">{{ current_authorization.instructions|linebreaksbr }}</p></div>{% endif %}
+          {% if current_authorization.instructions %}<div class="patient-plan__note"><h3 class="patient-eyebrow">Your Doctor’s Instructions</h3><p class="treatment-instructions">{{ current_authorization.instructions|linebreaksbr }}</p></div>{% endif %}
           {% include 'portal/includes/patient_timeline_link.html' %}
           {% if can_enroll or enrollment_form.errors %}
             <div class="patient-plan__manage" id="start-subscription">
-              <h3 class="patient-eyebrow">Start your subscription</h3>
+              <h3 class="patient-eyebrow">Start Your Subscription</h3>
               <p class="patient-small">Your parcels are sent from your subscription, once each payment is in.{% if enroll_dose.price is not None %} It’s R{{ enroll_dose.price|floatformat:"-2" }} {{ enroll_dose.billing_text }}{% if enroll_amount and enroll_amount != enroll_dose.price %}, up to R{{ enroll_amount|floatformat:"-2" }} as your dose goes up{% endif %}{% if not start_check %}, starting today{% endif %}.{% endif %}{% if not start_check and first_pens_if_paid_today %} Paid today, your first pens go out on {{ first_pens_if_paid_today|date:"l j F" }}.{% endif %}</p>
               {% if start_check %}
                 {# Written too long ago to start on alone: the doctor confirms it first, and may ask for blood tests. #}
@@ -90,7 +90,7 @@
                   {% else %}
                     <strong>Your doctor needs to confirm your prescription</strong>
                     <p>Your prescription was written on {{ start_check.written_on|date:"j F" }}, more than {{ start_check.weeks }} weeks ago, so {% if start_check.doctor %}{{ start_check.doctor.titled_name }}{% else %}your doctor{% endif %} needs to confirm it’s still right before you start. They may ask for blood tests first.</p>
-                    <form method="post" action="{% url 'portal:patient-prescription-ask' %}">{% csrf_token %}<input type="hidden" name="treatment_context" value="{{ ask_context }}"><div class="patient-card-actions"><button type="submit" class="console-button console-button--primary">Ask {% if start_check.doctor %}{{ start_check.doctor.titled_name }}{% else %}my doctor{% endif %} to confirm</button></div></form>
+                    <form method="post" action="{% url 'portal:patient-prescription-ask' %}">{% csrf_token %}<input type="hidden" name="treatment_context" value="{{ ask_context }}"><div class="patient-card-actions"><button type="submit" class="console-button console-button--primary">Ask {% if start_check.doctor %}{{ start_check.doctor.titled_name }}{% else %}My Doctor{% endif %} to Confirm</button></div></form>
                   {% endif %}
                 </div>
               {% else %}
@@ -117,18 +117,18 @@
                 </fieldset>
                 <label class="patient-check" for="{{ enrollment_form.confirm.id_for_label }}">{{ enrollment_form.confirm }}<span>{{ enrollment_form.confirm.label }}</span></label>
                 {{ enrollment_form.confirm.errors }}
-                <div class="patient-card-actions"><button type="submit" class="console-button console-button--primary">Start my subscription</button></div>
+                <div class="patient-card-actions"><button type="submit" class="console-button console-button--primary">Start My Subscription</button></div>
               </form>
               {% endif %}
             </div>
           {% endif %}
         {% else %}
           {{ action_form.non_field_errors }}{{ enrollment_form.non_field_errors }}
-          <h2 class="patient-eyebrow" id="treatment-plan-heading">My subscription</h2>
-          <p class="patient-plan__empty-title">No treatment authorised yet</p>
+          <h2 class="patient-eyebrow" id="treatment-plan-heading">My Subscription</h2>
+          <p class="patient-plan__empty-title">No Treatment Authorised Yet</p>
           <p class="patient-small">Your doctor records an authorisation after reviewing your care at a consult. Completing a questionnaire or booking does not guarantee a prescription.</p>
           {% if enrollment_form.errors %}{{ enrollment_form.authorization.errors }}{{ enrollment_form.confirm.errors }}{% endif %}
-          <div class="patient-card-actions"><a class="console-button console-button--primary" href="{% url 'portal:patient-appointments' %}?book=1">Book a consult</a></div>
+          <div class="patient-card-actions"><a class="console-button console-button--primary" href="{% url 'portal:patient-appointments' %}?book=1">Book a Consult</a></div>
         {% endif %}
       </div>
     </section>
@@ -143,12 +143,12 @@
   {# Something is wrong, help me: what isn't working goes to the patient's doctor and the practice team as a message. #}
   <dialog class="app-dialog" id="treatment-help" aria-labelledby="treatment-help-title"{% if help_open %} open{% endif %}>
     <div class="app-dialog__body">
-      <h2 id="treatment-help-title">Something is wrong?</h2>
+      <h2 id="treatment-help-title">Something Is Wrong?</h2>
       <p class="app-dialog__sub">Most things can be sorted out: a different dose, a different medicine, or a conversation about whether this is still right for you.</p>
       <form class="console-form" method="post" action="{% url 'portal:patient-help-request' %}">{% csrf_token %}<input type="hidden" name="treatment_context" value="{{ help_context }}">
         {% if help_form.non_field_errors %}<div role="alert">{{ help_form.non_field_errors }}</div>{% endif %}
         {% include 'portal/includes/form_field.html' with field=help_form.reason %}
-        <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{{ request.path }}#treatment-plan" data-dialog-close>Back</a><button class="console-button console-button--primary" type="submit">Send to my care team</button></div>
+        <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{{ request.path }}#treatment-plan" data-dialog-close>Back</a><button class="console-button console-button--primary" type="submit">Send to My Care Team</button></div>
       </form>
     </div>
   </dialog>
@@ -156,7 +156,7 @@
     {# Cancel my subscription: at least one reason, then one email from the practice afterwards. #}
     <dialog class="app-dialog" id="cancel-subscription" aria-labelledby="cancel-subscription-title"{% if cancel_open %} open{% endif %}>
       <div class="app-dialog__body">
-        <h2 id="cancel-subscription-title">Cancel my subscription</h2>
+        <h2 id="cancel-subscription-title">Cancel My Subscription</h2>
         <p class="app-dialog__sub">If something isn’t working, <a class="patient-inline-link" href="?help=1#treatment-help" data-modal-open="treatment-help">tell us first</a>: most of it can be sorted out.</p>
         <form class="console-form" method="post" action="{% url 'portal:patient-subscription-status' action_plan.pk %}">{% csrf_token %}<input type="hidden" name="treatment_context" value="{{ action_context }}"><input type="hidden" name="action" value="cancel">
           {% if cancel_form.non_field_errors %}<div role="alert">{{ cancel_form.non_field_errors }}</div>{% endif %}
@@ -169,7 +169,7 @@
           {% include 'portal/includes/form_field.html' with field=cancel_form.note %}
           <label class="patient-check" for="{{ cancel_form.confirm.id_for_label }}">{{ cancel_form.confirm }}<span>{{ cancel_form.confirm.label }}</span></label>
           {{ cancel_form.confirm.errors }}
-          <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{{ request.path }}#treatment-plan" data-dialog-close>Keep my subscription</a><button class="console-button console-button--secondary patient-button--rose" type="submit">Cancel my subscription</button></div>
+          <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{{ request.path }}#treatment-plan" data-dialog-close>Keep My Subscription</a><button class="console-button console-button--secondary patient-button--rose" type="submit">Cancel My Subscription</button></div>
         </form>
       </div>
     </dialog>

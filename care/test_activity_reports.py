@@ -88,8 +88,8 @@ class ActivityCountingTests(ActivityReportFixture):
         self.consult(status='cancelled')
         self.consult(status='no_show')
         self.consult(appointment_type='follow_up', status='completed')
-        self.consult(appointment_type='review', status='booked')  # A six-month review is a follow-up consult.
-        self.consult(appointment_type='ad_hoc', status='completed')
+        self.consult(appointment_type='follow_up', status='booked')
+        self.consult(appointment_type='follow_up', status='completed')
         # Booked before the period but held in it counts; booked in it but held after doesn't.
         early = self.consult()
         Appointment.objects.filter(pk=early.pk).update(created_at=self.at(START - timedelta(days=20)))
@@ -144,7 +144,7 @@ class ActivityReportTests(ActivityReportFixture):
         self.consult(status='completed')
         self.consult(status='booked')
         self.consult(status='cancelled')
-        self.consult(appointment_type='review', status='completed')
+        self.consult(appointment_type='follow_up', status='completed')
         for _ in range(3):
             self.message(when=self.at(START + timedelta(days=2)))
         self.reviewed_lab()
@@ -182,7 +182,7 @@ class ActivityReportTests(ActivityReportFixture):
         self.assertEqual(len(mail.outbox), 1)
         email = mail.outbox[0]
         self.assertEqual(email.to, [RECIPIENT])
-        self.assertEqual(email.subject, 'Doctor activity report, 25 September – 24 October 2026')
+        self.assertEqual(email.subject, 'Doctor Activity Report, 25 September – 24 October 2026')
         html = email.alternatives[0][0]
         for body in (email.body, html):
             for text in ('Dr Anna Botha', 'Dr Ben Zulu', 'New consults', 'Follow-up consults', 'Messages answered',
@@ -202,6 +202,14 @@ class ActivityReportTests(ActivityReportFixture):
         self.assertEqual(rows[-1], ['All doctors', '2', '1', '600.00', '1', '1', '170.00', '3', '30.00', '1', '10.00', '810.00'])
         event = AuditEvent.objects.get(action='activity_report.sent')
         self.assertEqual((event.company, event.actor, event.target_id), (self.company, None, str(report.pk)))
+
+    def test_several_addresses_all_get_the_one_email_and_the_log_names_them_all(self):
+        PracticeSettings.objects.filter(company=self.company).update(activity_report_email=f'{RECIPIENT}, accounts@example.test')
+        report, sent = self.send()
+        self.assertTrue(sent)
+        self.assertEqual(report.sent_to, f'{RECIPIENT}, accounts@example.test')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [RECIPIENT, 'accounts@example.test'])
 
     def test_a_period_is_never_emailed_twice_unless_resent_and_a_resend_counts_afresh(self):
         self.activity()

@@ -17,7 +17,7 @@ How it fits together:
   collected from files a few days ahead). A debit waiting for its answer isn't sent again; one the provider never
   answered is looked up the next day (check_unanswered).
 - A failed debit is retried on the practice's retry days (Practice settings, "3,7" by default). After the last retry
-  the cycle is Failed: it waits in the failure queue (Operations > Billing) with a task for the practice, until it is
+  the cycle is Failed: it waits in the failure queue (Shipping > Billing) with a task for the practice, until it is
   paid or the practice records a payment received another way. The patient is emailed to update their details.
 - A prescription or price change that needs more than the mandate's amount marks it "New amount to confirm"; the
   patient is asked to approve a new debit order, and nothing more is collected until they do.
@@ -175,11 +175,13 @@ def start_debit_order(*, subscription, actor, method=DebitMandate.Method.CARD, r
 
 @transaction.atomic
 @block_demo_billing('mandate')
-def approve_mandate(*, mandate, account_label='', provider_reference='', fail_debits=False, actor=None, request=None):
+def approve_mandate(*, mandate, account_label='', provider_reference='', initial_transaction='', fail_debits=False, actor=None,
+                    request=None):
     """The patient approved the debit order with their bank or card provider. It replaces any earlier one, sets the
     billing date when this is the first, and collects what is due now: the first debit, or a payment that failed.
     provider_reference is what the provider collects with (its mandate, or the stored card's token), when it is only
-    known once approved."""
+    known once approved. initial_transaction is the card's first, patient-approved transaction, which later charges
+    name (Peach)."""
     mandate = DebitMandate.objects.select_for_update(of=('self',)).select_related('subscription__patient').get(pk=mandate.pk)
     if mandate.status == DebitMandate.Status.ACTIVE:
         return mandate
@@ -192,11 +194,13 @@ def approve_mandate(*, mandate, account_label='', provider_reference='', fail_de
     replaced.update(status=DebitMandate.Status.CANCELLED, cancelled_at=now, updated_at=now)
     if provider_reference:
         mandate.provider_reference = provider_reference[:120]
+    mandate.provider_initial_transaction = initial_transaction[:120]
     if fail_debits:
         mandate.provider_reference = f'sandbox-decline-{mandate.provider_reference.removeprefix("sandbox-")}'
     mandate.status, mandate.approved_at = DebitMandate.Status.ACTIVE, now
     mandate.account_label = ' '.join(account_label.split())[:80]
-    mandate.save(update_fields=('status', 'approved_at', 'account_label', 'provider_reference', 'updated_at'))
+    mandate.save(update_fields=('status', 'approved_at', 'account_label', 'provider_reference', 'provider_initial_transaction',
+                                'updated_at'))
     if subscription.next_debit_on is None and not subscription.cycles.exists():
         # The first debit: today, or as soon as the debit order can collect (a DebiCheck collection is filed days ahead).
         subscription.next_debit_on = timezone.localdate() + timedelta(days=lead_days(mandate))
@@ -545,7 +549,7 @@ def _failure_task(cycle, reason):
                         description=(f'{money(cycle.amount)} due {cycle.due_on:%-d %b %Y} could not be collected after '
                                      f'{cycle.attempts} attempt{"s" if cycle.attempts != 1 else ""}: {reason} '
                                      'The patient has been emailed to update their payment details. Their parcels are held '
-                                     'until it is paid; record a payment received another way on Operations > Billing.'))
+                                     'until it is paid; record a payment received another way on Shipping > Billing.'))
     task.full_clean()
     task.save()
 
@@ -751,7 +755,7 @@ def run_debits(company, *, today=None):
 @transaction.atomic
 @block_demo_billing('cycle')
 def retry_now(*, cycle, actor, request=None):
-    """Try a failed or retrying debit again today, from Operations > Billing."""
+    """Try a failed or retrying debit again today, from Shipping > Billing."""
     require_staff(cycle.company, actor)
     cycle = SubscriptionCycle.objects.select_for_update().get(pk=cycle.pk)
     if cycle.status == SubscriptionCycle.Status.PAID:
@@ -955,7 +959,7 @@ def settle_mandate(*, mandate, approval, actor=None, request=None):
     """Apply what the provider said about a debit order the patient was sent to approve (an Approval)."""
     if approval.status == 'approved':
         return approve_mandate(mandate=mandate, account_label=approval.account_label, provider_reference=approval.reference,
-                               actor=actor, request=request)
+                               initial_transaction=approval.initial_transaction, actor=actor, request=request)
     if approval.status == 'declined':
         return decline_mandate(mandate=mandate, reason=approval.reason, actor=actor, request=request)
     if approval.status == 'revoked':
@@ -967,7 +971,7 @@ def settle_mandate(*, mandate, approval, actor=None, request=None):
 @block_demo_billing('mandate')
 def revoke_mandate(*, mandate, reason='', actor=None, request=None):
     """The patient's bank stopped an approved debit order (the patient revoked or paused it there): nothing more is
-    collected with it, the patient is asked for a new one and the practice sees it on Operations > Billing."""
+    collected with it, the patient is asked for a new one and the practice sees it on Shipping > Billing."""
     mandate = DebitMandate.objects.select_for_update(of=('self',)).select_related('subscription').get(pk=mandate.pk)
     if mandate.status not in LIVE_MANDATES:
         return mandate
@@ -1012,6 +1016,15 @@ def apply_notice(provider, notice):
         payment = Payment.objects.filter(pk=notice.payment_id, provider=provider.name).first()
         if payment is not None and not is_demo_record(payment):
             settle_payment(payment=payment, collection=notice.outcome)
+    elif notice.consult_id:
+        # The initial-consultation fee paid after the screening: paid, it books the consultation even if they closed
+        # the page before Peach sent them back.
+        from .checkout import settle_card_checkout
+        from .models import ConsultCheckout
+
+        checkout = ConsultCheckout.objects.filter(pk=notice.consult_id, provider=provider.name).first()
+        if checkout is not None:
+            settle_card_checkout(checkout=checkout, collection=notice.outcome)
 
 
 # Whether a parcel is paid for
@@ -1096,7 +1109,7 @@ def parcel_payment_reason(shipment):
 # Overviews for the billing pages
 
 def billing_state(subscription):
-    """One word for where a subscription's billing stands, and its detail, for Operations > Billing."""
+    """One word for where a subscription's billing stands, and its detail, for Shipping > Billing."""
     if is_demo_record(subscription):
         return 'demo', 'Demo · billing disabled'
     mandate = current_mandate(subscription)
@@ -1126,17 +1139,17 @@ def patient_summary(subscription):
     state, text = billing_state(subscription)
     mandate = current_mandate(subscription)
     if state == 'no_mandate':
-        return {'state': state, 'text': 'No card saved yet', 'action': 'Add my card'}
+        return {'state': state, 'text': 'No card saved yet', 'action': 'Add My Card'}
     if state == 'pending':
-        return {'state': state, 'text': 'Your card isn’t saved yet', 'action': 'Add my card'}
+        return {'state': state, 'text': 'Your card isn’t saved yet', 'action': 'Add My Card'}
     if state == 'update':
-        return {'state': state, 'text': 'Your treatment or its price changed: confirm your card for the new amount', 'action': 'Confirm my card'}
+        return {'state': state, 'text': 'Your treatment or its price changed: confirm your card for the new amount', 'action': 'Confirm My Card'}
     if state == 'retrying':
         retrying = subscription.cycles.filter(status=SubscriptionCycle.Status.PENDING, attempts__gt=0).order_by('-cycle_number').first()
         when = f' We’ll try again on {retrying.next_attempt_on:%-d %B}.' if retrying and retrying.next_attempt_on else ''
-        return {'state': state, 'text': f'Your last payment didn’t go through.{when}', 'action': 'Use a different card'}
+        return {'state': state, 'text': f'Your last payment didn’t go through.{when}', 'action': 'Use a Different Card'}
     if state == 'failed':
-        return {'state': state, 'text': 'A payment is outstanding, so your next parcel is waiting', 'action': 'Use a different card'}
+        return {'state': state, 'text': 'A payment is outstanding, so your next parcel is waiting', 'action': 'Use a Different Card'}
     day = next_payment_on(subscription)
     next_text = f', next payment {day:%-d %B}' if day else ''
     method = (mandate.account_label or 'card') if mandate.method == DebitMandate.Method.CARD else 'DebiCheck debit order'

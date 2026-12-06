@@ -80,7 +80,7 @@ class RecordsAndMessagesTests(TestCase):
         # Opened on its own, the record lists the conversations and shows none.
         response = self.record()
         self.assertIsNone(response.context['record_thread'])
-        self.assertContains(response, 'Choose a conversation')
+        self.assertContains(response, 'Choose a Conversation')
         self.assertContains(response, 'Blood results and my dose')
         self.assertContains(response, 'Travelling in October')
         self.assertContains(response, '<strong>You:</strong> Thanks, noted.')
@@ -204,7 +204,7 @@ class RecordsAndMessagesTests(TestCase):
             self.assertContains(page, text)
         # Clinicians find patients in Patient Records and conversations in Messages, so Overview doesn't list them.
         for stale in ('Open inbox', 'in this practice', 'View Patients', 'within Meridian Health', 'id="patients-heading"',
-                      'id="messages-heading"', 'Recent conversations', 'View patient messages'):
+                      'id="messages-heading"', 'Recent Conversations', 'View Patient Messages'):
             self.assertNotContains(page, stale)
         self.assertNotIn('patients', page.context)
         self.assertNotIn('recent_messages', page.context)
@@ -216,17 +216,17 @@ class RecordsAndMessagesTests(TestCase):
         page = self.client.get(reverse('portal:desktop-dashboard'))
         self.assertContains(page, 'Your upcoming appointments and open tasks.')
         self.assertContains(page, 'Booked appointments')
-        for stale in ('id="patients-heading"', 'Recent conversations', 'aria-label="Practice metrics"'):
+        for stale in ('id="patients-heading"', 'Recent Conversations', 'aria-label="Practice metrics"'):
             self.assertNotContains(page, stale)
         self.assertNotIn('recent_messages', page.context)
         mobile = self.client.get(reverse('portal:mobile-dashboard'))
         for stale in ('id="mobile-messages-heading"', 'aria-label="Practice metrics"'):
             self.assertNotContains(mobile, stale)
-        # Super Admins keep the count cards, Patients and Recent conversations.
+        # Super Admins keep the count cards, Patients and Recent Conversations.
         CompanyMembership.objects.filter(user=self.admin).update(role=CompanyMembership.Role.SUPER_ADMIN)
         page = self.client.get(reverse('portal:desktop-dashboard'))
-        for text in ('aria-label="Practice metrics"', 'People currently receiving care', 'Recent conversations',
-                     'Your latest patient conversations', 'View patient messages'):
+        for text in ('aria-label="Practice metrics"', 'People currently receiving care', 'Recent Conversations',
+                     'Your latest patient conversations', 'View Patient Messages'):
             self.assertContains(page, text)
         self.assertNotContains(page, 'Patients assigned to you')
 
@@ -242,10 +242,10 @@ class RecordsAndMessagesTests(TestCase):
         # The modal's form goes back to the record too.
         self.assertContains(record, f'<form class="console-form" method="post" action="{manage}?from=record" data-conversation-manage>')
         self.assertContains(self.client.get(f'{manage}?from=record'),
-                            f'href="{escape(workspace_url(self.patient, "messages", thread=self.awaiting.pk))}">Back to conversation')
+                            f'href="{escape(workspace_url(self.patient, "messages", thread=self.awaiting.pk))}">Back to Conversation')
         inbox = self.client.get(reverse('portal:staff-inbox'), {'thread': self.awaiting.pk})
         self.assertContains(inbox, f'href="{manage}"')
-        self.assertContains(self.client.get(manage), f'href="{escape(staff_inbox_url(self.awaiting))}">Back to conversation')
+        self.assertContains(self.client.get(manage), f'href="{escape(staff_inbox_url(self.awaiting))}">Back to Conversation')
         # Once an action is applied, it goes back to the conversation where it was opened.
         token = self.client.get(f'{manage}?from=record').context['workflow_context']
         closed = self.client.post(f'{manage}?from=record', {'workflow_context': token, 'action': 'close', 'confirm': 'on'})
@@ -377,7 +377,7 @@ class RecordsAndMessagesTests(TestCase):
         page = self.record(tab='overview')
         self.assertContains(page, '<label for="record-bloods-due">Required by (optional)</label>', html=True)
         self.assertContains(page, f'name="due_on" min="{timezone.localdate():%Y-%m-%d}"')
-        self.assertContains(page, 'What happens next')
+        self.assertContains(page, 'What Happens Next')
         self.assertContains(page, 'a week after that date, until you mark them Reviewed')
         self.assertContains(page, 'Subscription and shipping will be unaffected if ‘Required by’ is left blank.')
         # A date in the past is refused and nothing is sent.
@@ -493,7 +493,7 @@ class RecordsAndMessagesTests(TestCase):
             with self.subTest(page=name):
                 page = self.client.get(reverse(f'portal:{name}'))
                 self.assertContains(page, '<h1>Patient Records &amp; Messages</h1>', html=True)
-                for tab in ('Messages', 'All patients', 'Team'):
+                for tab in ('Messages', 'All Patients', 'Team'):
                     self.assertContains(page, tab)
                 self.assertContains(page, 'console-nav__item is-active" aria-current')
         self.assertContains(self.client.get(reverse('portal:patient-list')), 'Mokoena')
@@ -502,7 +502,7 @@ class RecordsAndMessagesTests(TestCase):
         self.login(self.doctor)
         page = self.client.get(reverse('portal:patient-list'))
         self.assertNotContains(page, '<th scope="col">Cycle</th>', html=True)
-        self.assertNotContains(page, '<th scope="col">Next payment</th>', html=True)
+        self.assertNotContains(page, '<th scope="col">Next Payment</th>', html=True)
         CompanyMembership.objects.filter(user=self.admin).update(role=CompanyMembership.Role.SUPER_ADMIN)
         self.login(self.admin)
         page = self.client.get(reverse('portal:patient-list'))
@@ -644,13 +644,14 @@ class PerPersonReadStateTests(TestCase):
         self.assertEqual(self.unread_for(self.sam), (0, 0))
         josh_position = MessageThreadParticipant.objects.get(thread=self.thread, user=self.josh).last_read_at
         receipt = self.thread.messages.get(sender=self.nadia_user).staff_read_at
-        AuditEvent.objects.filter(action='message.marked_unread').delete()
+        marked = AuditEvent.objects.filter(action='message.marked_unread').count()
         self.client.post(url, {'state': 'unread'})
         # Josh's message, the latest from someone else, is unread again for Sam; nothing changes for Josh.
         self.assertEqual(self.unread_for(self.sam), (1, 1))
         self.assertEqual(MessageThreadParticipant.objects.get(thread=self.thread, user=self.josh).last_read_at, josh_position)
         self.assertEqual(self.unread_for(self.josh), (0, 0))
         self.assertEqual(self.thread.messages.get(sender=self.nadia_user).staff_read_at, receipt)
+        self.assertEqual(AuditEvent.objects.filter(action='message.marked_unread').count(), marked + 1)
         self.assertTrue(AuditEvent.objects.filter(action='message.marked_unread', actor=self.sam).exists())
         self.client.post(url, {'state': 'read'})
         self.assertEqual(self.unread_for(self.sam), (0, 0))

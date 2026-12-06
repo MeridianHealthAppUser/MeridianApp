@@ -21,13 +21,13 @@ class ReviewRulePageTests(TestCase):
             self.assertEqual(self.client.get(reverse('portal:treatment-review-rule-create')).status_code, 403)
             self.assertEqual(self.client.post(reverse('portal:treatment-review-default')).status_code, 403)
         self.login(self.super_admin)
-        self.assertContains(self.client.get(url), 'Review planning rules')
+        self.assertContains(self.client.get(url), 'Review Planning Rules')
 
     def test_super_admin_create_edit_with_signed_context_and_practice_isolation(self):
         self.login(self.super_admin)
         url = reverse('portal:treatment-review-rule-create')
         page = self.client.get(url)
-        self.assertContains(page, 'New review planning rule')
+        self.assertContains(page, 'New Review Planning Rule')
         values = dict(name='Review planning', product_category='other', review_interval_days=90, is_active='on')
         rejected = self.client.post(url, values)
         self.assertEqual(rejected.status_code, 400)

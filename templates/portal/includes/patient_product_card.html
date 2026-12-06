@@ -11,7 +11,7 @@
       <span class="patient-product__price">R{{ product.price|floatformat:"-2" }}</span>
       <label class="sr-only" for="{{ product.quantity_form.quantity.id_for_label }}">Quantity of {{ product.name }}{% if product.in_basket %} (0 removes it){% endif %}</label>
       {{ product.quantity_form.quantity }}
-      <button class="console-button {% if product.in_basket %}console-button--secondary{% else %}console-button--primary{% endif %}" type="submit"{% if product.in_basket %} data-basket-update{% endif %}>{% if product.in_basket %}Update basket{% else %}Add to basket{% endif %}<span class="sr-only">: {{ product.name }}</span></button>
+      <button class="console-button {% if product.in_basket %}console-button--secondary{% else %}console-button--primary{% endif %}" type="submit"{% if product.in_basket %} data-basket-update{% endif %}>{% if product.in_basket %}Update Basket{% else %}Add to Basket{% endif %}<span class="sr-only">: {{ product.name }}</span></button>
     </form>
     {% if product.in_basket %}<p class="patient-product__note">{{ product.in_basket }} in your basket</p>{% endif %}
   </div>

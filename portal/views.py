@@ -140,7 +140,7 @@ class StaffDashboardContextMixin(StaffCompanyRequiredMixin):
         today = timezone.localdate()
         open_tasks = visible_tasks(self.company, self.request.user, self.membership).filter(
             status__in=(ClinicalTask.Status.OPEN, ClinicalTask.Status.IN_PROGRESS),
-        ).select_related('patient', 'assigned_to', 'encounter_signing', 'lab_review_request')
+        ).select_related('patient', 'assigned_to', 'encounter_signing', 'lab_review_request', 'callback_request')
         upcoming_appointments = Appointment.objects.for_company(self.company).filter(
             starts_at__gte=now,
             status=Appointment.Status.BOOKED,
@@ -175,10 +175,27 @@ class StaffDashboardContextMixin(StaffCompanyRequiredMixin):
             simple_overview=simple,
             upcoming_appointments=upcoming_appointments[:8],
             open_tasks=attach_clinical_task_links(list(open_tasks[:8]), self.request.user, self.membership),
+            open_task_count=open_tasks.count() if not simple else None,
         )
         # They find patients in Patient Records and conversations in Messages, so Overview doesn't list them.
         if not simple:
-            context.update(patients=patients.select_related('assigned_doctor')[:8], recent_messages=self.tagged(recent_threads[:6]))
+            from care.followups import patients_waiting_for_a_call, waiting_calls
+            from .people_tags import person_tag
+            # Open Tasks names the patient as a tag, as the Tasks page does (James, 5 Dec 2026).
+            for task in context['open_tasks']:
+                task.patient_tag = person_tag(str(task.patient), 'patient') if task.patient_id else None
+            from .followup_views import with_called_context
+
+            listed = list(patients.select_related('assigned_doctor', 'user')[:8])
+            calling = patients_waiting_for_a_call(self.company, listed)
+            for patient in listed:
+                patient.wants_call = patient.pk in calling
+            # Please Call Me beside the appointments: leads waiting for a call who aren't patients yet; a patient's
+            # call is one of the open tasks (James, 5 Dec 2026).
+            calls = waiting_calls(self.company)
+            context.update(patients=listed, recent_messages=self.tagged(recent_threads[:6]),
+                           please_calls=with_called_context(self.request, self.company, list(calls[:8])),
+                           please_call_count=calls.count())
         return context
 
     def tagged(self, threads):
@@ -577,12 +594,17 @@ class TaskCompleteView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
         queryset = visible_tasks(self.company, request.user, self.membership)
         task = get_object_or_404(queryset, pk=pk)
         try:
-            complete_task(task=task, actor=request.user, request=request)
+            # A Please Call Me task's Confirm Called dialog sends the caller's note with it.
+            complete_task(task=task, actor=request.user, note=request.POST.get('note', ''), request=request)
         except ValidationError as error:
             messages.error(request, ' '.join(error.messages))
         else:
-            messages.success(request, 'Task marked complete. The data request is resolved and the patient can see it.'
-                             if getattr(task, 'data_request', None) else 'Task marked complete.')
+            if getattr(task, 'data_request', None):
+                messages.success(request, 'Task marked complete. The data request is resolved and the patient can see it.')
+            elif getattr(task, 'callback_request', None):
+                messages.success(request, f'Call to {task.patient} confirmed. Your note is kept with the task.')
+            else:
+                messages.success(request, 'Task marked complete.')
         return _task_redirect(request, task, self.membership)
 
 

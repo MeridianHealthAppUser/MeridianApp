@@ -1,6 +1,6 @@
 {% extends 'portal/staff_page_base.html' %}{% load static workspace_ui %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/screening_builder.css' %}?v=20261127c"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261115b" defer></script><script src="{% static 'js/screening_builder.js' %}?v=20261127c" defer></script>{% endblock %}
-{% block title %}Screening questions draft | {{ company.name }} | Meridian{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/screening_builder.css' %}?v=20261130a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261128a" defer></script><script src="{% static 'js/screening_builder.js' %}?v=20261129a" defer></script>{% endblock %}
+{% block title %}Screening Setup Draft | {{ company.name }} | Meridian{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Settings' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Settings</h1><p>Settings for {{ company.name }}. Only Super Admins can change these.</p></div></header>{% page_tabs %}{% endblock %}
 {% block page_content %}
@@ -12,7 +12,7 @@
   </div>
   <div class="screening-bar__summary screening-summary" data-screening-summary>{% include 'portal/includes/screening_change_summary.html' %}</div>
   <div class="screening-bar__actions">
-    <a class="console-button console-button--secondary" href="{% url 'portal:screening-questions' %}">Back</a>
+    <a class="console-button console-button--secondary" href="{% url 'portal:screening-setup' %}">Back</a>
     <button class="console-button console-button--secondary screening-preview-open" type="button" data-preview-open data-modal-open="screening-preview-dialog" aria-haspopup="dialog">Preview</button>
     <button class="console-button console-button--secondary" type="button" data-modal-open="screening-discard-dialog" aria-haspopup="dialog">Discard</button>
     <button class="console-button console-button--primary" type="button" data-modal-open="screening-publish-dialog" aria-haspopup="dialog">Publish</button>
@@ -20,12 +20,12 @@
 </section>
 <div class="screening-editor">
   <div class="screening-editor__list">{% include 'portal/includes/screening_builder_list.html' with can_edit=True draft_id=draft.pk %}</div>
-  <div class="screening-editor__panels">{% for question in movable %}{% include 'portal/includes/screening_question_panel.html' %}{% endfor %}{% for question in fixed %}{% include 'portal/includes/screening_question_panel.html' %}{% endfor %}</div>
+  <div class="screening-editor__panels">{% for question in movable %}{% include 'portal/includes/screening_question_panel.html' %}{% endfor %}{% for question in fixed %}{% include 'portal/includes/screening_question_panel.html' %}{% endfor %}{% include 'portal/includes/screening_rules_panel.html' %}</div>
   <div class="screening-editor__preview" data-preview-pane data-device="desktop">
     <div class="screening-preview-bar">
-      <span class="screening-preview-bar__title">Patient preview</span>
+      <span class="screening-preview-bar__title">Patient Preview</span>
       <div class="screening-segmented" role="group" aria-label="Preview size">
-        <button type="button" data-preview-device="desktop" aria-pressed="true">Full width</button>
+        <button type="button" data-preview-device="desktop" aria-pressed="true">Full Width</button>
         <button type="button" data-preview-device="phone" aria-pressed="false">Phone</button>
       </div>
       <a class="screening-icon-button" href="{% url 'portal:screening-preview' draft.number %}" target="_blank" rel="noopener" title="Open the preview in a new tab"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Open the preview in a new tab</span></a>
@@ -47,17 +47,17 @@
 </dialog>
 <dialog class="app-dialog" id="screening-discard-dialog" aria-labelledby="screening-discard-title">
   <div class="app-dialog__body">
-    <h2 id="screening-discard-title">Discard this draft?</h2>
+    <h2 id="screening-discard-title">Discard This Draft?</h2>
     <p class="app-dialog__sub">Your changes to Version {{ draft.number }} are deleted. Version {{ live.number }} stays live.</p>
     <form method="post" action="{% url 'portal:screening-discard' %}" class="app-dialog__actions">{% csrf_token %}<input type="hidden" name="draft_id" value="{{ draft.pk }}">
-      <button class="console-button console-button--secondary" type="button" data-dialog-close>Keep editing</button>
-      <button class="console-button console-button--primary" type="submit">Discard draft</button>
+      <button class="console-button console-button--secondary" type="button" data-dialog-close>Keep Editing</button>
+      <button class="console-button console-button--primary" type="submit">Discard Draft</button>
     </form>
   </div>
 </dialog>
 <dialog class="app-dialog app-dialog--wide screening-preview-dialog" id="screening-preview-dialog" aria-labelledby="screening-preview-title">
   <div class="app-dialog__body">
-    <h2 id="screening-preview-title">Patient preview</h2>
+    <h2 id="screening-preview-title">Patient Preview</h2>
     <div class="screening-preview-dialog__frame" data-preview-slot></div>
     <div class="app-dialog__actions"><button class="console-button console-button--primary" type="button" data-dialog-close autofocus>Close</button></div>
   </div>

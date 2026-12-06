@@ -1,9 +1,9 @@
 {% extends 'portal/staff_page_base.html' %}
 {% load static workspace_ui %}
 
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/record_pages.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/record_pages.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
 
-{% block title %}All patients | Patient Records &amp; Messages | {{ company.name }} | Meridian{% endblock %}
+{% block title %}All Patients | Patient Records &amp; Messages | {{ company.name }} | Meridian{% endblock %}
 
 
 {% block breadcrumbs %}{% breadcrumbs 'Patient Records & Messages' %}{% endblock %}
@@ -17,7 +17,7 @@
     {% comment %}The search at the top right, as in Messages: the table follows it as you type. Filters (by clinician,
       for those who can) comes before it.{% endcomment %}
     <header class="staff-page-card__header record-directory-header">
-      <div><h2 id="patient-directory-heading">Patient directory</h2><p>{% if own_patients_only %}Your patients: the people assigned to you, and those you looked after before or are covering.{% else %}Open a record to view care activity or add a task.{% endif %}</p></div>
+      <div><h2 id="patient-directory-heading">Patient Directory</h2><p>{% if own_patients_only %}Your patients: the people assigned to you, and those you looked after before or are covering.{% else %}Open a record to view care activity or add a task.{% endif %}</p></div>
       <div class="record-directory-tools">
         {% if filter_menu %}{% include 'portal/includes/filter_menu.html' with filter_menu_class='filter-menu--compact' %}{% endif %}
         {% include 'portal/includes/conversation_search.html' with search_label='Search patients' %}
@@ -53,7 +53,7 @@
                 <td data-label="Patient">
                   <div class="patient-table__person">
                     <span class="console-patient-avatar" aria-hidden="true">{{ listed_patient.first_name|slice:":1"|upper }}{{ listed_patient.last_name|slice:":1"|upper }}</span>
-                    <span><span class="patient-table__name">{% if listed_patient.in_current_practice %}<a class="record-text-link" href="{% url 'portal:patient-detail' listed_patient.pk %}">{{ listed_patient }}</a>{% else %}{{ listed_patient }}{% endif %}{% if listed_patient.record_access_label %}<span class="console-status console-status--{% if listed_patient.record_access_label == 'Covering' %}covering{% else %}past{% endif %}" title="{% if listed_patient.record_access_label == 'Covering' %}You can read this record and write notes{% else %}Read only{% endif %}">{{ listed_patient.record_access_label }}</span>{% endif %}</span>{% if listed_patient.user %}<small>{{ listed_patient.user.email }}</small>{% endif %}</span>
+                    <span><span class="patient-table__name">{% if listed_patient.in_current_practice %}<a class="record-text-link" href="{% url 'portal:patient-detail' listed_patient.pk %}">{{ listed_patient }}</a>{% else %}{{ listed_patient }}{% endif %}{% if listed_patient.wants_call %}{% include 'portal/includes/call_request_icon.html' %}{% endif %}{% if listed_patient.record_access_label %}<span class="console-status console-status--{% if listed_patient.record_access_label == 'Covering' %}covering{% else %}past{% endif %}" title="{% if listed_patient.record_access_label == 'Covering' %}You can read this record and write notes{% else %}Read only{% endif %}">{{ listed_patient.record_access_label }}</span>{% endif %}</span>{% if listed_patient.user %}<small>{{ listed_patient.user.email }}</small>{% endif %}</span>
                   </div>
                 </td>
                 {% if multi_practice_enabled %}<td data-label="Practice"><span class="console-status">{{ listed_patient.company.name }}</span></td>{% endif %}
@@ -68,7 +68,7 @@
                 <td data-label="Record">{% if listed_patient.is_active %}<span class="console-status console-status--active">Active</span>{% else %}<span class="console-status">Inactive</span>{% endif %}</td>
                 <td class="staff-patient-table__action-cell" data-label="Action">
                   {% if listed_patient.in_current_practice %}<div class="record-directory-actions">
-                    <a class="console-button console-button--primary record-directory-open" href="{% url 'portal:patient-detail' listed_patient.pk %}">Open record<span class="sr-only"> for {{ listed_patient }}</span></a>
+                    <a class="console-button console-button--primary record-directory-open" href="{% url 'portal:patient-detail' listed_patient.pk %}">Open Record<span class="sr-only"> for {{ listed_patient }}</span></a>
                   </div>{% else %}
                     <form class="record-directory-switch" method="post" action="{% url 'portal:activate-company' listed_patient.company.slug %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'portal:patient-list' %}"><button class="console-button console-button--quiet" type="submit">Switch to {{ listed_patient.company.name }}</button></form>
                   {% endif %}

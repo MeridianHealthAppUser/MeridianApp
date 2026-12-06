@@ -1,4 +1,5 @@
-/* Settings > Screening questions editor (templates/portal/screening_draft.html). Without scripts every panel is a plain
+/* Settings > Screening Setup editor (templates/portal/screening_draft.html). Each answer's outcome (continue, review,
+   decline) is its [data-option-outcome] list; the Screening Rules panel (key 'rules') saves like a question. Without scripts every panel is a plain
    form and the list a set of links, so the page still works. With them: picking a row shows its panel, typing in a
    panel autosaves it (600 ms after the last keystroke; the draft bar shows Saving… / Saved), Move up / Move down and
    dragging reorder the list (rows slide into place), and the patient preview reloads after each save, scrolled to the
@@ -164,7 +165,7 @@
       const value = row.querySelector('[data-option-value]').value;
       const item = {
         label: row.querySelector('[data-option-label]').value,
-        flag: row.querySelector('[data-option-flag]').checked,
+        outcome: row.querySelector('[data-option-outcome]')?.value || 'continue',
         reason: row.querySelector('[data-option-reason]').value,
       };
       return value ? { value, ...item } : item;
@@ -173,7 +174,14 @@
   function syncPanel(form) {
     const type = form.elements.answer_type?.value;
     const fieldset = form.querySelector('[data-screening-options]');
-    if (fieldset) {
+    const outcomeOf = row => row.querySelector('[data-option-outcome]')?.value || 'continue';
+    if (fieldset && fieldset.hasAttribute('data-fixed-answers')) {
+      // A core question's answers are fixed: only what each leads to changes.
+      optionRows(form).forEach(row => {
+        row.classList.toggle('is-flagged', outcomeOf(row) !== 'continue');
+        row.classList.toggle('is-declined', outcomeOf(row) === 'decline');
+      });
+    } else if (fieldset) {
       fieldset.hidden = !(CHOICE.includes(type) || type === 'yes_no');
       const fixed = type === 'yes_no';
       const items = optionRows(form);
@@ -184,7 +192,10 @@
         remove.hidden = fixed;
         remove.disabled = !fixed && items.length <= 2;
       });
-      items.forEach(row => row.classList.toggle('is-flagged', row.querySelector('[data-option-flag]').checked));
+      items.forEach(row => {
+        row.classList.toggle('is-flagged', outcomeOf(row) !== 'continue');
+        row.classList.toggle('is-declined', outcomeOf(row) === 'decline');
+      });
     }
     const number = form.querySelector('.screening-number');
     if (number) number.hidden = type !== 'number';
@@ -243,8 +254,8 @@
         if (name === 'options') {
           const items = optionRows(form);
           let target = null;
-          if (message.startsWith('Say why')) {
-            const found = items.find(row => message.includes(`“${row.querySelector('[data-option-label]').value.trim()}”`) && row.querySelector('[data-option-flag]').checked);
+          if (message.startsWith('Give the reason')) {
+            const found = items.find(row => message.includes(`“${row.querySelector('[data-option-label]').value.trim()}”`) && row.querySelector('[data-option-outcome]')?.value !== 'continue');
             target = found?.querySelector('[data-option-reason]');
           } else if (message.startsWith('Every answer needs a label')) {
             target = items.find(row => !row.querySelector('[data-option-label]').value.trim())?.querySelector('[data-option-label]');
@@ -314,7 +325,7 @@
           if (fresh) { row.replaceWith(fresh); prepareRows(); }
         }
         const heading = form.querySelector('h3');
-        if (heading) heading.textContent = form.elements.label.value;
+        if (heading && form.elements.label) heading.textContent = form.elements.label.value;
         showSummary(data.summary_html);
         setStatus('Saved');
         previewKey = key;
@@ -415,10 +426,10 @@
       if (type === 'yes_no') setYesNo(form);
       if (CHOICE.includes(type)) while (optionRows(form).length < 2) addOption(form);
       syncPanel(form);
-    } else if (event.target.matches('[data-option-flag]')) {
+    } else if (event.target.matches('[data-option-outcome]')) {
       syncPanel(form);
-      // A flag needs its reason: go straight to it.
-      if (event.target.checked) event.target.closest('[data-option-row]')?.querySelector('[data-option-reason]')?.focus();
+      // A review or a decline needs its reason: go straight to it.
+      if (event.target.value !== 'continue') event.target.closest('[data-option-row]')?.querySelector('[data-option-reason]')?.focus();
     }
     schedule(form);
   });

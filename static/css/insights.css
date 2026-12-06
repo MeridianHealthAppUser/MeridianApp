@@ -128,7 +128,12 @@
 /* Older signup years dashed, then dotted, as well as lighter. */
 .insight-tone--seq-2 .insight-line { stroke-dasharray: 7 4; }
 .insight-tone--seq-1 .insight-line { stroke-dasharray: 2 4; }
-.insights-figures__scroll { max-height: min(60vh, 32rem); }
+.insights-figures__scroll { border: 1px solid var(--console-line, var(--c-d2e2e8)); border-radius: .75rem; max-height: min(60vh, 32rem); }
+.insights-figures tbody tr:last-child > * { border-bottom: 0; } /* The frame's own border closes the table. */
+/* Each heading sits centred over its column's boxes (James, 3 Dec 2026); the numbers stay right-aligned inside them. */
+.insights-figures .insights-table thead th:not(:first-child), .insights-figures .insights-table td { text-align: center; }
+/* Room between the table's last row and Cancel / Save Figures (James, 3 Dec 2026). */
+.insights-figures .app-dialog__actions { margin-top: 1.25rem; }
 .insights-figures input { background: var(--c-ffffff); border: 1px solid var(--console-line, var(--c-d2e2e8)); border-radius: .45rem; box-sizing: border-box; color: var(--console-ink, var(--c-1d4a5e)); font: inherit; max-width: 5.5rem; min-height: 0; padding: .3rem .45rem; text-align: right; width: 100%; }
 .insights-figures input:focus { border-color: var(--console-teal, var(--c-1d4a5f)); box-shadow: 0 0 0 3px var(--c-1d4a5f-120); outline: none; }
 .app-dialog--wide { max-width: min(56rem, calc(100vw - 2rem)); width: 100%; }

@@ -42,7 +42,7 @@ class SinglePracticeSurfacesTests(TestCase):
             'practice': self.company.pk, 'submission_token': response.context['form']['submission_token'].value(),
             'first_name': 'Enquiry', 'last_name': 'Example', 'email': 'enquiry@example.test',
             'phone': '0824617730', 'id_number': 'DEMO-INTAKE', 'height_cm': '168', 'weight_kg': '94',
-            'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no',
+            'age': '34', 'goal_weight_kg': '75', 'gender': 'female', 'adult': 'yes', 'weight_related_condition': 'no', 'pregnancy': 'no',
             'thyroid_history': 'no', 'pancreatitis': 'no', 'service_consent': 'on',
             'health_context': 'No regular medication or known allergies.',
         }
@@ -172,7 +172,7 @@ class SinglePracticeSurfacesTests(TestCase):
     @override_settings(MULTI_PRACTICE_ENABLED=True)
     def test_switches_and_public_selection_can_be_restored_without_data_changes(self):
         response = self.client.get(reverse('portal:questionnaire'))
-        self.assertContains(response, 'Choose your practice')
+        self.assertContains(response, 'Choose Your Practice')
         self.assertContains(response, self.other.name)
         self.client.force_login(self.staff)
         response = self.client.get(reverse('accounts:profile'))

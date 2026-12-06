@@ -4,7 +4,7 @@
     <h3>{{ entry.title }}</h3>
     {% if entry.actor %}<p class="record-timeline__actor">{{ entry.actor }}{% if entry.signed_at %} · Signed {{ entry.signed_at|date:"j M Y · H:i" }}{% endif %}</p>{% endif %}
     {% if entry.detail %}<p class="record-timeline__detail">{{ entry.detail }}</p>{% endif %}
-    {% if entry.answers %}<details class="record-profile"><summary>Read this version of the self-reported history</summary><dl>{% for answer in entry.answers %}<dt>{{ answer.label }}</dt><dd>{{ answer.answer }}</dd>{% endfor %}</dl></details>{% endif %}
+    {% if entry.answers %}<details class="record-profile"><summary>Read This Version of the Self-Reported History</summary><dl>{% for answer in entry.answers %}<dt>{{ answer.label }}</dt><dd>{{ answer.answer }}</dd>{% endfor %}</dl></details>{% endif %}
     {% if entry.url %}<a class="record-text-link" href="{{ entry.url }}">Open entry <span aria-hidden="true">→</span></a>{% endif %}
   </li>
 {% empty %}<li class="staff-empty-state" data-timeline-empty><p>No entries match this record scope and date range.</p></li>{% endfor %}{% endtimezone %}

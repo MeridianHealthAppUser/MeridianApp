@@ -23,6 +23,28 @@
     if (box.scrollHeight > box.clientHeight) box.style.height = `${Math.min(box.scrollHeight + box.offsetHeight - box.clientHeight, 192)}px`;
   });
 
+  // On a phone an open conversation fills the screen from under the top bar to just above the bottom bar, and its
+  // messages scroll inside it (patient_mobile.css; James, 3 Dec 2026). This works out that height exactly, again when
+  // the screen turns, and keeps the newest message in view.
+  const phoneLayout = window.matchMedia('(max-width: 52rem)');
+  function fitConversation(first) {
+    const inbox = document.querySelector('.patient-messages-page--thread .patient-inbox');
+    if (!inbox) return;
+    if (!phoneLayout.matches) {
+      inbox.style.removeProperty('--patient-thread-height');
+      return;
+    }
+    const messages = inbox.querySelector('.patient-conversation-messages');
+    const atBottom = messages && messages.scrollHeight - messages.clientHeight - messages.scrollTop < 70;
+    const bar = document.querySelector('.patient-navigation');
+    const barTop = bar && getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : window.innerHeight;
+    const top = inbox.getBoundingClientRect().top + window.scrollY;
+    inbox.style.setProperty('--patient-thread-height', `${Math.max(256, Math.floor(barTop - top - 12))}px`);
+    if (messages && (first ? messages.dataset.liveHistory !== 'older' : atBottom)) messages.scrollTop = messages.scrollHeight;
+  }
+  listen(window, 'resize', () => fitConversation(false));
+  listen(window, 'load', () => fitConversation(false));
+
   // Weight charts (patient_weight_chart.html): a tap, drag or hover shows the nearest check-in's weight and date above
   // its dot; with the chart focused, the arrow keys step through them. Tapping elsewhere or Escape puts it away.
   const chartReading = new WeakMap();
@@ -104,6 +126,7 @@
   });
 
   function onLoad() {
+    fitConversation(true);
     if (location.hash === '#weight-log') openWeightLog(false);
     // Subject suggestions only do something with this script, so they start hidden.
     document.querySelectorAll('[data-subject-chips]').forEach((row) => { row.hidden = false; });

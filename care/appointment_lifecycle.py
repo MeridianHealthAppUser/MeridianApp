@@ -10,8 +10,9 @@ from django.utils import timezone
 
 from practices.models import Company, CompanyMembership, Patient
 from practices.tenancy import require_enabled_company
-from .models import Appointment, AppointmentProposal, AvailabilitySlot, ClinicalEncounter, PatientEvent
+from .models import Appointment, AppointmentProposal, AvailabilitySlot, ClinicalEncounter, LateFollowUpChange, PatientEvent
 from .notifications import queue as notify
+from .patient_care import is_late_follow_up, late_change_note, record_late_follow_up_change
 from .scheduling import ensure_clinician_available, ensure_patient_available
 from .services import record_audit
 
@@ -70,11 +71,14 @@ def book_staff_appointment(*, company, patient, actor, clinician, starts_at, dur
 
 @transaction.atomic
 def reschedule_appointment(*, appointment, actor, starts_at, expected_updated, appointment_type=None, duration_minutes=None,
-                           request=None):
+                           asked_by_patient=None, request=None):
     """Edit a booked appointment: a new time with the same clinician, and if needed another type or length (19 Nov 2026;
     not given, they stay as they are). Practice administrators and Super Admins edit any; a doctor their own. A new time
     or length is checked like a booking, a new time starts the reminder again, and the patient and clinician are
-    emailed (the clinician unless they made the change themselves): "moved" for a new time, else "changed"."""
+    emailed (the clinician unless they made the change themselves): "moved" for a new time, else "changed".
+
+    Moving a follow-up less than 24 hours before it needs asked_by_patient (James, 3 Dec 2026): True when the patient
+    asked for it, which uses that month's follow-up (LateFollowUpChange); False when the practice moves it."""
     original = Appointment.objects.select_related('patient').get(pk=appointment.pk, company_id=appointment.company_id)
     user_ids = {actor.pk, original.clinician_id}
     if original.patient.user_id:
@@ -110,6 +114,10 @@ def reschedule_appointment(*, appointment, actor, starts_at, expected_updated, a
     retyped = kind != appointment.appointment_type
     if not (moved or resized or retyped):
         raise ValidationError('Change the time, type or length first.')
+    late_move = moved and is_late_follow_up(appointment)
+    if late_move and asked_by_patient not in (True, False):
+        raise ValidationError('This follow-up is less than 24 hours away: say who asked for the change.')
+    late_for_patient = late_move and asked_by_patient is True
     # Only a new time or length has to fit the diaries; another type alone keeps the time it has.
     if (moved or resized) and starts_at <= timezone.now():
         raise ValidationError('Choose a future appointment time.')
@@ -142,12 +150,18 @@ def reschedule_appointment(*, appointment, actor, starts_at, expected_updated, a
     detail = f'{previous[2]} moved from {when(previous[0])} to {when(starts_at)}' if moved else f'{previous[2]} changed'
     if retyped or resized:
         detail += f'; now {appointment.get_appointment_type_display()}, {length} minutes'
+    detail += '.'
+    if late_for_patient:
+        record_late_follow_up_change(appointment, kind=LateFollowUpChange.Kind.MOVED, starts_at=previous[0], actor=actor)
+        detail += f' Moved at the patient’s request {late_change_note(previous[0])}'
     PatientEvent.objects.create(company=appointment.company, patient=appointment.patient, category='appointment',
-        title='Appointment moved' if moved else 'Appointment changed', detail=f'{detail}.',
+        title='Appointment moved' if moved else 'Appointment changed', detail=detail,
         source_type=appointment._meta.label_lower, source_id=str(appointment.pk))
     metadata = {}
     if moved:
         metadata.update({'from': previous[0].isoformat(), 'to': starts_at.isoformat()})
+    if late_move:
+        metadata['asked_by'] = 'patient' if late_for_patient else 'practice'
     if retyped:
         metadata.update({'type_from': previous[1], 'type_to': kind})
     if resized:
@@ -201,18 +215,26 @@ def change_appointment_status(*, appointment, actor, status, expected_updated, c
     reason = reason.strip() if isinstance(reason, str) else ''
     if len(reason) > 500 or (status == 'cancelled' and not reason):
         raise ValidationError('Give a cancellation reason, up to 500 characters, that the patient can see.')
+    # A patient cancelling their own follow-up less than 24 hours before it uses that month's follow-up (James,
+    # 3 Dec 2026). The practice cancelling one doesn't.
+    late_for_patient = patient_portal and status == 'cancelled' and is_late_follow_up(appointment)
     appointment.status = status
     if status == 'cancelled':
         appointment.cancellation_reason = reason
     appointment.save(update_fields=('status', 'cancellation_reason', 'updated_at'))
+    if late_for_patient:
+        record_late_follow_up_change(appointment, kind=LateFollowUpChange.Kind.CANCELLED, starts_at=appointment.starts_at, actor=actor)
     AppointmentProposal.objects.for_company(appointment.company).filter(appointment=appointment, status='pending').update(status='superseded', responded_by=actor, responded_at=timezone.now(), updated_at=timezone.now())
     if status in ('cancelled', 'no_show'):
         AvailabilitySlot.objects.for_company(appointment.company).filter(appointment=appointment).update(appointment=None, is_booked=False, updated_at=timezone.now())
     PatientEvent.objects.create(company=appointment.company, patient=appointment.patient, category='appointment',
         title=f'Appointment {appointment.get_status_display().lower()}',
-        detail=f'{timezone.localtime(appointment.starts_at):%d %B %Y at %H:%M}.' + (f' {reason}' if reason else ''),
+        detail=f'{timezone.localtime(appointment.starts_at):%d %B %Y at %H:%M}.' + (f' {reason}' if reason else '')
+               + (f'{"" if reason.endswith((".", "!", "?")) else "."} Cancelled by the patient '
+                  f'{late_change_note(appointment.starts_at)}' if late_for_patient else ''),
         source_type=appointment._meta.label_lower, source_id=str(appointment.pk))
-    record_audit(company=appointment.company, actor=actor, patient=appointment.patient, action='appointment.status_changed', target=appointment, request=request, metadata={'from': 'booked', 'to': status})
+    record_audit(company=appointment.company, actor=actor, patient=appointment.patient, action='appointment.status_changed', target=appointment, request=request,
+                 metadata={'from': 'booked', 'to': status, **({'late_follow_up': True} if late_for_patient else {})})
     if status == 'cancelled':
         notify('appointment_cancelled', appointment.pk, actor.pk)
     return appointment

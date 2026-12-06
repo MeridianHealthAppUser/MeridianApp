@@ -2,12 +2,12 @@
 {# tests on the Overview's card or in the Blood results tab's dialog; sending goes back to the tab it came from. #}
 {% if can_request_bloods and not pathcare_blocked %}
   <dialog class="record-dialog record-dialog--wide" id="record-bloods-dialog" aria-labelledby="record-bloods-title"{% if open_dialog == 'bloods' %} open{% endif %}>
-    <h2 id="record-bloods-title">Request blood tests</h2>
+    <h2 id="record-bloods-title">Request Blood Tests</h2>
     <p class="record-dialog__sub">{{ patient }} &middot; PathCare clinical request form</p>
     <div class="record-bloods-preview">
       <div class="record-bloods-preview__form">
         <iframe name="record-bloods-frame" class="record-bloods-frame" title="The filled PathCare form" data-bloods-frame></iframe>
-        <button class="console-button console-button--secondary record-bloods-open" type="submit" form="record-bloods-preview-form" formtarget="_blank"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="m20 4-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Open the filled form in a new tab</button>
+        <button class="console-button console-button--secondary record-bloods-open" type="submit" form="record-bloods-preview-form" formtarget="_blank"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="m20 4-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Open the Filled Form in a New Tab</button>
       </div>
       <dl class="record-rows">
         {% for row in pathcare_summary %}<div><dt>{{ row.label }}</dt><dd{% if row.missing %} class="is-rose"{% endif %}>{% if row.missing %}Missing{% else %}{{ row.value }}{% endif %}</dd></div>{% endfor %}
@@ -35,7 +35,7 @@
           <input type="date" id="record-bloods-due" name="due_on" min="{% now 'Y-m-d' %}" value="{{ bloods_due_on|default:'' }}">
         </div>
         <div class="record-bloods-next">
-          <h3 class="record-card__subhead">What happens next</h3>
+          <h3 class="record-card__subhead">What Happens Next</h3>
           <p class="record-dialog__help">The patient gets a task on My Tasks to mark the tests Done once they’ve had them, and you then get a task to review them.</p>
           <p class="record-dialog__help">Setting ‘Required by’ will pause the subscription and shipping if the tests haven’t been done and reviewed by you a week after that date, until you mark them Reviewed. The patient is emailed about this on the ‘Required by’ date.</p>
           <p class="record-dialog__help">Subscription and shipping will be unaffected if ‘Required by’ is left blank.</p>

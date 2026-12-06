@@ -36,7 +36,7 @@ class TaskEditorView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
     def render_form(self, form, task):
         context = {
             'company': self.company, 'active_membership': self.membership, 'nav_section': 'tasks',
-            'page_title': 'Edit task' if task else 'Create task', 'task': task, 'form': form,
+            'page_title': 'Edit Task' if task else 'Create Task', 'task': task, 'form': form,
             'workflow_context': self.request.POST.get('workflow_context', '') if self.request.method == 'POST' else make_workflow_context(self.request, self.company, 'task-editor', task),
         }
         context.update(patient_action_context(self, task.patient if task and task.patient_id else None, 'tasks',

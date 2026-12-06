@@ -1,0 +1,16 @@
+{% comment %}
+  Confirm Called for a patient's Please Call Me task (James, 5 Dec 2026): their number, an optional note, then the task
+  is done and the call is recorded on their request, with the note. The parent passes `task` (from
+  attach_clinical_task_links, so task.call_phone is set) and `next`; it opens from a button with
+  data-modal-open="call-task-{{ task.pk }}", and the page loads dialogs.css, dialogs.js and call_request.css.
+{% endcomment %}
+<dialog class="app-dialog" id="call-task-{{ task.pk }}" aria-labelledby="call-task-{{ task.pk }}-title">
+  <div class="app-dialog__body">
+    <h2 id="call-task-{{ task.pk }}-title">Confirm Called</h2>
+    <p class="app-dialog__sub">{{ task.patient }} asked for a call{% if task.call_phone %} on <a class="call-task-phone" href="tel:{{ task.call_phone|cut:' ' }}">{{ task.call_phone }}</a>{% endif %}. Confirming completes the task, and your note is kept with it.</p>
+    <form class="console-form" method="post" action="{% url 'portal:task-complete' task.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+      <div class="console-form__field"><label for="call-task-{{ task.pk }}-note">Note (optional)</label><textarea id="call-task-{{ task.pk }}-note" name="note" rows="3" maxlength="1000" placeholder="For example: answered questions before the first consultation"></textarea></div>
+      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit">Confirm Called</button></div>
+    </form>
+  </div>
+</dialog>

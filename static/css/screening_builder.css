@@ -1,4 +1,4 @@
-/* Settings > Screening questions.
+/* Settings > Screening Setup.
    Draft bar: a floating, translucent toolbar under the Settings tabs, with the save state and the actions.
    Editor: three panes. The questions (fixed width), the selected question (flexible), and a large live patient
    preview that takes the rest of the width and the height of the window. Corners are concentric (inner radius =
@@ -65,6 +65,8 @@
 .screening-row__label { -webkit-box-orient: vertical; color: var(--console-ink); display: -webkit-box; font-size: .84rem; font-weight: 650; grid-area: label; letter-spacing: -.005em; line-height: 1.3; -webkit-line-clamp: 2; overflow: hidden; }
 .screening-row__meta { align-items: center; display: flex; flex-wrap: wrap; gap: .3rem .4rem; grid-area: meta; min-width: 0; }
 .screening-row__type { color: var(--console-muted); font-size: .7rem; font-weight: 600; white-space: nowrap; }
+/* Screening Rules: a line a rule, wrapping inside the card. */
+.screening-row__rule { flex-basis: 100%; line-height: 1.4; min-width: 0; white-space: normal; }
 /* Row actions float over the row's lower right on hover or keyboard focus, so labels and tags keep the full width. */
 .screening-row__actions { align-items: center; background: linear-gradient(to right, transparent, var(--sq-row-bg) 1.1rem); border-radius: 0 .7rem .7rem 0; bottom: .3rem; display: flex; gap: .1rem; grid-area: actions; opacity: 0; padding-left: 1.4rem; pointer-events: none; position: absolute; right: .35rem; transition: opacity .15s ease; }
 .screening-row:is(:hover, :focus-within) .screening-row__actions { opacity: 1; pointer-events: auto; }
@@ -82,6 +84,8 @@
 .screening-tag--custom { background: var(--c-efe8fa); color: var(--c-54337f); }
 .screening-tag--lock { background: var(--c-eef3f5); color: var(--c-4d6c7b); }
 .screening-tag--flag { background: var(--c-fff6e4); color: var(--c-7a5410); }
+/* An answer that declines the person (Screening Setup outcomes, 28 Nov 2026). */
+.screening-tag--decline { background: var(--c-fff3f1); color: var(--console-red); }
 
 .screening-icon-button { align-items: center; background: transparent; border: 0; border-radius: .55rem; color: var(--c-4d6c7b); cursor: pointer; display: inline-flex; flex: 0 0 auto; height: 1.85rem; justify-content: center; padding: 0; text-decoration: none; transition: background-color .14s ease, color .14s ease, transform .1s ease-out; width: 1.85rem; }
 .screening-icon-button svg { height: 1rem; width: 1rem; }
@@ -123,16 +127,20 @@
 .console-form .screening-switch input:checked::after { transform: translateX(1.15rem); }
 .console-form .screening-switch input:focus-visible { box-shadow: 0 0 0 3px var(--c-1d4a5f-120); outline: none; }
 
-/* Answers: one light card each; the reason appears only once the answer is flagged */
+/* Answers: one light card each, with what it leads to; the reason appears once it needs a review or declines */
 .console-form .screening-options { border: 0; display: grid; gap: .5rem; margin: 0; min-width: 0; padding: 0; }
 .screening-options > legend { color: var(--console-ink); font-size: .73rem; font-weight: 750; margin: 0 0 .5rem; padding: 0; }
 .screening-option { background: var(--c-f7fbfc); border: 1px solid var(--console-line); border-radius: .85rem; display: grid; gap: .45rem; padding: .55rem; transition: border-color .15s ease, background-color .15s ease; }
 .screening-option.is-flagged { background: var(--c-ffffff); border-color: color-mix(in srgb, var(--c-b4540a) 40%, var(--console-line)); }
 .screening-option__main { align-items: center; display: grid; gap: .35rem; grid-template-columns: minmax(0, 1fr) auto; }
 .screening-option__main > .screening-field-error { grid-column: 1 / -1; order: 3; }
-.console-form .screening-option__flag { align-items: center; border-radius: 999px; color: var(--c-4d6c7b); cursor: pointer; display: inline-flex; font-size: .72rem; font-weight: 650; gap: .4rem; justify-self: start; padding: .2rem .55rem .2rem .4rem; transition: background-color .15s ease, color .15s ease; }
-.console-form .screening-option__flag input { accent-color: var(--c-b4540a); height: 1rem; margin: 0; padding: 0; width: 1rem; }
-.screening-option.is-flagged .screening-option__flag { background: var(--c-fff6e4); color: var(--c-7a5410); }
+.screening-option.is-declined { border-color: color-mix(in srgb, var(--console-red) 45%, var(--console-line)); }
+.console-form .screening-option__outcome { justify-self: start; }
+.console-form .screening-option__outcome select { font-size: .76rem; font-weight: 650; min-height: 0; padding: .3rem 2rem .3rem .6rem; width: auto; }
+.screening-option.is-flagged .screening-option__outcome select { background-color: var(--c-fff6e4); color: var(--c-7a5410); }
+.screening-option.is-declined .screening-option__outcome select { background-color: var(--c-fff3f1); color: var(--console-red); }
+/* A core question's answers are fixed: their wording reads as text, not a field. */
+.console-form .screening-option__fixed { background: transparent; border-color: transparent; box-shadow: none; font-weight: 650; padding-left: .2rem; }
 .screening-option__reason { display: grid; gap: .3rem; }
 .screening-editor.is-live .screening-option:not(.is-flagged) .screening-option__reason { display: none; }
 .screening-option__reason .helptext { color: var(--console-muted); font-size: .7rem; }

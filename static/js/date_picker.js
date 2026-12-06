@@ -174,7 +174,7 @@
       foot.append(clear);
     }
     const now = button('date-picker__action');
-    now.textContent = kind === 'month' ? 'This month' : 'Today';
+    now.textContent = kind === 'month' ? 'This Month' : 'Today';
     now.dataset.action = 'today';
     foot.append(now);
     panel.append(bar, body, foot);

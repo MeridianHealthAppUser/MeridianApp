@@ -21,6 +21,7 @@ from django.views.decorators.cache import never_cache
 from care.activity_reports import (PERIOD_DAY, csv_filename, csv_text, current_period, latest_period, period_label,
                                    rate_phrases, report_doctors, report_totals, send_activity_report, settings_for)
 from care.billing import money
+from care.emails import email_list
 from care.models import ActivityReport, DoctorActivityStatement, PracticeSettings
 from care.reporting import (ACTIVITIES, approve_activity_statement, create_activity_statement, explicit_rates,
                             period_bounds, practice_rates, refresh_activity_statement, reporting_today)
@@ -71,12 +72,19 @@ class ActivityReportSettingsForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['activity_report_email'].label = 'Send the report to'
-        self.fields['activity_report_email'].help_text = 'Emailed on the 25th of each month. Leave blank to stop it.'
+        field = self.fields['activity_report_email']
+        field.label = 'Send the report to'
+        field.help_text = 'Emailed on the 25th of each month. To send it to more than one person, separate the addresses with commas. Leave blank to stop it.'
+        # An email keyboard on phones, and the browser checks each comma-separated address.
+        field.widget = forms.EmailInput(attrs={'multiple': True, 'maxlength': field.max_length, 'autocomplete': 'off'})
         for name in self.Meta.fields[1:]:
             # As statements take them (care.reporting.explicit_rates): whole Rand and cents, up to R100 000.
             self.fields[name].validators.append(MaxValueValidator(Decimal('100000')))
             self.fields[name].widget.attrs.update(min='0', max='100000', step='0.01')
+
+    def clean_activity_report_email(self):
+        # Stored as "a@x.co.za, b@y.co.za" whatever separated them; the model checks each address.
+        return ', '.join(email_list(self.cleaned_data['activity_report_email']))
 
 
 class StatementActionForm(forms.Form):
@@ -244,7 +252,7 @@ class ActivityReportDetailView(StatementView):
             response['X-Content-Type-Options'] = 'nosniff'
             return response
         return render(request, 'portal/reporting_statement_report.html', self.context(
-            report=report, doctors=doctors, totals=report_totals(doctors), rates=rate_phrases(report.rates),
+            report=report, doctors=doctors, totals=report_totals(doctors),
             period=period_label(report.period_start, report.period_end), total=money(report.total)))
 
 

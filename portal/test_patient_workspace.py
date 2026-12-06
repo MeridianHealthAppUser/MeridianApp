@@ -16,7 +16,9 @@ from .patient_workspace import TABS, workspace_tab_context
 
 # The tabs a doctor in the Clinician role sees on their own patient's record.
 # Treatment since 26 Nov 2026 (James): the patient's subscriptions and non-prescription orders.
-DOCTOR_TABS = [('overview', 'Overview'), ('blood-tests', 'Blood results'), ('messages', 'Messages'), ('treatment', 'Treatment')]
+# James, 29 Nov 2026: doctors see Appointments and Consultations too.
+DOCTOR_TABS = [('overview', 'Overview'), ('appointments', 'Appointments'), ('consultations', 'Consultations'),
+               ('blood-tests', 'Blood Results'), ('messages', 'Messages'), ('treatment', 'Treatment')]
 
 
 @override_settings(MULTI_PRACTICE_ENABLED=True)
@@ -83,7 +85,7 @@ class PatientWorkspaceTests(TestCase):
         self.assertContains(response, 'RECORDED_BLOOD_RESULT')
         self.assertContains(response, f'<form method="post" action="{reverse("portal:patient-note-create", args=[self.patient.pk])}">')
         self.assertContains(response, '<input type="hidden" name="return_to" value="overview">')
-        self.assertContains(self.page('messages'), 'Choose a conversation')
+        self.assertContains(self.page('messages'), 'Choose a Conversation')
         incoming.refresh_from_db()
         self.assertIsNone(incoming.staff_read_at)
         opened = self.page('messages', thread=incoming.thread_id)
@@ -157,7 +159,7 @@ class PatientWorkspaceTests(TestCase):
     def test_add_note_is_a_button_that_opens_the_note_form_in_a_modal(self):
         self.login_doctor_super_admin()
         response = self.page('notes')
-        self.assertContains(response, f'href="{self.path()}?tab=notes&amp;update=note" data-modal-open="add-note" aria-haspopup="dialog">Add note</a>')
+        self.assertContains(response, f'href="{self.path()}?tab=notes&amp;update=note" data-modal-open="add-note" aria-haspopup="dialog">Add Note</a>')
         self.assertContains(response, '<dialog class="app-dialog" id="add-note" aria-labelledby="add-note-title">')
         self.assertContains(response, '<legend>Free-form tags</legend>')
         self.assertContains(response, 'js/dialogs.js')
@@ -173,17 +175,29 @@ class PatientWorkspaceTests(TestCase):
         self.login_doctor_super_admin()
         response = self.page('tasks')
         html = response.content.decode()
-        button = f'href="{self.path()}?tab=tasks&amp;update=task" data-modal-open="create-task" aria-haspopup="dialog">Create task</a>'
+        button = f'href="{self.path()}?tab=tasks&amp;update=task" data-modal-open="create-task" aria-haspopup="dialog">Create Task</a>'
         self.assertContains(response, button)
         self.assertLess(html.index('data-filter-menu'), html.index(button))
         self.assertContains(response, '<dialog class="app-dialog" id="create-task" aria-labelledby="create-task-title">')
-        self.assertNotContains(response, '<summary>Create a task for this patient</summary>')
+        self.assertNotContains(response, '<summary>Create a Task for This Patient</summary>')
         opened = 'id="create-task" aria-labelledby="create-task-title" open>'
         self.assertContains(self.page('tasks', update='task'), opened)
         failed = self.client.post(reverse('portal:patient-task-create', args=[self.patient.pk]),
                                   {'patient': self.patient.pk, 'title': '', 'description': 'Kept draft', 'priority': 'high'})
         self.assertContains(failed, opened)
         self.assertContains(failed, 'Kept draft')
+
+    def test_task_status_is_a_tag_and_done_reads_complete(self):
+        # James, 5 Dec 2026: the Tasks tab's Status column is a coloured tag; Done shows as a green "Complete".
+        for status, title in (('open', 'Open one'), ('in_progress', 'Busy one'), ('done', 'Finished one'), ('cancelled', 'Dropped one')):
+            ClinicalTask.objects.create(company=self.company, patient=self.patient, title=title, status=status, assigned_to=self.doctor)
+        self.login_doctor_super_admin()
+        response = self.page('tasks')
+        for status, label in (('open', 'Open'), ('in_progress', 'In progress'), ('done', 'Complete'), ('cancelled', 'Cancelled')):
+            self.assertContains(response, f'<span class="console-status task-status task-status--{status}">{label}</span>')
+        self.assertNotContains(response, '<td data-label="Status">Done</td>')
+        self.assertContains(response, '<input type="checkbox" name="status" value="done"><span>Complete</span>', html=False)
+        self.assertEqual([task.title for task in self.page('tasks', status='done').context['rows']], ['Finished one'])
 
     def test_history_filters_are_in_the_filters_menu(self):
         self.login_doctor_super_admin()
@@ -196,7 +210,7 @@ class PatientWorkspaceTests(TestCase):
         response = self.page('history', category='clinical', date_from='2026-01-01')
         self.assertContains(response, '<input type="radio" name="category" value="clinical" checked>')
         self.assertContains(response, '<span class="filter-menu__badge">2<span class="sr-only"> applied</span></span>')
-        self.assertContains(response, f'<a class="filter-menu__clear" href="{self.path()}?tab=history">Clear all</a>')
+        self.assertContains(response, f'<a class="filter-menu__clear" href="{self.path()}?tab=history">Clear All</a>')
         # A wrong range opens the menu with the error, and shows no timeline.
         response = self.page('history', date_from='2026-02-01', date_to='2026-01-01')
         self.assertContains(response, '<details class="filter-menu" data-filter-menu open>')
@@ -221,13 +235,14 @@ class PatientWorkspaceTests(TestCase):
                 if route != 'patient-appointment-create':
                     self.assertContains(response, expected)
                 self.assertNotContains(response, 'record-action-grid')
-        # A doctor doesn't see the Tasks, Notes or Appointments tabs, so those forms come back on the Overview.
+        # A doctor doesn't see the Tasks or Notes tabs, so those forms come back on the Overview; Appointments and
+        # Messages are theirs.
         self.login(self.doctor)
         for route, tab, data, _ in forms:
             with self.subTest(doctor_route=route):
                 response = self.client.post(reverse(f'portal:{route}', args=[self.patient.pk]), data)
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.context['workspace_tab'], 'messages' if tab == 'messages' else 'overview')
+                self.assertEqual(response.context['workspace_tab'], tab if tab in ('messages', 'appointments') else 'overview')
         incoming.refresh_from_db()
         self.assertIsNone(incoming.read_at)
 

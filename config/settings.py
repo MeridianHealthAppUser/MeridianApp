@@ -119,6 +119,8 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # A login made at booking chooses its password before anything else (1 Dec 2026).
+    'accounts.middleware.FirstPasswordMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'portal.page_navigation.PageNavigationMiddleware',
@@ -155,9 +157,13 @@ PAGE_NAVIGATION_ENABLED = os.getenv('PAGE_NAVIGATION_ENABLED', 'true').lower() =
 VIDEO_ENABLED = os.getenv('VIDEO_ENABLED', 'true').lower() == 'true'
 REDIS_URL = os.getenv('REDIS_URL', '')
 VIDEO_REDIS_URL = os.getenv('VIDEO_REDIS_URL', '').strip() or REDIS_URL
+# channels_redis waits up to 5s on BZPOPMIN for each message. The read timeout
+# must be longer, or idle sockets fail with "Timeout reading from ...".
+# redis-py 8 defaults it to exactly 5s.
 CHANNEL_LAYERS = {'default': (
     {'BACKEND': 'channels_redis.core.RedisChannelLayer', 'CONFIG': {
-        'hosts': [VIDEO_REDIS_URL], 'prefix': 'meridian-channels', 'expiry': 30,
+        'hosts': [{'address': VIDEO_REDIS_URL, 'socket_timeout': 15}],
+        'prefix': 'meridian-channels', 'expiry': 30,
     }} if VIDEO_REDIS_URL else {'BACKEND': 'channels.layers.InMemoryChannelLayer'}
 )}
 VIDEO_JOIN_EARLY_MINUTES = 15
@@ -230,6 +236,21 @@ AUTH_USER_MODEL = 'accounts.User'
 LOGIN_URL = 'accounts:login'
 
 TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
+
+# Live logging (go-live review, 3 Dec 2026): with debug off, every warning and error goes to stderr with its time,
+# level and source, which DigitalOcean keeps as each component's runtime logs: page crashes with their traceback,
+# 4xx warnings, the app's own warnings (failed emails, payment and courier errors), and the scheduled jobs too.
+# Before this the web service only printed them because daphne happened to set up logging first, and the jobs
+# printed bare messages. Django's own records reach this handler once, through the root. DJANGO_LOG_LEVEL=INFO
+# shows more. Local development (debug on) and the test run log exactly as before.
+if not DEBUG and not TESTING:
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'formatters': {'plain': {'format': '{asctime} {levelname} {name}: {message}', 'style': '{'}},
+        'handlers': {'stderr': {'class': 'logging.StreamHandler', 'formatter': 'plain'}},
+        'root': {'handlers': ['stderr'], 'level': os.getenv('DJANGO_LOG_LEVEL', 'WARNING').strip().upper() or 'WARNING'},
+    }
 
 # Patient files (PathCare forms, uploaded lab reports) live in a private DigitalOcean Space once one is
 # configured: all four SPACES_* values below, or none. They are read through the app only, after its access
