@@ -3,7 +3,7 @@ from . import operations_views as views
 from .starting_plan_views import StartingPlanEditorView
 
 from .inventory_views import (InventoryLeadTimeView, InventoryMovementsExportView, InventoryMovementsView,
-                              InventorySafetyStockView, InventoryStartingAWCView, InventoryView)
+                              InventorySafetyStockView, InventoryStartingAWCView, InventoryStockOnHandView, InventoryView)
 from .purchasing_views import PurchaseOrderCreateView, PurchaseOrderReceiveView, PurchasingView
 from .purchase_document_views import PurchaseOrderEmailView, PurchaseOrderExcelView, PurchaseOrderPDFView
 from .table_export_views import TableExportView
@@ -35,6 +35,7 @@ urlpatterns = [
     path('inventory/consumption/<int:pk>/<str:week>.xlsx', ConsumptionExportView.as_view(), name='inventory-consumption-detail-export'),
     path('inventory/consumption/<int:pk>/<str:week>/', ConsumptionDetailView.as_view(), name='inventory-consumption-detail'),
     path('inventory/<int:pk>/safety-stock/', InventorySafetyStockView.as_view(), name='inventory-safety-stock'),
+    path('inventory/<int:pk>/on-hand/', InventoryStockOnHandView.as_view(), name='inventory-on-hand'),
     path('inventory/<int:pk>/lead-time/', InventoryLeadTimeView.as_view(), name='inventory-lead-time'),
     path('inventory/<int:pk>/starting-awc/', InventoryStartingAWCView.as_view(), name='inventory-starting-awc'),
     path('inventory/movements/', InventoryMovementsView.as_view(), name='inventory-movements'),

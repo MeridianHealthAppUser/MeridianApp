@@ -11,7 +11,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.cache import patch_vary_headers
 
-from care.inventory import effective_awc, receive_stock_batch, set_lead_time, set_safety_stock, set_starting_awc, stock_rows
+from care.inventory import (effective_awc, receive_stock_batch, set_lead_time, set_safety_stock,
+                            set_starting_awc, set_stock_on_hand, stock_rows)
 from care.models import MedicationProduct, StockMovement
 from .operations_views import OperationsView
 from .inventory_filters import InventorySearchForm, filter_inventory_rows, inventory_return_url, inventory_search_data
@@ -47,6 +48,12 @@ class SafetyStockForm(forms.Form):
         required=False, help_text='Minimum buffer to keep for this medication. Leave blank to clear it.')
 
 
+class StockOnHandForm(forms.Form):
+    quantity = forms.IntegerField(label='Stock on hand', min_value=0, max_value=2147483647,
+        help_text='Enter the actual total count, including stock reserved for shipments.')
+    reason = forms.CharField(label='Reason for adjustment', max_length=500, widget=forms.Textarea(attrs={'rows': 3}))
+
+
 class LeadTimeForm(forms.Form):
     weeks = forms.DecimalField(label='Lead time (weeks)', min_value=Decimal('0'), max_value=Decimal('9999.99'),
         max_digits=6, decimal_places=2, required=False, widget=forms.NumberInput(attrs={'step': '0.01'}),
@@ -75,7 +82,7 @@ class InventoryView(OperationsView):
     shipping = False
 
     def display(self, request, form=None, formset=None, status=200, *, safety_product=None, safety_form=None,
-                lead_product=None, lead_form=None, awc_product=None, awc_form=None):
+                lead_product=None, lead_form=None, awc_product=None, awc_form=None, stock_product=None, stock_form=None):
         from care.billing import parcel_payment
         from .export_support import export_url
         from .filter_menus import list_tools
@@ -84,27 +91,38 @@ class InventoryView(OperationsView):
         week = shipping_week(self.company)
         can_edit_awc = self.membership.role == 'super_admin'
         can_edit_metrics = can_edit_awc
-        modal_rows = stock_rows(self.company)
+        can_edit_stock = can_edit_awc
+        modal_rows = [row for row in stock_rows(self.company) if row['product'].is_active]
         search_data = inventory_search_data(request)
         search_form = InventorySearchForm(search_data)
         planning = {row['product'].pk: row for row in week_stock(
             self.company, week, consumption_week_start=this_week(), include_inactive=True)}
-        receipt_open = safety_product is None and lead_product is None and awc_product is None and (
+        receipt_open = safety_product is None and lead_product is None and awc_product is None and stock_product is None and (
             request.method == 'POST' or request.GET.get('receive') == '1')
+        selected_stock = (str(stock_product.pk) if stock_product else request.GET.get('on-hand')) if can_edit_stock else None
         selected_awc = (str(awc_product.pk) if awc_product else request.GET.get('awc')) if can_edit_awc else None
         product_ids = {str(row['product'].pk) for row in modal_rows}
-        has_awc_dialog = not receipt_open and selected_awc in product_ids
+        has_stock_dialog = not receipt_open and selected_stock in product_ids
+        has_awc_dialog = not receipt_open and not has_stock_dialog and selected_awc in product_ids
         selected_safety = str(safety_product.pk) if safety_product else (None if lead_product or awc_product else request.GET.get('safety-stock'))
         selected_lead = str(lead_product.pk) if lead_product else (None if safety_product or awc_product else request.GET.get('lead-time'))
         if not can_edit_metrics:
             selected_safety = selected_lead = None
-        has_lead_dialog = not receipt_open and not has_awc_dialog and selected_lead in product_ids
+        has_lead_dialog = not receipt_open and not has_stock_dialog and not has_awc_dialog and selected_lead in product_ids
         reservation_details = {}
         for row in modal_rows:
             row['demand'] = planning.get(row['product'].pk, {})
             row['historical_awc'] = Decimal(str(row['demand'].get('average', 0)))
             row['awc'] = effective_awc(row['product'], row['historical_awc'])
             row['awc_source'] = 'starting' if row['product'].starting_awc is not None else 'history'
+            if can_edit_stock:
+                stock_selected = str(row['product'].pk) == selected_stock
+                row['stock_open'] = stock_selected and has_stock_dialog
+                row['stock_form'] = stock_form if stock_selected and stock_form is not None else StockOnHandForm(
+                    initial={'quantity': row['on_hand']})
+                row['stock_context'] = (request.POST.get('workflow_context', '') if stock_selected and stock_form is not None
+                    else make_workflow_context(request, self.company, 'inventory-on-hand', row['product'],
+                                               state={'stock_revision': row['stock_revision']}))
             if can_edit_awc:
                 awc_selected = str(row['product'].pk) == selected_awc
                 row['awc_open'] = awc_selected and has_awc_dialog
@@ -116,7 +134,7 @@ class InventoryView(OperationsView):
             lead_selected = str(row['product'].pk) == selected_lead
             row['lead_time_open'] = lead_selected and has_lead_dialog
             selected = str(row['product'].pk) == selected_safety
-            row['safety_stock_open'] = selected and not receipt_open and not has_lead_dialog and not has_awc_dialog
+            row['safety_stock_open'] = selected and not receipt_open and not has_stock_dialog and not has_lead_dialog and not has_awc_dialog
             if can_edit_metrics:
                 row['lead_time_form'] = lead_form if lead_selected and lead_form is not None else LeadTimeForm(
                     initial={'weeks': row['product'].lead_time_weeks})
@@ -126,7 +144,7 @@ class InventoryView(OperationsView):
                     initial={'quantity': row['product'].safety_stock})
                 row['safety_stock_context'] = (request.POST.get('workflow_context', '') if selected and safety_form is not None
                     else make_workflow_context(request, self.company, 'inventory-safety-stock', row['product']))
-            row['reserved_open'] = bool(row['reservations'] and not receipt_open and not has_lead_dialog and not has_awc_dialog and
+            row['reserved_open'] = bool(row['reservations'] and not receipt_open and not has_stock_dialog and not has_lead_dialog and not has_awc_dialog and
                                         not row['safety_stock_open'] and
                                         request.GET.get('reserved') == str(row['product'].pk))
             for item in row['reservations']:
@@ -143,6 +161,7 @@ class InventoryView(OperationsView):
             inventory_view='inventory',
             can_edit_awc=can_edit_awc,
             can_edit_metrics=can_edit_metrics,
+            can_edit_stock=can_edit_stock,
             inventory_export_url=tools['table_export_url'],
             inventory_return_url=return_url, receive_url=return_url + ('&' if '?' in return_url else '?') + 'receive=1',
             receipt_form=form if form is not None else ReceiptForm(),
@@ -181,6 +200,34 @@ class InventoryView(OperationsView):
         return self.display(request, form, formset, status=400)
 
 
+class InventoryStockOnHandView(InventoryView):
+    http_method_names = ('post', 'options')
+
+    @transaction.atomic
+    def post(self, request, pk):
+        from care.operations import require_operations_actor
+        from practices.models import Company
+
+        self.company = Company.objects.select_for_update().get(pk=self.company.pk)
+        require_operations_actor(self.company, request.user, catalogue=True)
+        product = get_object_or_404(MedicationProduct.objects.select_for_update(), company=self.company, pk=pk, is_active=True)
+        form = StockOnHandForm(request.POST)
+        try:
+            intent = validate_workflow_context(request, self.company, 'inventory-on-hand', product)
+            state = intent.get('state')
+            if not isinstance(state, dict) or type(state.get('stock_revision')) is not int:
+                raise ValidationError('Reload inventory before adjusting stock.')
+            if form.is_valid():
+                set_stock_on_hand(company=self.company, actor=request.user, product=product,
+                    quantity=form.cleaned_data['quantity'], reason=form.cleaned_data['reason'],
+                    expected_revision=state['stock_revision'], submission_key=intent['key'], request=request)
+                messages.success(request, f'Stock on hand saved for {product}.')
+                return redirect(inventory_return_url(request))
+        except ValidationError as error:
+            form.add_error(None, error)
+        return self.display(request, status=400, stock_product=product, stock_form=form)
+
+
 class InventorySafetyStockView(InventoryView):
     http_method_names = ('post', 'options')
 
@@ -191,7 +238,7 @@ class InventorySafetyStockView(InventoryView):
 
         self.company = Company.objects.select_for_update().get(pk=self.company.pk)
         require_operations_actor(self.company, request.user, catalogue=True)
-        product = get_object_or_404(MedicationProduct.objects.select_for_update(), company=self.company, pk=pk)
+        product = get_object_or_404(MedicationProduct.objects.select_for_update(), company=self.company, pk=pk, is_active=True)
         form = SafetyStockForm(request.POST)
         try:
             validate_workflow_context(request, self.company, 'inventory-safety-stock', product)
@@ -215,7 +262,7 @@ class InventoryLeadTimeView(InventoryView):
 
         self.company = Company.objects.select_for_update().get(pk=self.company.pk)
         require_operations_actor(self.company, request.user, catalogue=True)
-        product = get_object_or_404(MedicationProduct.objects.select_for_update(), company=self.company, pk=pk)
+        product = get_object_or_404(MedicationProduct.objects.select_for_update(), company=self.company, pk=pk, is_active=True)
         form = LeadTimeForm(request.POST)
         try:
             validate_workflow_context(request, self.company, 'inventory-lead-time', product)
@@ -239,7 +286,7 @@ class InventoryStartingAWCView(InventoryView):
 
         self.company = Company.objects.select_for_update().get(pk=self.company.pk)
         require_operations_actor(self.company, request.user, catalogue=True)
-        product = get_object_or_404(MedicationProduct.objects.select_for_update(), company=self.company, pk=pk)
+        product = get_object_or_404(MedicationProduct.objects.select_for_update(), company=self.company, pk=pk, is_active=True)
         form = StartingAWCForm(request.POST)
         try:
             validate_workflow_context(request, self.company, 'inventory-starting-awc', product)

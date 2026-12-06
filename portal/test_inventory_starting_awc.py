@@ -81,16 +81,14 @@ class InventoryStartingAWCTests(OperationsPortalFixture):
             .order_by('pk').values_list('metadata', flat=True)),
             [{'before': None, 'after': '2.75'}, {'before': '2.75', 'after': '0.00'}, {'before': '0.00', 'after': None}])
 
-    def test_unchanged_value_is_idempotent_and_inactive_own_products_can_be_configured(self):
-        self.product.is_active = False
-        self.product.save(update_fields=('is_active', 'updated_at'))
+    def test_unchanged_value_is_idempotent(self):
         self.assertEqual(self.update('1.25').status_code, 302)
         self.product.refresh_from_db()
         saved_at = self.product.updated_at
         self.assertEqual(self.update('1.25').status_code, 302)
         self.product.refresh_from_db()
         self.assertEqual((self.product.starting_awc, self.product.updated_at, self.product.is_active),
-                         (Decimal('1.25'), saved_at, False))
+                         (Decimal('1.25'), saved_at, True))
         self.assertEqual(AuditEvent.objects.filter(action='inventory.starting_awc_updated').count(), 1)
 
     def test_invalid_values_reopen_only_awc_preserving_search_input_and_submitted_token(self):

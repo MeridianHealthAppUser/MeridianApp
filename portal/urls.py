@@ -3,6 +3,7 @@ from django.urls import include, path, re_path
 from . import availability_views, blood_result_views, pathcare_views, patient_details_views, prescription_views, clinical_views, intake_views, lead_views, menu_views, message_management_views, patient_views, practice_settings_views, staff_views, task_views, team_views, views
 from .patient_workspace import PatientWorkspaceView, RecordConversationSearchView
 from . import realtime_views
+from .archive_views import ArchiveActionView, ArchivedRecordsExportView, ArchivedRecordsView
 
 app_name = 'portal'
 
@@ -41,6 +42,9 @@ urlpatterns = [
     path('mobile/', views.MobileDashboardView.as_view(), name='mobile-dashboard'),
     path('messages/', views.StaffInboxView.as_view(), name='staff-inbox'),
     path('settings/practice/', practice_settings_views.PracticeSettingsView.as_view(), name='practice-settings'),
+    path('settings/archived-records/', ArchivedRecordsView.as_view(), name='archived-records'),
+    path('settings/archived-records/export.xlsx', ArchivedRecordsExportView.as_view(), name='archived-records-export'),
+    path('settings/archived-records/<slug:kind>/<int:pk>/', ArchiveActionView.as_view(), name='archive-action'),
     path('menu/<slug:section>/', menu_views.StaffMenuSectionView.as_view(), name='staff-menu-section'),
     path('messages/team/', team_views.TeamInboxView.as_view(), name='team-inbox'),
     path('messages/team/new/', team_views.TeamThreadCreateView.as_view(), name='team-thread-create'),

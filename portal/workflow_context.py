@@ -9,12 +9,15 @@ from django.core.exceptions import ValidationError
 SALT = 'portal.operational-context.v1'
 
 
-def make_workflow_context(request, company, kind, record=None, *, patient=None):
-    return signing.dumps({
+def make_workflow_context(request, company, kind, record=None, *, patient=None, state=None):
+    data = {
         'actor': request.user.pk, 'company': company.pk, 'kind': kind,
         'record': record.pk if record else None, 'patient': patient.pk if patient else None,
         'updated': record.updated_at.isoformat() if record else None, 'key': str(uuid.uuid4()),
-    }, salt=SALT)
+    }
+    if state is not None:
+        data['state'] = state
+    return signing.dumps(data, salt=SALT)
 
 
 def validate_workflow_context(request, company, kind, record=None, *, patient=None, check_version=True):

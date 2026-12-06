@@ -161,6 +161,17 @@ def update_membership(*, actor, company, membership, role, is_active, clinician_
         company=company, role=CompanyMembership.Role.SUPER_ADMIN, is_active=True,
         user__is_active=True).exclude(pk=membership.pk).exists():
         raise ValidationError('Keep at least one active Super Admin in this practice.')
+    removes_clinical_access = (membership.is_active and membership.is_clinician
+                              and (not is_active or clinician_type not in CompanyMembership.CLINICIAN_TYPES))
+    removes_admin_access = (membership.is_active and not is_active
+                           and membership.role == CompanyMembership.Role.PRACTICE_ADMIN)
+    if removes_clinical_access or removes_admin_access:
+        from .archiving import archive_blockers
+
+        kind = 'doctors' if removes_clinical_access else 'practice-admins'
+        blockers = archive_blockers(company, kind, membership)
+        if blockers:
+            raise ValidationError(blockers)
     changed = [field for field, value in {'role': role, 'clinician_type': clinician_type, 'is_active': is_active}.items()
                if getattr(membership, field) != value]
     if changed:

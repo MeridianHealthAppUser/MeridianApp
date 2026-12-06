@@ -104,6 +104,20 @@ configured Django email backend: local development logs messages to the server c
 Signed submissions prevent retries from creating duplicate orders, receipts or known successful email sends.
 
 Inventory keeps live on-hand, available and reserved balances, the Add stock modal and reservation popups.
+Super Admins can click the pencil beside **On hand** to set the actual total count, including zero,
+with a required reason. Corrections append a stock movement and audit record with the user and before/after
+counts; previous receipts and dispatches are preserved. Reserved shipments stay unchanged, so a count below
+the reserved quantity shows a shortage. If stock moves while the form is open, reload before saving the count.
+Practice Administrators can still receive stock but cannot edit the on-hand count.
+
+**Settings → Archived Records** has Patients, Catalogue, Doctors and Practice Admins tabs. Super Admins
+open **Archive** from the record's management screen, then confirm in a popup. The popup blocks the action
+and explains unresolved billing, prescriptions, bookings, shipments, stock or assigned work. Restore uses
+the same confirmation flow from Archived Records. Archived records retain their history, disappear from
+active management and new transaction choices, and never restart billing when restored. Restore may require
+restoring a linked clinician, product or dose first. The archive uses the shared count, Excel, Filters and
+live search toolbar; downloads include all matching records across pages.
+
 **AWC** uses a starting value when one is set. Only super admins can edit or clear that value using the AWC pencil.
 Clearing it restores average weekly dispatched units over the previous eight completed calendar weeks, including
 weeks with zero dispatches. The same effective AWC is used in Inventory, To order and their Excel downloads.

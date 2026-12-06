@@ -147,11 +147,12 @@ class StartingAWCTests(OperationsFixture):
         self.assertEqual((self.product.starting_awc, self.product.updated_at), (None, original_updated_at))
         self.assertFalse(self.audits().exists())
 
-    def test_maximum_value_and_inactive_products_can_be_configured(self):
-        self.product.is_active = False
-        self.product.save(update_fields=('is_active', 'updated_at'))
+    def test_maximum_value_is_supported_and_archived_products_cannot_be_configured(self):
         maximum = Decimal('99999999.99')
         self.assertEqual(self.set_value(maximum).starting_awc, maximum)
+        MedicationProduct.objects.filter(pk=self.product.pk).update(is_active=False)
+        with self.assertRaisesMessage(ValidationError, 'Restore an archived product'):
+            self.set_value(Decimal('1.00'))
         self.product.refresh_from_db()
         self.assertEqual(self.product.starting_awc, maximum)
         self.assertFalse(self.product.is_active)

@@ -67,15 +67,15 @@ class LeadTimeTests(OperationsFixture):
         self.assertEqual((repeated.lead_time_weeks, repeated.updated_at), (Decimal('2.00'), changed.updated_at))
         self.assertEqual(self.audits().count(), 1)
 
-    def test_super_admin_can_configure_inactive_products(self):
+    def test_archived_products_must_be_restored_before_configuration(self):
         self.product.is_active = False
         self.product.save(update_fields=('is_active', 'updated_at'))
-        self.assertEqual(self.set_weeks(1).lead_time_weeks, Decimal('1.00'))
-        self.assertEqual(self.set_weeks(Decimal('1.50'), actor=self.super_admin).lead_time_weeks, Decimal('1.50'))
+        with self.assertRaises(ValidationError):
+            self.set_weeks(1)
         self.product.refresh_from_db()
         self.assertFalse(self.product.is_active)
-        self.assertEqual(list(self.audits().values_list('actor_id', flat=True)),
-                         [self.super_admin.pk, self.super_admin.pk])
+        self.assertIsNone(self.product.lead_time_weeks)
+        self.assertFalse(self.audits().exists())
 
     def test_foreign_and_missing_products_cannot_be_updated(self):
         for product in (self.beta_product, MedicationProduct(pk=999999)):

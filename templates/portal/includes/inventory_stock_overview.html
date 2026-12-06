@@ -20,7 +20,7 @@
           <td data-label="Category">{{ row.product.get_category_display }}</td>
           <td data-label="On hand | Reserved">
             <div class="inventory-stock-counts">
-              <span aria-label="{{ row.on_hand }} on hand">{{ row.on_hand }}</span>
+              {% if can_edit_stock %}<a class="inventory-safety-trigger" href="?{% if search %}q={{ search|urlencode }}&amp;{% endif %}on-hand={{ row.product.pk }}" data-modal-open="inventory-on-hand-{{ row.product.pk }}" aria-haspopup="dialog" aria-controls="inventory-on-hand-{{ row.product.pk }}" aria-label="Edit stock on hand for {{ row.product }}" title="Edit stock on hand"><span>{{ row.on_hand }}</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15l-1 6Z"/></svg></a>{% else %}<span aria-label="{{ row.on_hand }} on hand">{{ row.on_hand }}</span>{% endif %}
               <span class="inventory-stock-counts__separator" aria-hidden="true">|</span>
               {% if row.reservations %}
               <a class="inventory-reserved-trigger" href="?{% if search %}q={{ search|urlencode }}&amp;{% endif %}reserved={{ row.product.pk }}" data-modal-open="inventory-reservations-{{ row.product.pk }}" aria-haspopup="dialog" aria-controls="inventory-reservations-{{ row.product.pk }}" aria-label="View {{ row.reserved }} reserved for {{ row.product }}" title="View reservations">

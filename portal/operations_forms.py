@@ -20,11 +20,17 @@ class ProductForm(forms.ModelForm):
         fields = ('name', 'strength', 'description', 'category', 'price', 'allowance', 'allowance_group',
                   'requires_authorisation', 'requires_cold_chain', 'is_compounded', 'is_active')
         widgets = {'description': forms.Textarea(attrs={'rows': 3})}
-        labels = {'is_active': 'Published in the patient catalogue', 'allowance_group': 'Shared allowance group (optional)'}
+        labels = {'is_active': 'Active in the catalogue', 'allowance_group': 'Shared allowance group (optional)'}
 
     def __init__(self, *args, company, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.company = company
+        self.fields['is_active'].help_text = ('Turning this off archives the product. Resolve active stock, billing and supply '
+            'work first. Restore archived products in Settings → Archived Records.')
+        if self.instance.pk:
+            self.fields['is_active'].disabled = True
+            self.initial['is_active'] = self.instance.is_active
+            self.fields['is_active'].help_text = 'Use Archive product or Restore product above to confirm a status change.'
         self.fields['allowance_group'].help_text = 'Products in this group share a quantity allowance. Each product still requires its own explicit authorisation.'
         self.fields['strength'].help_text = 'For a main medicine, the pen: e.g. 0.25 mg. The doses a doctor prescribes are kept below the products.'
 
@@ -39,6 +45,12 @@ class ProductForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        if self.instance.pk and self.instance.is_active and not data.get('is_active'):
+            from practices.archiving import archive_blockers
+
+            blockers = archive_blockers(self.instance.company, 'products', self.instance)
+            if blockers:
+                self.add_error('is_active', blockers)
         duplicates = MedicationProduct.objects.for_company(self.instance.company).filter(
             name=data.get('name'), strength=data.get('strength', ''))
         if self.instance.pk:
@@ -74,7 +86,7 @@ class DoseForm(forms.ModelForm):
         labels = {
             'pen': 'Pen', 'amount_mg': 'Dose (mg)', 'frequency': 'How often a dose is taken',
             'pens_per_dispatch': 'Pens per parcel', 'dispatch_weeks': 'Sent every (weeks)', 'price': 'Price (R)',
-            'billing_weeks': 'Billed every (weeks)', 'is_active': 'Offered to doctors',
+            'billing_weeks': 'Billed every (weeks)', 'is_active': 'Active dose',
         }
         help_texts = {
             'pen': 'The catalogue product the dispensary sends for this dose. Several doses can share a pen.',
@@ -86,6 +98,12 @@ class DoseForm(forms.ModelForm):
     def __init__(self, *args, company, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.company = company
+        self.fields['is_active'].help_text = ('Turning this off archives the dose. Resolve active prescriptions and billing '
+            'first. Restore archived doses in Settings → Archived Records.')
+        if self.instance.pk:
+            self.fields['is_active'].disabled = True
+            self.initial['is_active'] = self.instance.is_active
+            self.fields['is_active'].help_text = 'Use Archive dose or Restore dose above to confirm a status change.'
         # The price before this form: a change to it is scheduled (price_change), not saved with the dose.
         self.current_price = self.instance.price if self.instance.pk else None
         if self.current_price is None:
@@ -139,7 +157,15 @@ class DoseForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        if self.instance.pk and self.instance.is_active and not data.get('is_active'):
+            from practices.archiving import archive_blockers
+
+            blockers = archive_blockers(self.instance.company, 'doses', self.instance)
+            if blockers:
+                self.add_error('is_active', blockers)
         pen, amount, frequency = data.get('pen'), data.get('amount_mg'), data.get('frequency')
+        if data.get('is_active') and pen and not pen.is_active:
+            self.add_error('pen', 'Restore the archived product before offering this dose.')
         # A medicine offers each dose once. A hidden one can be replaced, e.g. by the same dose in another pen.
         if pen and amount is not None and frequency and data.get('is_active'):
             duplicates = MedicationDose.objects.for_company(self.instance.company).filter(
@@ -160,7 +186,7 @@ class DoseForm(forms.ModelForm):
 # Each Operations list has a search at the top right of its table and a Filters menu before it (filter_menus.list_tools).
 class CatalogueFilterForm(forms.Form):
     q = forms.CharField(label='Search catalogue', required=False, max_length=100)
-    status = TickedChoiceField(label='Visibility', choices=(('active', 'Published'), ('hidden', 'Hidden')))
+    status = TickedChoiceField(label='Status', choices=(('active', 'Active'), ('hidden', 'Archived')))
 
 
 class OrderFilterForm(forms.Form):

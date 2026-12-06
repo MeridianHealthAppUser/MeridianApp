@@ -1,0 +1,25 @@
+{% extends 'portal/staff_page_base.html' %}
+{% load static workspace_ui %}
+{% block title %}Archived Records | Meridian{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/management.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/operations.css' %}?v=20261126e"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><script src="{% static 'js/conversation_search.js' %}?v=20261103a" defer></script>{% endblock %}
+{% block breadcrumbs %}{% breadcrumbs 'Settings' %}{% endblock %}
+{% block page_heading %}<header class="staff-page-header"><div><h1>Settings</h1><p>Archived records keep their history and can be restored here.</p></div></header>{% page_tabs %}{% endblock %}
+{% block page_content %}
+  <nav class="patient-order-subtabs" aria-label="Archived record categories">
+    {% for tab in archive_tabs %}<a href="{{ tab.url }}"{% if tab.active %} class="is-active" aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}
+  </nav>
+  <section class="staff-page-card"><header class="staff-page-card__header">{% include 'portal/includes/list_tools.html' with search_label='Search archived records' %}</header></section>
+  <div data-search-region="list">
+  {% if filter_form.errors %}<div class="management-errors" role="alert">Correct the search or filters to view archived records.{{ filter_form.q.errors }}</div>{% endif %}
+  {% for section in sections %}
+  <section class="staff-page-card" aria-labelledby="archive-{{ section.kind }}-heading">
+    <header class="staff-page-card__header"><div><h2 id="archive-{{ section.kind }}-heading">{{ section.label }}</h2><p>{{ section.page.paginator.count }} archived record{{ section.page.paginator.count|pluralize }}</p></div></header>
+    <div class="management-table-wrap"><table class="staff-phone-cards management-table"><thead><tr><th scope="col">Record</th><th scope="col">Details</th><th scope="col">Action</th></tr></thead><tbody>
+      {% for item in section.items %}<tr><td data-label="Record"><strong>{{ item.name }}</strong></td><td data-label="Details">{{ item.detail }}</td><td data-label="Action"><a class="console-button console-button--secondary" href="{{ item.restore_url }}" data-archive-open data-native-navigation aria-haspopup="dialog">Restore</a></td></tr>
+      {% empty %}<tr><td colspan="3">{% if filter_form.errors %}Correct the search above.{% elif search %}No archived records match this search.{% else %}No archived {{ section.label|lower }}.{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if section.page.has_other_pages %}<nav class="staff-pagination" aria-label="Archived {{ section.label|lower }} pages">{% if section.previous_url %}<a class="console-button console-button--quiet" href="{{ section.previous_url }}">Previous</a>{% endif %}<span>Page {{ section.page.number }} of {{ section.page.paginator.num_pages }}</span>{% if section.next_url %}<a class="console-button console-button--quiet" href="{{ section.next_url }}">Next</a>{% endif %}</nav>{% endif %}
+  </section>
+  {% endfor %}
+  </div>
+{% endblock %}

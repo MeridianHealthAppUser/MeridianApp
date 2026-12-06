@@ -51,6 +51,8 @@ class ManagementView(LoginRequiredMixin, View):
         # Preserve the original signed version on invalid POST; a stale form must be reloaded.
         return render(request, 'portal/management_form.html', self.context(
             form=form, page_title=title, description=description, record=record,
+            archive_kind=('doctors' if record.role == 'doctor' else 'practice-admins')
+                if isinstance(record, CompanyMembership) and record.role in ('doctor', 'practice_admin') else '',
             management_context=token, cancel_url=reverse(cancel_name), submit_label=submit_label), status=status)
 
     @staticmethod
@@ -64,7 +66,10 @@ class ManagementView(LoginRequiredMixin, View):
 
 class ManagementUsersView(ManagementView):
     def get(self, request):
-        form = UserFilterForm(request.GET)
+        data = request.GET.copy()
+        if 'status' not in data:
+            data['status'] = 'active'
+        form = UserFilterForm(data)
         memberships = CompanyMembership.objects.filter(company=self.company).select_related('user')
         if form.is_valid():
             data = form.cleaned_data
@@ -132,12 +137,12 @@ class ManagementMembershipEditView(ManagementView):
 
     def get(self, request, pk):
         record = self.get_record(pk)
-        return self.show(request, MembershipForm(initial={'role': record.role, 'clinician_type': record.clinician_type, 'is_active': record.is_active,
+        return self.show(request, MembershipForm(membership=record, initial={'role': record.role, 'clinician_type': record.clinician_type, 'is_active': record.is_active,
                                                           **{field: getattr(record.user, field) for field in STAFF_DETAIL_FIELDS}}), record)
 
     def post(self, request, pk):
         record = self.get_record(pk)
-        form = MembershipForm(request.POST)
+        form = MembershipForm(request.POST, membership=record)
         valid = form.is_valid()
         try:
             token = validate_management_context(request, self.company, 'membership', record)

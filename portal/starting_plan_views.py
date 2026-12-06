@@ -25,10 +25,15 @@ class StartingPlanForm(forms.Form):
     default_weeks = forms.TypedChoiceField(label='Usual length of the prescription', coerce=int,
                                            choices=[(weeks, weeks_text(weeks)) for weeks in WEEK_CHOICES],
                                            help_text='Initiate prescription starts on this; the doctor can choose another.')
-    is_active = forms.BooleanField(label='Offer this plan in Initiate prescription', required=False, initial=True)
+    is_active = forms.BooleanField(label='Active starting plan', required=False, initial=True,
+        help_text='Turning this off archives the plan. Restore it in Settings → Archived Records.')
 
-    def __init__(self, *args, company, **kwargs):
+    def __init__(self, *args, company, plan=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if plan is not None:
+            self.fields['is_active'].disabled = True
+            self.initial['is_active'] = plan.is_active
+            self.fields['is_active'].help_text = 'Use Archive starting plan or Restore starting plan above to confirm a status change.'
         # The doses a doctor can prescribe, lowest first by medicine.
         doses = sorted(main_doses(company), key=lambda dose: (dose.medicine, dose.amount_mg, dose.frequency, dose.pk))
         self.doses = {str(dose.pk): dose for dose in doses}
@@ -84,14 +89,14 @@ class StartingPlanEditorView(OperationsView):
             for step in plan.steps.all():
                 initial[f'step_{step.position}_dose'] = str(step.dose_id)
                 initial[f'step_{step.position}_weeks'] = step.weeks
-        return self.display(request, plan, StartingPlanForm(company=self.company, initial=initial))
+        return self.display(request, plan, StartingPlanForm(company=self.company, plan=plan, initial=initial))
 
     @transaction.atomic
     def post(self, request, pk=None):
         self.company = Company.objects.select_for_update().get(pk=self.company.pk)
         require_operations_actor(self.company, request.user, catalogue=True)
         plan = self.plan(pk)
-        form = StartingPlanForm(request.POST, company=self.company)
+        form = StartingPlanForm(request.POST, company=self.company, plan=plan)
         try:
             validate_workflow_context(request, self.company, 'catalogue-starting-plan', plan)
             if form.is_valid():

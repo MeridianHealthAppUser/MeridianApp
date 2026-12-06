@@ -9,13 +9,14 @@
 {% include 'portal/includes/inventory_tabs.html' %}
 {% include 'portal/includes/inventory_stock_overview.html' %}
 <details class="staff-page-card inventory-section inventory-movements" data-inventory-movements data-movements-url="{% url 'portal:inventory-movements' %}">
-  <summary class="staff-page-card__header"><div><h2>Stock movements</h2><p>Receipts and dispatches</p></div><span class="inventory-movements-toggle"><span data-movements-toggle-label>View history</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+  <summary class="staff-page-card__header"><div><h2>Stock movements</h2><p>Receipts, dispatches and adjustments</p></div><span class="inventory-movements-toggle"><span data-movements-toggle-label>View history</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></summary>
   <div data-movements-content aria-live="polite"><div class="inventory-movements-placeholder"><a class="console-button console-button--secondary" href="{% url 'portal:inventory-movements' %}">Open stock movement history</a></div></div>
 </details>
 
 {% for row in modal_rows %}{% if row.reservations %}{% include 'portal/includes/inventory_reservations_dialog.html' %}{% endif %}{% endfor %}
 {% if can_edit_metrics %}{% for row in modal_rows %}{% include 'portal/includes/inventory_safety_stock_dialog.html' %}{% include 'portal/includes/inventory_lead_time_dialog.html' %}{% endfor %}{% endif %}
 {% if can_edit_awc %}{% for row in modal_rows %}{% include 'portal/includes/inventory_starting_awc_dialog.html' %}{% endfor %}{% endif %}
+{% if can_edit_stock %}{% for row in modal_rows %}{% include 'portal/includes/inventory_on_hand_dialog.html' %}{% endfor %}{% endif %}
 
 <dialog class="app-dialog inventory-receipt-dialog" id="receive-stock" aria-labelledby="receive-stock-title"{% if receipt_open %} open{% endif %}>
   <div class="app-dialog__body">

@@ -77,6 +77,7 @@ STAFF_PAGES = {
     'practice-settings': Page('Practice settings', 'practice_settings', 'super_admin'),
     'treatment-review-rules': Page('Review planning rules', 'review_rules', 'super_admin'),
     'management-users': Page('Users and roles', 'users', 'super_admin'),
+    'archived-records': Page('Archived Records', 'archived_records', 'super_admin'),
     'management-practices': Page('Practices', 'practices', 'super_admin'),
     'patient-detail': Page('Patient record', 'record', 'record'),
 }
@@ -101,6 +102,7 @@ PATIENT_PAGES = {
 HTML_PAGE_ROUTES = frozenset(STAFF_PAGES) | frozenset(PATIENT_PAGES) | frozenset((
     'activity-statement-create', 'activity-statement-detail', 'activity-report-detail',
     'appointment-book', 'appointment-detail',
+    'archive-action',
     'clinical-consultation-create', 'clinical-consultation-detail',
     'clinical-lab-detail',
     'compounding-create', 'compounding-detail',
@@ -139,6 +141,7 @@ STAFF_HTML_PAGE_ROUTES = HTML_PAGE_ROUTES - PATIENT_HTML_PAGE_ROUTES
 # An intentional native/API classification makes new GET endpoints fail the
 # registry inventory check until their transport is chosen explicitly.
 NATIVE_GET_ROUTES = frozenset((
+    'archived-records-export',
     'demo-data',
     'patient-appointment-video-status', 'staff-appointment-video-status', 'staff-message-status', 'patient-message-status',
     'public-terms', 'public-privacy', 'public-contact',

@@ -134,10 +134,15 @@ class MembershipForm(forms.Form):
     pathcare_code = forms.CharField(max_length=20, required=False, label='PathCare doctor code',
         help_text='Doctors only, for example CZEJC0. Needed to request blood tests.')
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, membership=None, **kwargs):
         super().__init__(*args, **kwargs)
         if not multi_practice_enabled():
-            self.fields['is_active'].help_text = 'Turning this off removes staff access to this practice without deleting the account.'
+            self.fields['is_active'].help_text = ('Turning this off archives this practice membership without deleting the account. '
+                'Unfinished work must be resolved first. Archived memberships can be restored in Settings → Archived Records.')
+        if membership is not None and membership.role in ('doctor', 'practice_admin'):
+            self.fields['is_active'].disabled = True
+            self.initial['is_active'] = membership.is_active
+            self.fields['is_active'].help_text = 'Use Archive membership or Restore membership above to confirm a status change.'
 
     def clean(self):
         data = super().clean()
@@ -160,5 +165,5 @@ class PracticeForm(forms.ModelForm):
 class UserFilterForm(forms.Form):
     q = forms.CharField(required=False, max_length=120, label='Search name or email')
     status = forms.ChoiceField(required=False, choices=(('', 'All memberships'),
-                                    ('active', 'Active'), ('inactive', 'Inactive')))
+                                    ('active', 'Active'), ('inactive', 'Archived')))
     role = forms.ChoiceField(required=False, choices=(('', 'All staff roles'), *CompanyMembership.Role.choices))

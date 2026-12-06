@@ -41,7 +41,7 @@ class InventorySearchTests(OperationsPortalFixture):
     def setUp(self):
         super().setUp()
         self.blue = MedicationProduct.objects.create(company=self.company, name='Blue Pen', strength='1.0 mg',
-                                                     category=MedicationProduct.Category.OTHER, price=15, is_active=False)
+                                                     category=MedicationProduct.Category.OTHER, price=15)
         self.green = MedicationProduct.objects.create(company=self.company, name='Green Cream', strength='2 mg',
                                                       category=MedicationProduct.Category.HORMONE, price=20)
         self.url = reverse('portal:ops-table-export', kwargs={'table': 'inventory'})

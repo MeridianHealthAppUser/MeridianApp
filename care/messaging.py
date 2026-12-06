@@ -188,6 +188,9 @@ def recipient_choices(patient):
 @transaction.atomic
 def start_conversation(*, patient, opened_by, subject, body, recipient=None, request=None):
     """Staff open a conversation with themselves in it; a patient addresses a clinician or practice administrator."""
+    from .clinical import _lock_context
+
+    _, patient = _lock_context(patient.company, patient, opened_by)
     if opened_by.pk == patient.user_id:
         if recipient is None or recipient.pk not in {person.pk for person in recipient_choices(patient)}:
             raise ValidationError('Choose someone from the list to message.')
@@ -205,9 +208,11 @@ def start_conversation(*, patient, opened_by, subject, body, recipient=None, req
 @transaction.atomic
 def hand_over(*, thread, actor, clinician, request=None):
     """A participant adds a clinician, who can then read the whole conversation and reply."""
+    from .clinical import _lock_context
+
+    _lock_context(thread.company, thread.patient, actor)
     thread = MessageThread.objects.select_for_update().select_related('patient').get(pk=thread.pk)
-    if not is_participant(thread, actor):
-        raise PermissionDenied('Only people in this conversation can add someone to it.')
+    require_participant(thread, actor)
     if thread.is_closed:
         raise ValidationError('Reopen the conversation before adding a clinician.')
     if clinician is None or not active_doctors(thread.company).filter(pk=clinician.pk).exists():

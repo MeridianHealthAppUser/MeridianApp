@@ -1,0 +1,11 @@
+<h2 id="archive-confirmation-title" tabindex="-1">{% if blockers %}{% if archive_action == 'archive' %}Cannot archive this record{% else %}Cannot restore this record{% endif %}{% elif archive_action == 'archive' %}Archive this record?{% else %}Restore this record?{% endif %}</h2>
+<p><strong>{{ record_name }}</strong><br>{{ record_detail }}</p>
+{% if archive_action == 'archive' %}<p>Are you sure you want to archive this record? It will leave active lists and choices for new transactions. Its history will be kept.</p>
+{% else %}<p>Are you sure you want to restore this record? It will return to active lists and choices for new transactions. Previous billing and bookings will stay as they were.</p>{% endif %}
+{% if blockers %}<div class="management-errors" role="alert"><ul>{% for blocker in blockers %}<li>{{ blocker }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="{{ action_url }}" class="management-form" data-archive-confirm>
+  {% csrf_token %}<input type="hidden" name="workflow_context" value="{{ workflow_context }}"><input type="hidden" name="action" value="{{ archive_action }}">
+  {% if form.non_field_errors %}<div class="management-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% if not blockers %}<input type="hidden" name="confirm" value="on">{{ form.confirm.errors }}{% endif %}
+  <div class="app-dialog__actions management-actions"><a class="console-button console-button--quiet" href="{{ cancel_url }}" data-archive-close>{% if blockers %}Close{% else %}Cancel{% endif %}</a>{% if not blockers %}<button class="console-button console-button--primary" type="submit">{% if archive_action == 'archive' %}Archive record{% else %}Restore record{% endif %}</button>{% endif %}</div>
+</form>

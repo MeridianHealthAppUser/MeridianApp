@@ -55,6 +55,8 @@ def _inventory(request, company):
 
     def rows():
         for row in filter_inventory_rows(stock_rows(company), form.cleaned_data['q']):
+            if not row['product'].is_active:
+                continue
             product, demand = row['product'], planning.get(row['product'].pk, {})
             yield (product.name, product.strength, product.get_category_display(), row['on_hand'], row['reserved'],
                    row['available'], effective_awc(product, demand.get('average', 0)), getattr(product, 'lead_time_weeks', None), product.safety_stock,
@@ -66,7 +68,10 @@ def _inventory(request, company):
 def _products(request, company):
     from .operations_views import _search
 
-    form = CatalogueFilterForm(without_all(request.GET, 'status'))
+    data = request.GET.copy()
+    if 'status' not in data:
+        data['status'] = 'active'
+    form = CatalogueFilterForm(without_all(data, 'status'))
     if not form.is_valid():
         raise ValidationError('Correct the catalogue filters before exporting.')
     products = MedicationProduct.objects.filter(company=company).order_by('name', 'strength', 'pk')
@@ -81,7 +86,7 @@ def _products(request, company):
 
 
 def _doses(company):
-    doses = MedicationDose.objects.filter(company=company, pen__company=company).select_related('pen').order_by(
+    doses = MedicationDose.objects.filter(company=company, pen__company=company, is_active=True).select_related('pen').order_by(
         'pen__name', 'amount_mg', 'frequency', 'pk')
     rows = ((dose.medicine, dose.label, dose.dispatch_text, dose.price, dose.billing_text,
              dose.get_tier_display(), 'Offered' if dose.is_active else 'Hidden') for dose in doses.iterator(chunk_size=1000))
@@ -91,7 +96,7 @@ def _doses(company):
 
 def _plans(company):
     steps = StartingPlanStep.objects.filter(company=company, dose__company=company, dose__pen__company=company).select_related('dose__pen')
-    plans = StartingPlan.objects.filter(company=company, then_dose__company=company,
+    plans = StartingPlan.objects.filter(company=company, is_active=True, then_dose__company=company,
                                        then_dose__pen__company=company).select_related('then_dose__pen').prefetch_related(
         Prefetch('steps', queryset=steps)).order_by('medicine', 'name', 'pk')
     rows = ((plan.medicine, plan.name, plan_summary(plan), plan.default_weeks,

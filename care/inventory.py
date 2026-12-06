@@ -5,7 +5,7 @@ from .demo_safety import require_same_demo_data
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Max, Sum
 
 from .models import AuditEvent, MedicationProduct, Shipment, ShipmentItem, StockMovement
 from .services import record_audit
@@ -23,9 +23,9 @@ def set_starting_awc(*, company, actor, product, value, request=None):
     from .operations import _lock_company
 
     company = _lock_company(company, actor, catalogue=True)
-    product = MedicationProduct.objects.select_for_update().filter(company=company, pk=product.pk).first()
+    product = MedicationProduct.objects.select_for_update().filter(company=company, pk=product.pk, is_active=True).first()
     if product is None:
-        raise ValidationError('Choose a product from this practice.')
+        raise ValidationError('Choose an active product from this practice. Restore an archived product before editing it.')
     if value is not None:
         if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
             raise ValidationError('Enter a non-negative AWC value with at most two decimal places, or leave it unset.')
@@ -45,7 +45,9 @@ def set_starting_awc(*, company, actor, product, value, request=None):
 
 
 def stock_rows(company):
-    balances = dict(StockMovement.objects.filter(company=company, product__company=company).values('product_id').annotate(total=Sum('quantity')).values_list('product_id', 'total'))
+    balances = {row['product_id']: row for row in StockMovement.objects.filter(
+        company=company, product__company=company).values('product_id').annotate(
+            total=Sum('quantity'), revision=Max('pk'))}
     reservations = ShipmentItem.objects.filter(company=company, shipment__company=company,
         shipment__patient__company=company, product__company=company,
         shipment__status=Shipment.Status.READY, shipment__locked_at__isnull=False).select_related(
@@ -58,11 +60,57 @@ def stock_rows(company):
     rows = []
     for product in MedicationProduct.objects.filter(company=company).order_by('name', 'strength', 'pk'):
         items = reserved.get(product.pk, [])
-        on_hand = balances.get(product.pk, 0)
+        balance = balances.get(product.pk, {})
+        on_hand = balance.get('total', 0)
         total = sum(item.quantity for item in items)
-        rows.append(dict(product=product, on_hand=on_hand, reserved=total, available=on_hand-total,
+        rows.append(dict(product=product, on_hand=on_hand, stock_revision=balance.get('revision', 0),
+                         reserved=total, available=on_hand-total,
                          shortage=max(0, total-on_hand), reservations=items))
     return rows
+
+
+@transaction.atomic
+def set_stock_on_hand(*, company, actor, product, quantity, reason, expected_revision,
+                      submission_key=None, request=None):
+    """Record a Super Admin's physical count as a corrective movement, keeping ledger history."""
+    from .operations import _lock_company
+
+    company = _lock_company(company, actor, catalogue=True)
+    product = MedicationProduct.objects.select_for_update().filter(company=company, pk=product.pk, is_active=True).first()
+    if product is None:
+        raise ValidationError('Choose an active product from this practice. Restore an archived product before editing it.')
+    if submission_key:
+        previous = AuditEvent.objects.filter(company=company, actor=actor, action='inventory.stock_adjusted',
+                                             metadata__submission_key=submission_key).first()
+        if previous:
+            movement_id = previous.metadata.get('movement_id')
+            return StockMovement.objects.get(company=company, pk=movement_id) if movement_id is not None else None
+    if type(quantity) is not int or not 0 <= quantity <= 2147483647:
+        raise ValidationError('Enter a whole stock count from 0 to 2147483647.')
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValidationError('Enter a reason for correcting the stock count.')
+    reason = reason.strip()
+    if len(reason) > 500:
+        raise ValidationError('Keep the stock adjustment reason to 500 characters.')
+    if type(expected_revision) is not int or expected_revision < 0:
+        raise ValidationError('Reload inventory before correcting the stock count.')
+    balance = StockMovement.objects.filter(company=company, product=product).aggregate(
+        total=Sum('quantity'), revision=Max('pk'))
+    if (balance['revision'] or 0) != expected_revision:
+        raise ValidationError('Stock changed while this count was open. Reload inventory and check the count again.')
+    before = balance['total'] or 0
+    delta = quantity - before
+    movement = None
+    metadata = {'before': before, 'after': quantity, 'product_id': product.pk,
+                'reason': reason, 'submission_key': submission_key}
+    if delta:
+        movement = StockMovement(company=company, product=product, quantity=delta, actor=actor, reason=reason)
+        movement.full_clean()
+        movement.save()
+        metadata['movement_id'] = movement.pk
+    record_audit(company=company, actor=actor, action='inventory.stock_adjusted', target=product,
+                 request=request, metadata=metadata)
+    return movement
 
 
 @transaction.atomic
@@ -71,9 +119,9 @@ def set_lead_time(*, company, actor, product, weeks, request=None):
     from .operations import _lock_company
 
     company = _lock_company(company, actor, catalogue=True)
-    product = MedicationProduct.objects.select_for_update().filter(company=company, pk=product.pk).first()
+    product = MedicationProduct.objects.select_for_update().filter(company=company, pk=product.pk, is_active=True).first()
     if product is None:
-        raise ValidationError('Choose a product from this practice.')
+        raise ValidationError('Choose an active product from this practice. Restore an archived product before editing it.')
     if weeks is not None:
         if isinstance(weeks, bool) or not isinstance(weeks, (Decimal, int)):
             raise ValidationError('Enter a non-negative number of weeks with at most two decimal places, or leave it unset.')
@@ -98,9 +146,9 @@ def set_safety_stock(*, company, actor, product, quantity, request=None):
     from .operations import _lock_company
 
     company = _lock_company(company, actor, catalogue=True)
-    product = MedicationProduct.objects.select_for_update().filter(company=company, pk=product.pk).first()
+    product = MedicationProduct.objects.select_for_update().filter(company=company, pk=product.pk, is_active=True).first()
     if product is None:
-        raise ValidationError('Choose a product from this practice.')
+        raise ValidationError('Choose an active product from this practice. Restore an archived product before editing it.')
     if quantity is not None:
         if type(quantity) is not int or quantity < 0:
             raise ValidationError('Enter a non-negative whole quantity, or leave safety stock unset.')

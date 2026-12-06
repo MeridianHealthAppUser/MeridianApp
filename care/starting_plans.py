@@ -12,14 +12,14 @@ from datetime import timedelta
 
 from .demo_safety import require_same_demo_data
 
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from practices.models import CompanyMembership
+from practices.models import Company
 from .clinical import _lock_context, _require_doctor
-from .models import MedicationProduct, StartingPlan, StartingPlanStep, TreatmentAuthorization
+from .models import MedicationDose, MedicationProduct, StartingPlan, StartingPlanStep, TreatmentAuthorization
 from .parcels import schedule_parcels
 from .patient_assignment import make_prescribing_doctor
 from .prescriptions import (
@@ -124,9 +124,25 @@ def check_plan(*, company, medicine, steps, then_dose, default_weeks):
 def save_starting_plan(*, company, actor, plan=None, medicine, name, steps, then_dose, default_weeks, is_active,
                        request=None):
     """Create or edit a starting plan. Prescriptions already written from it keep their own steps."""
-    if not CompanyMembership.objects.filter(company=company, user=actor, is_active=True,
-                                            role=CompanyMembership.Role.SUPER_ADMIN).exists():
-        raise PermissionDenied('Only a Super Admin can change starting plans.')
+    from .operations import require_operations_actor
+
+    company = Company.objects.select_for_update().get(pk=company.pk)
+    require_operations_actor(company, actor, catalogue=True)
+    if plan is not None:
+        plan = StartingPlan.objects.select_for_update().filter(company=company, pk=plan.pk).first()
+        if plan is None:
+            raise ValidationError('Choose a starting plan from this practice.')
+        if plan.is_active and not is_active:
+            from practices.archiving import archive_blockers
+
+            blockers = archive_blockers(company, 'plans', plan)
+            if blockers:
+                raise ValidationError(blockers)
+    steps = list(steps)
+    dose_ids = {getattr(dose, 'pk', None) for dose, _ in [*steps, (then_dose, None)]}
+    doses = {dose.pk: dose for dose in MedicationDose.objects.filter(company=company, pk__in=dose_ids).select_related('pen')}
+    steps = [(doses.get(getattr(dose, 'pk', None)), weeks) for dose, weeks in steps]
+    then_dose = doses.get(getattr(then_dose, 'pk', None))
     check_plan(company=company, medicine=medicine, steps=steps, then_dose=then_dose, default_weeks=default_weeks)
     plan = plan or StartingPlan(company=company)
     plan.medicine, plan.name, plan.then_dose = medicine, ' '.join((name or '').split())[:80], then_dose

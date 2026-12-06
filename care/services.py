@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from practices.models import CompanyMembership
+from practices.models import Company, CompanyMembership
 from practices.tenancy import require_enabled_company, scope_queryset
 
 from .models import AuditEvent, ClinicalTask, MessageThread, PatientEvent, PatientMessage
@@ -13,7 +13,7 @@ from .notifications import queue as notify
 
 def _has_staff_access(user, company_id):
     return bool(getattr(user, 'is_active', False)) and scope_queryset(CompanyMembership.objects.filter(
-        user=user, company_id=company_id, company__is_active=True, is_active=True,
+        user=user, user__is_active=True, company_id=company_id, company__is_active=True, is_active=True,
     )).exists()
 
 
@@ -58,8 +58,14 @@ def record_audit(*, company, actor, action, target=None, patient=None, request=N
 @transaction.atomic
 def post_patient_message(*, thread, sender, body, request=None):
     """Append a message and update only metadata on the thread's timeline."""
-    thread = MessageThread.objects.select_for_update().get(pk=thread.pk, company_id=thread.company_id)
+    # Archiving and new operational writes share the practice lock. Reload the
+    # patient beneath it so an old conversation cannot add work to an archive.
+    Company.objects.select_for_update().get(pk=thread.company_id)
+    thread = MessageThread.objects.select_for_update(of=('self',)).select_related('patient', 'company').get(
+        pk=thread.pk, company_id=thread.company_id)
     require_enabled_company(thread.company)
+    if not thread.patient.is_active or thread.patient.company_id != thread.company_id:
+        raise PermissionDenied('This patient is archived. New messages cannot be added.')
     owns_record = (
         sender.is_active and thread.patient.is_active and thread.company.is_active
         and thread.patient.user_id == sender.pk

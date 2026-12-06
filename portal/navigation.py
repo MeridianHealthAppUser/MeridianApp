@@ -46,6 +46,7 @@ SETTINGS_TABS = (
     ('policies', 'Policy versions', 'portal:policy-list'),
     ('practice_settings', 'Practice settings', 'portal:practice-settings'),
     ('screening', 'Screening questions', 'portal:screening-questions'),
+    ('archived_records', 'Archived Records', 'portal:archived-records'),
 )
 # Calendar's tabs (Calendar & Bookings until Nov 2026; templates/portal/includes/schedule_tabs.html). For Super Admins
 # they are three pages in Care (James, 20 Nov 2026); the flat menu has one Calendar entry opening Appointments.

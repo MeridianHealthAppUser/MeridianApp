@@ -3,7 +3,7 @@
 {% block title %}{{ page_title }} | Meridian{% endblock %}
 {% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/management.css' %}?v=20261104a">{% endblock %}
 {% block breadcrumbs %}{% url 'portal:management-practices' as practices_url %}{% if cancel_url == practices_url %}{% breadcrumbs 'Practices' 'portal:management-practices' page_title %}{% else %}{% breadcrumbs 'Users and roles' 'portal:management-users' page_title %}{% endif %}{% endblock %}
-{% block page_heading %}<header class="staff-page-header"><div><h1>{{ page_title }}</h1><p>{{ description }}</p></div></header>{% endblock %}
+{% block page_heading %}<header class="staff-page-header"><div><h1>{{ page_title }}</h1><p>{{ description }}</p></div>{% if archive_kind and record %}<a class="console-button console-button--secondary" href="{% url 'portal:archive-action' archive_kind record.pk %}" data-archive-open data-native-navigation aria-haspopup="dialog">{% if record.is_active %}Archive membership{% else %}Restore membership{% endif %}</a>{% endif %}</header>{% endblock %}
 {% block page_content %}
   <section class="staff-page-card management-form-card">
     <form method="post" class="management-form" novalidate>

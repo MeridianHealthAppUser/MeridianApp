@@ -29,7 +29,6 @@ class InventoryMetricsTests(OperationsPortalFixture):
         parcel = self.shipment(quantity=8, scheduled_for=monday + timedelta(days=14))
         dispatched = timezone.make_aware(datetime.combine(monday - timedelta(days=1), time(12)))
         Shipment.objects.filter(pk=parcel.pk).update(status=Shipment.Status.DELIVERED, dispatched_at=dispatched)
-        MedicationProduct.objects.filter(pk=self.product.pk).update(is_active=False)
         with patch('portal.operations_views.this_week', return_value=monday), \
              patch('portal.operations_views.shipping_week', return_value=monday + timedelta(days=7)):
             response = self.page('inventory')

@@ -136,15 +136,17 @@ class SafetyStockTests(OperationsFixture):
         self.assertEqual(self.set_quantity(0).updated_at, zero.updated_at)
         self.assertEqual(self.audits().count(), 2)
 
-    def test_super_admin_can_configure_inactive_products(self):
-        self.product.is_active = False
-        self.product.save(update_fields=('is_active', 'updated_at'))
-        self.assertEqual(self.set_quantity(3).safety_stock, 3)
-        self.assertEqual(self.set_quantity(5, actor=self.super_admin).safety_stock, 5)
+    def test_archived_product_cannot_be_configured_with_a_stale_active_instance(self):
+        MedicationProduct.objects.filter(pk=self.product.pk).update(is_active=False)
+        self.assertTrue(self.product.is_active)
+        before = list(StockMovement.objects.order_by('pk').values())
+        with self.assertRaisesMessage(ValidationError, 'Restore an archived product'):
+            self.set_quantity(3)
         self.product.refresh_from_db()
         self.assertFalse(self.product.is_active)
-        self.assertEqual(list(self.audits().values_list('actor_id', flat=True)),
-                         [self.super_admin.pk, self.super_admin.pk])
+        self.assertIsNone(self.product.safety_stock)
+        self.assertFalse(self.audits().exists())
+        self.assertEqual(list(StockMovement.objects.order_by('pk').values()), before)
 
     def test_foreign_and_missing_products_do_not_change_any_configuration(self):
         for product in (self.beta_product, MedicationProduct(pk=999999)):

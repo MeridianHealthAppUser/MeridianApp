@@ -127,7 +127,11 @@ class CatalogueView(OperationsView):
     def get(self, request):
         from .export_support import export_url
 
-        form = CatalogueFilterForm(without_all(request.GET, 'status'))
+        data = without_all(request.GET, 'status')
+        if 'status' not in request.GET:
+            data = data.copy()
+            data.setlist('status', ['active'])
+        form = CatalogueFilterForm(data)
         queryset = MedicationProduct.objects.for_company(self.company).order_by('name', 'strength', 'pk')
         if form.is_valid():
             queryset = _search(queryset, form.cleaned_data['q'], 'name', 'strength')
@@ -146,7 +150,7 @@ class CatalogueView(OperationsView):
         from django.db.models import Prefetch
         from care.models import DosePriceChange
 
-        context['doses'] = list(MedicationDose.objects.for_company(self.company).select_related('pen').prefetch_related(
+        context['doses'] = list(MedicationDose.objects.for_company(self.company).filter(is_active=True).select_related('pen').prefetch_related(
             Prefetch('price_changes', to_attr='scheduled_prices', queryset=DosePriceChange.objects.filter(
                 applied_at__isnull=True, cancelled_at__isnull=True).order_by('effective_on', 'pk')),
         ).order_by('pen__name', 'amount_mg', 'frequency', 'pk'))
@@ -158,7 +162,7 @@ class CatalogueView(OperationsView):
         from care.models import StartingPlan
         from care.starting_plans import plan_summary
 
-        context['starting_plans'] = list(StartingPlan.objects.for_company(self.company).select_related('then_dose__pen').prefetch_related('steps__dose__pen'))
+        context['starting_plans'] = list(StartingPlan.objects.for_company(self.company).filter(is_active=True).select_related('then_dose__pen').prefetch_related('steps__dose__pen'))
         for plan in context['starting_plans']:
             plan.summary = plan_summary(plan)
         context.update(doses_export_url=export_url('catalogue-doses'), plans_export_url=export_url('catalogue-plans'))
