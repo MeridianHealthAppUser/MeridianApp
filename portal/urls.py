@@ -34,6 +34,9 @@ urlpatterns = [
     path('screening/checkout/', intake_views.QuestionnaireCheckoutView.as_view(), name='questionnaire-checkout'),
     # Paying the consultation fee by card on Peach's form, then back (4 Dec 2026).
     path('screening/checkout/pay/', intake_views.QuestionnaireCardPayView.as_view(), name='questionnaire-checkout-pay'),
+    # Emailed from Please Call Me: the lead's id and a signature (care.booking_links).
+    path('screening/book/<int:lead_id>/<str:token>/', intake_views.QuestionnaireBookingLinkView.as_view(),
+         name='questionnaire-booking-link'),
     path('screening/checkout/return/<int:pk>/<str:key>/', intake_views.QuestionnaireCheckoutReturnView.as_view(),
          name='questionnaire-checkout-return'),
     path('screening/checkout/done/<int:pk>/<str:key>/', intake_views.QuestionnaireCheckoutDoneView.as_view(),

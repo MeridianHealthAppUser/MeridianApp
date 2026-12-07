@@ -139,10 +139,13 @@ class Command(BaseCommand):
         schedule_parcels(authorization)
         mandate = DebitMandate.objects.create(company=self.company, patient=patient, subscription=plan,
             method='card', status='active', amount=dose.price, interval_weeks=4, provider='sandbox',
-            reference=f'OPS-DEMO-{index:02}', provider_reference=f'sandbox-{ "decline-" if scenario == "unpaid" else ""}ops-demo-{index}',
+            reference=f'OPS-DEMO-{index:02}', provider_reference=f'sandbox-ops-demo-{index}',
             account_label='Demo card ···4242', approved_at=timezone.now(), created_by=user)
         # Each payment pays for the four weeks from its parcel: the first on the day it started, then a week before
-        # each parcel (care.billing).
+        # each parcel (care.billing). Each is taken from the card on the day it was due, not today: the first payment
+        # starts the course (care.billing._start_on_first_payment), so one dated today would move the course to the
+        # coming parcel, and on a Monday or Tuesday count as more than a period late and wait for the doctor to
+        # confirm the prescription (CI failed on Monday 7 Dec 2026).
         cycle_start, due, number = first_shipping_day(started, self.company), started, 1
         while due <= self.today:
             end = cycle_start + timedelta(days=27)
@@ -152,10 +155,14 @@ class Command(BaseCommand):
                 invoice_number=f'OPS-DEMO-{index:02}-{number}', issued_on=due, due_on=due,
                 subtotal=dose.price, total=dose.price, status='issued', billed_to=billed_to(patient))
             if scenario == 'unpaid' and end >= self.today:
+                # The current period's payment is declined (the sandbox declines a card by its reference).
+                mandate.provider_reference = f'sandbox-decline-ops-demo-{index}'
+                mandate.save(update_fields=('provider_reference', 'updated_at'))
                 collect_cycle(cycle, today=self.today, actor=self.admin)
             else:
-                record_manual_payment(company=self.company, actor=self.admin, amount=dose.price, method='eft',
-                    reference=f'OPS-DEMO-{index:02}-{number}', note='Fictional local demo payment', cycle=cycle)
+                payment = collect_cycle(cycle, today=due, actor=self.admin)
+                if payment is None or payment.status != 'paid':
+                    raise CommandError(f'Demo payment {number} failed for {patient}.')
             cycle_start += timedelta(weeks=4)
             due = cycle_start - PAYMENT_LEAD
             number += 1

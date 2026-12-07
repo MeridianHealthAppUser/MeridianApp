@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ active_company.name }} | Meridian Mobile{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% if not is_patient_portal %}<link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script>{% if not simple_overview %}<link rel="stylesheet" href="{% static 'css/overview.css' %}?v=20261205c">{% endif %}{% endif %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% if not is_patient_portal %}<link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261206a"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script>{% if not simple_overview %}<link rel="stylesheet" href="{% static 'css/overview.css' %}?v=20261205c">{% endif %}{% endif %}{% endblock %}
 {% block content %}
   <div class="meridian-console console-mobile workspace-overview">
     <header class="mobile-console__top">
@@ -98,18 +98,7 @@
             </ul>
           </div>
         </section>
-        {% for item in please_calls %}
-          <dialog class="app-dialog" id="called-{{ item.pk }}" aria-labelledby="called-{{ item.pk }}-title">
-            <div class="app-dialog__body">
-              <h2 id="called-{{ item.pk }}-title">Confirm Called</h2>
-              <p class="app-dialog__sub">{{ item.name }} comes off the Please call list. Your note is kept with their request.</p>
-              <form class="console-form" method="post" action="{% url 'portal:callback-called' item.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ item.called_context }}"><input type="hidden" name="next" value="{{ request.path }}#please-call">
-                <div class="console-form__field"><label for="called-{{ item.pk }}-note">Note (optional)</label><textarea id="called-{{ item.pk }}-note" name="note" rows="3" maxlength="1000" placeholder="For example: explained prices, will book this week"></textarea></div>
-                <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit">Confirm Called</button></div>
-              </form>
-            </div>
-          </dialog>
-        {% endfor %}
+        {% for item in please_calls %}{% with next_url=request.path|add:'#please-call' %}{% include 'portal/includes/callback_called_dialog.html' %}{% endwith %}{% endfor %}
       {% endif %}
 
       <section class="console-card mobile-card" id="tasks" aria-labelledby="mobile-tasks-heading">

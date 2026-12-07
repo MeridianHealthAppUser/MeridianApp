@@ -10,6 +10,8 @@
 .staff-lead-contact { display: block; overflow-wrap: anywhere; }
 .staff-lead-secondary { color: var(--c-8299a1); display: block; font-size: .78rem; margin-top: .2rem; }
 .staff-lead-table .console-button { font-size: .75rem; white-space: nowrap; }
+/* Open Lead sits at the right edge, as the action buttons on Please Call and Dropouts do (phones keep it under the label). */
+@media (min-width: 601px) { .staff-lead-table td[data-label="Actions"] { text-align: right; } }
 .lead-status { background: var(--c-eff5f7); border: 1px solid var(--c-dfebef); border-radius: 100px; color: var(--c-587680); display: inline-block; font-size: .73rem; font-weight: 650; line-height: 1.4; padding: .3rem .7rem; }
 .lead-status--cleared { background: var(--c-e8f5ef); border-color: var(--c-cbe9dc); color: var(--c-288459); }
 .lead-status--referred { background: var(--c-fff5e3); border-color: var(--c-f5e0b7); color: var(--c-a16b24); }

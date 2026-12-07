@@ -777,3 +777,19 @@ class ScreeningTitleTests(TestCase):
         lead = Lead.objects.create(company=company, first_name='Nadia', last_name='Mokoena', email='title-patient@example.test')
         ScreeningQuestionnaire.objects.create(company=company, lead=lead, answers={'title': 'MS'})
         self.assertEqual(_create_patient(company, lead, user, None).title, 'MS')
+
+    def test_sex_gives_mr_or_ms_and_no_sex_leaves_the_title_blank(self):
+        from care.checkout import _create_patient
+        from care.models import Lead, ScreeningQuestionnaire
+
+        cases = (({'gender': 'male'}, 'MR'), ({'gender': 'female'}, 'MS'), ({}, ''), ({'gender': ''}, ''),
+                 ({'gender': 'other'}, ''), ({'title': 'DR', 'gender': 'female'}, 'DR'), (None, ''))
+        for index, (answers, title) in enumerate(cases):
+            with self.subTest(answers=answers):
+                company = Company.objects.create(name=f'Sex Practice {index}', slug=f'sex-practice-{index}')
+                email = f'sex-{index}@example.test'
+                user = get_user_model().objects.create_user(email=email)
+                lead = Lead.objects.create(company=company, first_name='Sam', last_name='Dlamini', email=email)
+                if answers is not None:
+                    ScreeningQuestionnaire.objects.create(company=company, lead=lead, answers=answers)
+                self.assertEqual(_create_patient(company, lead, user, None).title, title)

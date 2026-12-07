@@ -1,0 +1,7 @@
+{% extends 'emails/base.html' %}{% block content %}
+        <p style="margin:0 0 16px;">Hello{% if greeting %} {{ greeting }}{% endif %},</p>
+        <p style="margin:0 0 16px;">Thank you for allowing us to follow up regarding Meridian Health. Please find a link below to become a patient.</p>
+        <p style="margin:0 0 16px;">It takes you to the last step of your screening, where you choose a time for your initial consultation and pay for it.</p>
+        {% include 'emails/button.html' with label='Book Your Consultation' %}
+        <p style="margin:0 0 16px;">This link is just for you and works for {{ days }} days.</p>
+{% endblock %}

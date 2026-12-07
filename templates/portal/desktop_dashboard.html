@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ active_company.name }} | Meridian{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% if not simple_overview %}<link rel="stylesheet" href="{% static 'css/overview.css' %}?v=20261205c">{% endif %}<link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script>{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% if not simple_overview %}<link rel="stylesheet" href="{% static 'css/overview.css' %}?v=20261205c">{% endif %}<link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261206a"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script>{% endblock %}
 {% block content %}
   <div class="meridian-console console-desktop workspace-overview">
     <div class="console-shell">
@@ -259,19 +259,8 @@
             <a class="console-button console-button--quiet overview-accordion__action" href="{% url 'portal:staff-inbox' %}">View Patient Messages</a>
           </section>
 
-          {% for item in please_calls %}
-            {# Confirm Called for a lead, as on Leads; back to this Overview afterwards. #}
-            <dialog class="app-dialog" id="called-{{ item.pk }}" aria-labelledby="called-{{ item.pk }}-title">
-              <div class="app-dialog__body">
-                <h2 id="called-{{ item.pk }}-title">Confirm Called</h2>
-                <p class="app-dialog__sub">{{ item.name }} comes off the Please call list. Your note is kept with their request.</p>
-                <form class="console-form" method="post" action="{% url 'portal:callback-called' item.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ item.called_context }}"><input type="hidden" name="next" value="{{ request.path }}#please-call">
-                  <div class="console-form__field"><label for="called-{{ item.pk }}-note">Note (optional)</label><textarea id="called-{{ item.pk }}-note" name="note" rows="3" maxlength="1000" placeholder="For example: explained prices, will book this week"></textarea></div>
-                  <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit">Confirm Called</button></div>
-                </form>
-              </div>
-            </dialog>
-          {% endfor %}
+          {# Confirm Called for a lead, as on Leads; back to this Overview afterwards. #}
+          {% for item in please_calls %}{% with next_url=request.path|add:'#please-call' %}{% include 'portal/includes/callback_called_dialog.html' %}{% endwith %}{% endfor %}
           {% endif %}
           {# Confirm Called for a patient's Please Call Me task, from Open Tasks (every role). #}
           {% for task in open_tasks %}{% if task.is_call %}{% include 'portal/includes/call_task_dialog.html' with next=request.path|add:'#tasks' %}{% endif %}{% endfor %}

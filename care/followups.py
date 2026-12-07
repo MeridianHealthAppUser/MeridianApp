@@ -180,8 +180,10 @@ def request_callback(*, lead, phone, note=''):
 
 
 @transaction.atomic
-def confirm_called(*, callback, actor, note='', request=None):
-    """Confirm called, from the Please call list: it leaves the list, and the caller's note is kept with it."""
+def confirm_called(*, callback, actor, note='', send_booking_link=False, request=None):
+    """Confirm called, from the Please call list: it leaves the list, and the caller's note is kept with it. With
+    send_booking_link, the lead is also emailed a link to book their consultation (care.booking_links, 6 Dec 2026);
+    when one can't go to them, nothing changes and the reason is raised."""
     company = Company.objects.select_for_update().get(pk=callback.company_id)
     require_operations_actor(company, actor)
     callback = CallbackRequest.objects.select_for_update().get(pk=callback.pk, company=company)
@@ -190,9 +192,21 @@ def confirm_called(*, callback, actor, note='', request=None):
         raise ValidationError('Keep the note to 1,000 characters or fewer.')
     if callback.status != CallbackRequest.Status.OPEN:
         raise ValidationError('This has already been dealt with. Reload to see the latest list.')
+    lead = None
+    if send_booking_link:
+        from .booking_links import booking_link_problem
+
+        lead = Lead.objects.select_for_update().filter(pk=callback.lead_id, company=company).first() if callback.lead_id else None
+        problem = booking_link_problem(lead)
+        if problem:
+            raise ValidationError(problem)
     _mark_called(callback, actor, note)
+    if lead is not None:
+        from .booking_links import queue_booking_link
+
+        callback.booking_link = queue_booking_link(lead)
     record_audit(company=company, actor=actor, action='callback.called', target=callback, request=request,
-                 metadata={'note': bool(note)})
+                 metadata={'note': bool(note), 'booking_link': lead is not None})
     if callback.task_id:
         task = ClinicalTask.objects.select_for_update().get(pk=callback.task_id)
         if task.status in OPEN_TASK:

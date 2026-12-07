@@ -27,6 +27,7 @@ from practices.models import CompanyMembership, Patient
 from practices.tenancy import company_is_enabled
 
 from .availability import SAST, open_slots_for_day
+from .sa_id import birth_date_from_id
 from .billing import billed_to, money
 from .followups import close_callbacks
 from .models import (
@@ -166,6 +167,9 @@ def _create_login(lead):
     return user
 
 
+TITLE_FOR_SEX = {'male': Patient.Title.MR, 'female': Patient.Title.MS}
+
+
 def _create_patient(company, lead, user, clinician):
     if Patient.objects.filter(company=company, user=user).exists():
         raise ValidationError('You already have a patient record at this practice. Book from your patient portal instead.')
@@ -173,9 +177,16 @@ def _create_patient(company, lead, user, clinician):
         raise ValidationError('A patient record with this ID or passport number already exists. Contact the practice to link it to your login.')
     # The clinician of the first booking becomes the patient's assigned clinician.
     questionnaire = lead.questionnaires.filter(stage=1).first()
-    title = (questionnaire.answers or {}).get('title', '') if questionnaire else ''
-    patient = Patient(company=company, user=user, first_name=lead.first_name, last_name=lead.last_name,
-                      title=title if title in Patient.Title.values else '',
+    answers = (questionnaire.answers or {}) if questionnaire else {}
+    # Screenings before 30 Nov 2026 asked Title; since then Sex gives Mr or Ms, and no answer leaves it blank (James,
+    # 7 Dec 2026).
+    title = answers.get('title', '')
+    if title not in Patient.Title.values:
+        title = TITLE_FOR_SEX.get(answers.get('gender'), '')
+    # Read from a South African ID number when it matches the age given in screening; otherwise left blank.
+    screened_on = timezone.localdate(questionnaire.submitted_at) if questionnaire and questionnaire.submitted_at else None
+    patient = Patient(company=company, user=user, first_name=lead.first_name, last_name=lead.last_name, title=title,
+                      date_of_birth=birth_date_from_id(lead.id_number, age=answers.get('age'), on=screened_on),
                       id_number=lead.id_number, phone=lead.phone, assigned_doctor=clinician)
     patient.full_clean()
     try:

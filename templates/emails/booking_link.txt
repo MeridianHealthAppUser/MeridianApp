@@ -1,0 +1,8 @@
+{% extends 'emails/base.txt' %}{% block content %}Hello{% if greeting %} {{ greeting }}{% endif %},
+
+Thank you for allowing us to follow up regarding Meridian Health. Please find a link below to become a patient.
+
+It takes you to the last step of your screening, where you choose a time for your initial consultation and pay for it:
+{{ url }}
+
+This link is just for you and works for {{ days }} days.{% endblock %}

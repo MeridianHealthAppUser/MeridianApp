@@ -1,0 +1,29 @@
+{% comment %}
+  Confirm Called for a lead on the Please call list (Leads, and a Super Admin's Overview, desktop and phone): include
+  with item, and next_url to come back somewhere other than Leads. A lead cleared to book is emailed a link to the
+  booking step of their screening (Send Booking Link & Confirm Call, James, 6 Dec 2026); Confirm Call Only takes them
+  off the list without the email. Anyone else is just confirmed, with the reason no link can go.
+{% endcomment %}
+<dialog class="app-dialog" id="called-{{ item.pk }}" aria-labelledby="called-{{ item.pk }}-title">
+  <div class="app-dialog__body">
+    <h2 id="called-{{ item.pk }}-title">{% if item.booking_link_problem %}Confirm Called{% else %}Send Booking Link{% endif %}</h2>
+    {% if item.booking_link_problem %}
+      <p class="app-dialog__sub">{{ item.name }} comes off the Please call list. Your note is kept with their request.</p>
+      <p class="app-dialog__sub">{{ item.booking_link_problem }}</p>
+    {% else %}
+      <p class="app-dialog__sub">{{ item.name }} is emailed a link to book and pay for their initial consultation at <strong>{{ item.booking_link_email }}</strong>, and comes off the Please call list. Your note is kept with their request.</p>
+    {% endif %}
+    <form class="console-form app-dialog__form" method="post" action="{% url 'portal:callback-called' item.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ item.called_context }}">{% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <div class="console-form__field"><label for="called-{{ item.pk }}-note">Note (optional)</label><textarea id="called-{{ item.pk }}-note" name="note" rows="3" maxlength="1000" placeholder="For example: explained prices, will book this week"></textarea></div>
+      <div class="app-dialog__actions">
+        <button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button>
+        {% if item.booking_link_problem %}
+          <button class="console-button console-button--primary" type="submit" name="action" value="called">Confirm Called</button>
+        {% else %}
+          <button class="console-button console-button--secondary" type="submit" name="action" value="called">Confirm Call Only</button>
+          <button class="console-button console-button--primary" type="submit" name="action" value="send_link">Send Booking Link &amp; Confirm Call</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</dialog>

@@ -19,7 +19,8 @@ from urllib.parse import urlencode
 
 from care.followups import append_follow_up, confirm_called, resolve_help_request, waiting_calls
 from care.messaging import is_participant
-from care.models import AdministrativeFollowUp, CallbackRequest, HelpRequest, Lead, PatientSubscription
+from care.booking_links import booking_link_problem
+from care.models import AdministrativeFollowUp, CallbackRequest, HelpRequest, Lead, PatientSubscription, ScreeningQuestionnaire
 from care.services import record_audit
 from practices.models import Company, CompanyMembership
 from .filter_menus import TickedChoiceField, list_tools, ticked_sections
@@ -100,9 +101,17 @@ def please_call(request, company):
 
 
 def with_called_context(request, company, calls):
-    """Each waiting call with the token its Confirm Called dialog posts (Leads, and a Super Admin's Overview)."""
+    """Each waiting call with the token its Confirm Called dialog posts (Leads, and a Super Admin's Overview), and
+    whether a booking link can be emailed with it: why not, when it can't (6 Dec 2026)."""
+    lead_ids = {item.lead_id for item in calls if item.lead_id}
+    leads = Lead.objects.in_bulk(lead_ids) if lead_ids else {}
+    answered = set(ScreeningQuestionnaire.objects.filter(company=company, lead_id__in=lead_ids, stage=1)
+                   .values_list('lead_id', flat=True)) if lead_ids else set()
     for item in calls:
         item.called_context = make_workflow_context(request, company, 'callback-called', item)
+        lead = leads.get(item.lead_id)
+        item.booking_link_problem = booking_link_problem(lead, has_questionnaire=lead is not None and lead.pk in answered)
+        item.booking_link_email = lead.email if lead is not None else ''
     return calls
 
 
@@ -179,7 +188,8 @@ class HelpRequestResolveView(AdminFollowUpView):
 
 
 class CallbackCalledView(AdminFollowUpView):
-    """Confirm called, on a Please call row: off the list, with the note kept."""
+    """Confirm called, on a Please call row: off the list, with the note kept. Send Booking Link & Confirm Call also
+    emails the lead a link to the booking step of their screening (6 Dec 2026)."""
 
     http_method_names = ('post',)
 
@@ -187,12 +197,18 @@ class CallbackCalledView(AdminFollowUpView):
         self.require_admin()
         item = get_object_or_404(CallbackRequest.objects.for_company(self.company), pk=pk)
         form = ResolveForm(request.POST)
+        send_link = request.POST.get('action') == 'send_link'
         try:
             validate_workflow_context(request, self.company, 'callback-called', item)
             if not form.is_valid():
                 raise ValidationError('Keep the note to 1,000 characters or fewer.')
-            confirm_called(callback=item, actor=request.user, note=form.cleaned_data['note'], request=request)
-            messages.success(request, f'Call to {item.name} confirmed and taken off the Please call list.')
+            called = confirm_called(callback=item, actor=request.user, note=form.cleaned_data['note'],
+                                    send_booking_link=send_link, request=request)
+            if send_link:
+                messages.success(request, f'Call to {item.name} confirmed. A booking link is on its way to '
+                                          f'{called.booking_link.recipient_email}.')
+            else:
+                messages.success(request, f'Call to {item.name} confirmed and taken off the Please call list.')
         except ValidationError as error:
             messages.error(request, ' '.join(error.messages))
         # Back where it was confirmed: Leads, or a Super Admin's Overview.

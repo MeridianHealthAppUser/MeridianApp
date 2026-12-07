@@ -35,7 +35,7 @@ from care.models import ConsultCheckout, Lead, PracticeSettings, ScreeningFormVe
 from care.payment_providers import PATIENT_RETRY, provider_named
 from care.screening import answered_version, live_version, questions_by_key
 from practices.services import ACTIVE_PATIENT_COMPANY_SESSION_KEY
-from practices.tenancy import enabled_companies, multi_practice_enabled, scope_queryset
+from practices.tenancy import company_is_enabled, enabled_companies, multi_practice_enabled, scope_queryset
 from .checkout_forms import CheckoutDateForm, CheckoutForm, make_checkout_slot, read_checkout_slot
 
 
@@ -95,6 +95,33 @@ class PrivateIntakeView(View):
             raise Http404('There is no questionnaire in this browser session.')
         return get_object_or_404(scope_queryset(Lead.objects.all()), pk=lead_id,
                                  company__is_active=True, submission_key__isnull=False)
+
+
+class QuestionnaireBookingLinkView(PrivateIntakeView):
+    """The link a lead is emailed from Please Call Me (care.booking_links, 6 Dec 2026): it opens the last step of their
+    screening, the calendar, the free times and payment, in whatever browser they use. The address carries the lead's
+    id and a signature over it; this browser then holds their screening as if they had just finished it, so booking
+    makes them a patient from their answers. A link that's wrong or past its time says so, and once they've booked
+    it sends them to sign in."""
+
+    http_method_names = ('get', 'head', 'options')
+    template_name = 'portal/questionnaire_link_invalid.html'
+
+    def get(self, request, lead_id, token):
+        from care.booking_links import BOOKING_LINK_DAYS, lead_from_booking_link
+
+        lead, problem = lead_from_booking_link(lead_id, token)
+        if lead is not None and lead.converted_patient_id:
+            messages.info(request, 'You’ve already booked your consultation. Sign in to see it.')
+            return self.leave_for('accounts:login')
+        if problem or not company_is_enabled(lead.company):
+            return render(request, self.template_name, {'expired': problem == 'expired', 'days': BOOKING_LINK_DAYS,
+                                                        'support_email': settings.SUPPORT_EMAIL},
+                          status=410 if problem == 'expired' else 404)
+        request.session[LEAD_KEY] = lead.pk
+        request.session.setdefault(OWNER_KEY, secrets.token_urlsafe(32))
+        # Cleared to book: the booking page. Otherwise the result page says why not.
+        return redirect('portal:questionnaire-checkout')
 
 
 class OldQuestionnaireAddressView(View):

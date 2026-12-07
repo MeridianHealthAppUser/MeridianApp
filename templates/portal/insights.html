@@ -6,7 +6,7 @@
   which open a calendar to pick a range (static/js/date_picker.js). Changing either shows the new period straight away
   (static/js/insights_range.js).{% endcomment %}
 {% block title %}Insights | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><link rel="stylesheet" href="{% static 'css/insights.css' %}?v=20261203c"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script><script src="{% static 'js/insights_charts.js' %}?v=20261126a" defer></script><script src="{% static 'js/insights_range.js' %}?v=20261120a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261206a"><link rel="stylesheet" href="{% static 'css/insights.css' %}?v=20261203c"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script><script src="{% static 'js/insights_charts.js' %}?v=20261126a" defer></script><script src="{% static 'js/insights_range.js' %}?v=20261120a" defer></script>{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Insights' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Insights</h1><p>Bookings, subscriptions, revenue, retention and weight lost, month by month.</p></div></header>
 <div class="insights-bar">{% page_tabs %}

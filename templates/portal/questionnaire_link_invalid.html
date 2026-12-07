@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{% if expired %}Booking Link Expired{% else %}Booking Link Not Valid{% endif %} | Meridian Health{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/questionnaire.css' %}?v=20261204a"><link rel="stylesheet" href="{% static 'css/theme_switch.css' %}?v=20261113b">{% endblock %}
+{% block public_header_actions %}<div class="header-actions">{% include 'includes/theme_switch.html' %}</div>{% endblock %}
+
+{% block content %}
+  {% comment %}A booking link from Please Call Me (care.booking_links) that is past its time, or isn't one of ours.{% endcomment %}
+  <section class="questionnaire-checkout-layout" aria-labelledby="link-title">
+    <header class="questionnaire-result-heading">
+      <h1 id="link-title">{% if expired %}This Booking Link Has Expired{% else %}This Booking Link Isn’t Valid{% endif %}</h1>
+    </header>
+    <section class="questionnaire-card">
+      <p>{% if expired %}Booking links work for {{ days }} days.{% else %}Please check that you opened the whole link from your email.{% endif %} Email us at <a href="mailto:{{ support_email }}">{{ support_email }}</a> and we’ll send you a new one, or <a href="{% url 'portal:questionnaire' %}">complete the screening again</a>.</p>
+    </section>
+  </section>
+{% endblock %}

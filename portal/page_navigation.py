@@ -147,6 +147,7 @@ NATIVE_GET_ROUTES = frozenset((
     'public-terms', 'public-privacy', 'public-contact',
     'questionnaire', 'questionnaire-result', 'questionnaire-checkout', 'questionnaire-old-address', 'screening-old-address',
     'questionnaire-checkout-pay', 'questionnaire-checkout-return', 'questionnaire-checkout-done',
+    'questionnaire-booking-link',
     'screening-preview',
     'appointment-book-times', 'patient-booking-times', 'appointment-calendar',
     'compounding-print', 'metrics-export', 'activity-statement-export', 'activity-report-export',

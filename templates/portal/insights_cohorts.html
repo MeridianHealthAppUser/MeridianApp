@@ -4,7 +4,7 @@
   heatmap first (James, 20 Nov 2026), then the average per signup year, and one milestone across every month's cohort
   with the notes added to them (their Notes button, 26 Nov 2026).{% endcomment %}
 {% block title %}Cohorts | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261115a"><link rel="stylesheet" href="{% static 'css/insights.css' %}?v=20261203c"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script><script src="{% static 'js/insights_charts.js' %}?v=20261126a" defer></script><script src="{% static 'js/submit_on_change.js' %}?v=20261017a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261206a"><link rel="stylesheet" href="{% static 'css/insights.css' %}?v=20261203c"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script><script src="{% static 'js/insights_charts.js' %}?v=20261126a" defer></script><script src="{% static 'js/submit_on_change.js' %}?v=20261017a" defer></script>{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Insights' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>Insights</h1><p>Cohort retention: of everyone who started a subscription in a month, how many are still subscribed months on.</p></div></header>
 <div class="insights-bar">{% page_tabs %}</div>{% endblock %}

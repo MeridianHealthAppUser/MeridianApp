@@ -9,6 +9,11 @@
 .app-dialog__sub { color: var(--console-muted, var(--c-627883)); font-size: .82rem; line-height: 1.55; margin: -.5rem 0 1rem; }
 .app-dialog .console-form { display: grid; gap: .9rem; margin: 0; }
 .app-dialog .console-form textarea { resize: vertical; width: 100%; }
+/* A dialog's own form (Confirm Called, Confirm Resolved): the dialog's padding frames it, so it adds no padding of its own (a staff form's
+   1rem top and bottom doubled the gap under the text and left the buttons sitting high), and its buttons stand clear
+   of the last field and its focus ring. */
+.app-dialog .app-dialog__form { padding: 0; }
+.app-dialog__form > .app-dialog__actions { margin-top: .5rem; }
 .app-dialog__policy { color: var(--console-muted, var(--c-627883)); font-size: .82rem; line-height: 1.55; margin: 0 0 1rem; }
 .app-dialog__actions { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; }
 @media (max-width: 760px) { .app-dialog__body { padding: 1.1rem; } }

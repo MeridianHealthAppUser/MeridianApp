@@ -36,3 +36,18 @@ def send_notification(self, kind, object_id, recipient_id=None, actor_id=None):
         if self.request.retries < self.max_retries and not self.request.is_eager:
             raise self.retry(exc=error)
         logger.exception('The %s email about %s was not sent.', kind, object_id)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=120)
+def send_booking_link_email(self, delivery_id):
+    """Email a lead the link to book their consultation (care/booking_links.py), retrying a failed send three times
+    before marking it failed in the communications log."""
+    from .booking_links import deliver_booking_link, mark_booking_link_failed
+
+    try:
+        deliver_booking_link(delivery_id)
+    except Exception as error:  # Any mail-server or connection error.
+        if self.request.retries < self.max_retries and not self.request.is_eager:
+            raise self.retry(exc=error)
+        logger.exception('The booking link email %s was not sent.', delivery_id)
+        mark_booking_link_failed(delivery_id)
