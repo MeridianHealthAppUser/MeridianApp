@@ -2,7 +2,6 @@
   <header class="supplier-editor-heading"><div><h2 id="supplier-editor-title">{% if editor_supplier %}Edit Supplier{% else %}Add Supplier{% endif %}</h2><p class="app-dialog__sub">Supplier details and the products you can order from them.</p></div><a href="{{ supplier_return_url }}" class="supplier-icon" data-dialog-close aria-label="Close supplier editor"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></a></header>
   <form method="post" action="{% if editor_supplier %}{% url 'portal:supplier-edit' editor_supplier.pk %}{% else %}{% url 'portal:supplier-create' %}{% endif %}" class="ops-form" data-supplier-editor>
     {% csrf_token %}<input type="hidden" name="workflow_context" value="{{ supplier_context }}"><input type="hidden" name="q" value="{{ search }}">
-    {{ product_formset.prescription_product_ids|json_script:'supplier-prescription-products' }}
     <p class="supplier-required-note"><span class="supplier-required" aria-hidden="true">*</span> Required fields</p>
     {{ supplier_form.non_field_errors }}
     <h3 class="supplier-section-title">Company</h3>
@@ -11,8 +10,8 @@
     <div class="supplier-fields">{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_street wide=True %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_suburb %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_city %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_province %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.address_postal_code %}</div>
     <h3 class="supplier-section-title">Ordering</h3>
     <div class="supplier-fields">{% include 'portal/includes/supplier_field.html' with field=supplier_form.email %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.accounts_email %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.contact_name %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.phone %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.payment_terms %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.account_number %}</div>
-    <h3 class="supplier-section-title">SAHPRA Licence <span>Required When They Supply Prescription Medicines</span></h3>
-    <div class="supplier-fields">{% include 'portal/includes/supplier_field.html' with field=supplier_form.sahpra_licence_number required_when='licence' required_now=supplier_form.licence_required %}{% include 'portal/includes/supplier_field.html' with field=supplier_form.sahpra_licence_expiry required_when='licence' required_now=supplier_form.licence_required %}</div>
+    <h3 class="supplier-section-title">Licence or Registration</h3>
+    <div class="supplier-fields">{% include 'portal/includes/supplier_field.html' with field=supplier_form.sahpra_licence_number wide=True %}</div>
     <h3 class="supplier-section-title" id="supplier-order-form-title">Purchase Order PDF<span class="supplier-required" aria-hidden="true">*</span></h3>
     <fieldset class="supplier-choice" aria-labelledby="supplier-order-form-title"><legend class="sr-only">Purchase order PDF</legend>
       <div class="supplier-choice__options">{% for option in supplier_form.uses_own_order_form %}<label class="supplier-choice__option" for="{{ option.id_for_label }}">{{ option.tag }}<span><strong>{{ option.choice_label }}</strong><small>{% if option.data.value == 'true' %}They only accept their own order form. You attach it when you email the order.{% else %}Meridian’s purchase order PDF is attached when you email the order.{% endif %}</small></span></label>{% endfor %}</div>

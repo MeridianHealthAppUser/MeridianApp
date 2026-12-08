@@ -1191,6 +1191,11 @@ class DispatchHistoryView(OperationsView):
         query = urlencode(filters)
         context.update(tools, export_query=query, pagination_query=query,
                        **numbered_pagination(context['page_obj'], base_url=reverse('portal:ops-history'), query=filters))
+        # The dispatch list from before the app (portal.earlier_dispatch_views): shown once there is one, and to a
+        # Super Admin, who uploads it.
+        from care.models import EarlierDispatchList
+        context['show_earlier_dispatches'] = (self.membership.role == CompanyMembership.Role.SUPER_ADMIN
+                                              or EarlierDispatchList.objects.for_company(self.company).exists())
         return render(request, 'portal/operations_history.html', context)
 
 

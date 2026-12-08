@@ -20,8 +20,7 @@ from practices.services import active_membership_for, get_active_company
 from .filter_menus import list_tools
 from .operations_views import OperationsView
 from .pagination import numbered_pagination
-from .supplier_forms import (PRODUCT_LINK_FIELDS, SupplierForm, SupplierSearchForm, require_licence, supplier_initial,
-                             supplier_product_forms)
+from .supplier_forms import PRODUCT_LINK_FIELDS, SupplierForm, SupplierSearchForm, supplier_initial, supplier_product_forms
 from .workflow_context import make_workflow_context, validate_workflow_context
 
 
@@ -99,7 +98,6 @@ class SuppliersView(OperationsView):
                 delete_supplier = selected_supplier(self.company, data['delete'])
         supplier_form = form if form is not None else SupplierForm(initial=supplier_initial(supplier) if supplier else None)
         product_formset = formset if formset is not None else supplier_product_forms(self.company, supplier=supplier)
-        supplier_form.set_licence_required(product_formset.requires_licence)
         tools = list_tools(action=reverse('portal:supplier-list'), data=data, sections=[], form=search_form,
             label='Search suppliers', placeholder='Supplier, contact, product or code')
         tools.update(filter_menu=None, count_label=f'{page.paginator.count} supplier' + ('' if page.paginator.count == 1 else 's'),
@@ -141,8 +139,6 @@ class SupplierCreateView(SuppliersView):
             intent = validate_workflow_context(request, self.company, 'supplier-create')
             valid_details, valid_products = form.is_valid(), formset.is_valid()
             if valid_details and valid_products:
-                require_licence(form, formset)
-            if valid_details and valid_products and not form.errors:
                 supplier = save_supplier(company=self.company, actor=request.user, **form.cleaned_data,
                     products=[{key: line.cleaned_data[key] for key in ('product', *PRODUCT_LINK_FIELDS)}
                               for line in formset if line.cleaned_data and not line.cleaned_data.get('DELETE')],
@@ -169,8 +165,6 @@ class SupplierEditView(SuppliersView):
             intent = validate_workflow_context(request, self.company, 'supplier-update', supplier, check_version=False)
             valid_details, valid_products = form.is_valid(), formset.is_valid()
             if valid_details and valid_products:
-                require_licence(form, formset)
-            if valid_details and valid_products and not form.errors:
                 supplier = save_supplier(company=self.company, actor=request.user, supplier=supplier, **form.cleaned_data,
                     products=[{key: line.cleaned_data[key] for key in ('product', *PRODUCT_LINK_FIELDS)}
                               for line in formset if line.cleaned_data and not line.cleaned_data.get('DELETE')],
@@ -227,7 +221,6 @@ class SupplierExportView(SuppliersView):
                            ', '.join(supplier.address_lines()), supplier.email, supplier.accounts_email,
                            supplier.contact_name, supplier.phone, supplier.payment_terms, supplier.account_number,
                            supplier.sahpra_licence_number,
-                           supplier.sahpra_licence_expiry.isoformat() if supplier.sahpra_licence_expiry else '',
                            'Supplier' if supplier.uses_own_order_form else 'Meridian')
                 for link in supplier.display_links or [None]:
                     yield (*details, link.product.name if link else '', link.product.strength if link else '',
@@ -238,10 +231,10 @@ class SupplierExportView(SuppliersView):
         try:
             output, count = table_workbook('Suppliers',
                 ('Supplier', 'Registered name', 'Registration number', 'VAT number', 'Address', 'Orders email',
-                 'Accounts email', 'Contact person', 'Phone', 'Payment terms', 'Our account number', 'SAHPRA licence',
-                 'Licence expiry', 'PO PDF', 'Product', 'Strength', 'Category', 'Supplier product code',
+                 'Accounts email', 'Contact person', 'Phone', 'Payment terms', 'Our account number',
+                 'SAHPRA/SAPC/Other registration number', 'PO PDF', 'Product', 'Strength', 'Category', 'Supplier product code',
                  'Supplier description', 'Size', 'Unit price excl. VAT'),
-                rows(), widths=(35, 35, 22, 16, 45, 34, 34, 28, 22, 26, 20, 20, 15, 12, 38, 23, 25, 28, 38, 12, 18))
+                rows(), widths=(35, 35, 22, 16, 45, 34, 34, 28, 22, 26, 20, 36, 12, 38, 23, 25, 28, 38, 12, 18))
         except ValidationError as error:
             return HttpResponse(' '.join(error.messages), status=400, content_type='text/plain')
         try:

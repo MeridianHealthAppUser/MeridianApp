@@ -476,13 +476,14 @@ class PurchaseOrderPricingTests(PurchaseOrderFixture):
         Supplier.objects.filter(pk=self.supplier.pk).update(
             registered_name='Alpha Supplies (Pty) Ltd', vat_number='4350263226', address_street='1 Road',
             address_city='Midrand', address_postal_code='1685', payment_terms='30 days', account_number='MER-1',
-            sahpra_licence_number='22C-1', sahpra_licence_expiry=self.today)
+            sahpra_licence_number='22C-1')
         details = self.create_order().supplier_details
         self.assertEqual((details['name'], details['registered_name'], details['vat_number'], details['address'],
                           details['email'], details['payment_terms'], details['account_number'],
-                          details['sahpra_licence_expiry']),
+                          details['sahpra_licence_number']),
                          ('Alpha Supplies', 'Alpha Supplies (Pty) Ltd', '4350263226', ['1 Road', 'Midrand 1685'],
-                          'orders@alpha.test', '30 days', 'MER-1', self.today.isoformat()))
+                          'orders@alpha.test', '30 days', 'MER-1', '22C-1'))
+        self.assertNotIn('sahpra_licence_expiry', details)
 
     def test_buyer_snapshot_uses_bill_to_settings_doctor_and_collection_address(self):
         get_user_model().objects.filter(pk=self.doctor.pk).update(title='DR', first_name='Sam', last_name='Example',

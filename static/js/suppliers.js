@@ -8,7 +8,6 @@
     const initial = form.querySelector('[name="products-INITIAL_FORMS"]');
     const add = form.querySelector('[data-add-supplier-product]');
     const count = form.querySelector('[data-supplier-product-count]');
-    const prescriptionProducts = new Set(JSON.parse(document.getElementById('supplier-prescription-products')?.textContent || '[]'));
     const rows = () => [...container.querySelectorAll('[data-supplier-product-row]')];
     function setRequired(control, required) {
       if (!control) return;
@@ -24,9 +23,6 @@
         setRequired(row.querySelector('select'), hasDetails);
         setRequired(row.querySelector('[name$="-supplier_code"]'), hasDetails);
       });
-      const needsLicence = rows().some(row => prescriptionProducts.has(row.querySelector('select')?.value));
-      setRequired(form.querySelector('[name="sahpra_licence_number"]'), needsLicence);
-      setRequired(form.querySelector('[name="sahpra_licence_expiry"]'), needsLicence);
     }
     // This is a complete replacement list, rather than a ModelFormSet with persisted row IDs.
     rows().filter(row => row.querySelector('[name$="-DELETE"]')?.checked).forEach(row => row.remove());

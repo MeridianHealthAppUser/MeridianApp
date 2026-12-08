@@ -219,12 +219,13 @@ class SupplierTests(OperationsFixture):
         supplier = self.save(registered_name=' Bio-Swiss (Pty) Ltd ', vat_number='435 026 3226', address_street='1 Road',
                              address_city='Midrand', address_province='GP', address_postal_code='1685',
                              payment_terms='30 days from statement', uses_own_order_form=True,
-                             sahpra_licence_expiry=self.today + timedelta(days=30))
+                             sahpra_licence_number=' SAPC 123 ')
         self.assertEqual((supplier.registered_name, supplier.vat_number, supplier.uses_own_order_form),
                          ('Bio-Swiss (Pty) Ltd', '4350263226', True))
         after = AuditEvent.objects.get(action='supplier.created').metadata['after']
         self.assertEqual(after['vat_number'], '4350263226')
-        self.assertEqual(after['sahpra_licence_expiry'], (self.today + timedelta(days=30)).isoformat())
+        self.assertEqual(after['sahpra_licence_number'], 'SAPC 123')
+        self.assertNotIn('sahpra_licence_expiry', after)
 
     def test_invalid_vat_number_and_province_are_rejected(self):
         for values in ({'vat_number': '123'}, {'vat_number': '5350263226'}, {'address_province': 'XX'}):
@@ -239,11 +240,9 @@ class SupplierTests(OperationsFixture):
         supplier = self.save(address_street='1 Road', address_city='Midrand', address_postal_code='1685')
         self.assertEqual(supplier.address_lines(), ['1 Road', 'Midrand 1685'])
 
-    def test_flags_mark_incomplete_and_expired_licence(self):
+    def test_flags_mark_incomplete_details(self):
         supplier = self.save()
-        self.assertEqual(supplier_flags(supplier, self.today), {'incomplete': True, 'licence_expired': False})
-        supplier.sahpra_licence_expiry = self.today - timedelta(days=1)
-        self.assertTrue(supplier_flags(supplier, self.today)['licence_expired'])
+        self.assertEqual(supplier_flags(supplier, self.today), {'incomplete': True})
         complete = self.save(name='Complete', registered_name='Complete (Pty) Ltd', vat_number='4350263226',
                              address_street='1 Road', address_city='Midrand', address_province='GP',
                              address_postal_code='1685', email='orders@example.test', payment_terms='COD')

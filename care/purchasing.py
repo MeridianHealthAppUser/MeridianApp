@@ -47,7 +47,6 @@ def unit_price_for(link, product):
 
 def supplier_snapshot(supplier):
     """What a purchase order prints about its supplier, as it was when the order was created."""
-    expiry = supplier.sahpra_licence_expiry
     return {
         'name': supplier.name, 'registered_name': supplier.registered_name,
         'registration_number': supplier.registration_number, 'vat_registered': supplier.vat_registered,
@@ -55,7 +54,6 @@ def supplier_snapshot(supplier):
         'accounts_email': supplier.accounts_email, 'contact_name': supplier.contact_name, 'phone': supplier.phone,
         'payment_terms': supplier.payment_terms, 'account_number': supplier.account_number,
         'sahpra_licence_number': supplier.sahpra_licence_number,
-        'sahpra_licence_expiry': expiry.isoformat() if expiry else None,
     }
 
 

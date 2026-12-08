@@ -1,0 +1,18 @@
+/* Earlier Dispatches (portal/earlier_dispatch_views.py): the dispatch list from before the app, shown as the
+   spreadsheet was. The grid stays a grid on every screen and scrolls sideways when it's wider than the card. */
+.earlier-dispatch-meta { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem 1rem; justify-content: space-between; padding: .9rem 1.15rem; }
+.earlier-dispatch-meta p { color: var(--console-muted); font-size: .8rem; line-height: 1.5; margin: 0; max-width: 46rem; }
+.earlier-dispatch-scroll { border-top: 1px solid var(--console-soft-line); overflow-x: auto; overscroll-behavior-x: contain; }
+.earlier-dispatch-grid { border-collapse: collapse; font-size: .875rem; min-width: 100%; text-align: left; }
+.earlier-dispatch-grid :is(th, td) { border-top: 1px solid var(--c-edf3f5); padding: .45rem .8rem; vertical-align: baseline; }
+.earlier-dispatch-grid td { color: var(--c-23454e); min-width: 6rem; }
+.earlier-dispatch-grid thead th { background: var(--c-f4f8f9); border-top: 0; color: var(--c-79939d); font-size: .68rem; font-weight: 750; letter-spacing: .07em; }
+.earlier-dispatch-grid .earlier-dispatch-grid__row { background: var(--c-f4f8f9); color: var(--c-79939d); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; width: 3.25rem; }
+/* A row with a single filled cell: a shipping week, written however it was. */
+.earlier-dispatch-grid__heading :is(th, td) { padding-top: .9rem; }
+.earlier-dispatch-grid__heading td { color: var(--c-34565f); font-weight: 700; }
+.earlier-dispatch-empty { color: var(--console-muted); font-size: .875rem; margin: 0; padding: 1.25rem 1.15rem; }
+.earlier-dispatch-actions { display: flex; flex: 0 0 auto; gap: .6rem; }
+/* The file box in the Replace CSV dialog: the browser's own Choose file button, dressed as a secondary button. */
+.earlier-dispatch-file[type="file"] { background: none; border: 0; border-radius: 0; box-shadow: none; font-size: .85rem; max-width: 100%; min-height: 0; padding: 0; width: auto; }
+.earlier-dispatch-file[type="file"]::file-selector-button { background: var(--c-ffffff); border: 1px solid var(--console-line); border-radius: .6rem; color: var(--console-ink); cursor: pointer; font: inherit; font-weight: 650; margin-right: .7rem; padding: .5rem .85rem; }

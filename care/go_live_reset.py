@@ -76,10 +76,12 @@ REMOVED = {
     'Shipping': ('care.shipment', 'care.shipmentitem'),
     'Demo data records': ('practices.demodataset',),
 }
-# The practice's setup and Insights' history: this practice's rows are kept, any other practice's go.
+# The practice's setup, Insights' history and the dispatch list from before the app: this practice's rows are kept,
+# any other practice's go.
 SETUP = (
     'care.practicesettings', 'care.consentdocument', 'care.screeningformversion', 'care.screeningquestion',
     'care.reviewrule', 'care.emailjourney', 'care.recordtag', 'care.insightfigure', 'care.insightnote',
+    'care.earlierdispatchlist',
 )
 # A clinician's own calendar: Josh's in this practice is kept, everyone else's goes.
 CALENDAR = ('care.doctorworkingpattern', 'care.doctortimeoff', 'care.doctorspecialday')

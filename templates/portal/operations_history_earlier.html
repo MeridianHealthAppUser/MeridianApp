@@ -1,0 +1,39 @@
+{% extends 'portal/operations_base.html' %}
+{% load static workspace_ui tz %}
+{% block title %}Earlier Dispatches | Meridian{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/earlier_dispatches.css' %}?v=20261208c">{% endblock %}
+{% block breadcrumbs %}{% breadcrumbs 'Shipping' 'portal:ops-history' 'Earlier Dispatches' %}{% endblock %}
+{% block page_heading %}<header class="staff-page-header"><div><h1>Shipping</h1><p>Recorded dispatches at {{ company.name }}. Saved dispatch details stay unchanged.</p></div></header>{% page_tabs %}{% endblock %}
+{% block operations_content %}<section class="staff-page-card earlier-dispatches">
+  <header class="staff-page-card__header staff-list-header">
+    <div><h2>Earlier Dispatches</h2></div>
+    {% if record %}{% include 'portal/includes/list_tools.html' with search_label='Search earlier dispatches' %}{% endif %}
+  </header>
+  {% if record %}
+    <div class="earlier-dispatch-meta">
+      <p>The dispatch list from before the app, as it was in the spreadsheet. These dispatches aren’t linked to patient records. From {{ record.filename }}, uploaded {{ record.created_at|timezone:'Africa/Johannesburg'|date:'j M Y' }}{% if record.uploaded_by %} by {{ record.uploaded_by.titled_name }}{% endif %}.</p>
+      {# The platform's download icon (portal/includes/excel_download.html), and the same page with an up arrow to replace it. #}
+      <div class="earlier-dispatch-actions"><a class="table-excel-download" href="{% url 'portal:ops-history-earlier-download' %}" data-native-navigation data-no-loader title="Download CSV" aria-label="Download CSV"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M14 3H5v18h14V8l-5-5Z"/><path d="M14 3v5h5M8 11l5 6m0-6-5 6M15 12h2m-2 3h2"/></svg></a>{% if can_upload %}<a class="table-excel-download" href="?update=replace" data-modal-open="earlier-dispatch-upload" aria-haspopup="dialog" title="Replace CSV" aria-label="Replace CSV"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M14 3H5v18h14V8l-5-5Z"/><path d="M14 3v5h5M12 18v-7m-3 3 3-3 3 3"/></svg></a>{% endif %}</div>
+    </div>
+    <div data-search-region="list"><div class="earlier-dispatch-scroll"><table class="earlier-dispatch-grid">
+      <thead><tr><th scope="col" class="earlier-dispatch-grid__row"><span class="sr-only">Row</span></th>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in page_obj %}<tr{% if row.heading %} class="earlier-dispatch-grid__heading"{% endif %}><th scope="row" class="earlier-dispatch-grid__row">{{ row.number }}</th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>{% empty %}<tr><td class="earlier-dispatch-empty" colspan="{{ columns|length|add:1 }}">No lines match your search.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+  {% else %}
+    <div class="earlier-dispatch-meta"><p>No earlier dispatch list yet.{% if not can_upload %} A Super Admin can upload it.{% endif %}</p>{% if can_upload %}<a class="console-button console-button--primary" href="?update=replace" data-modal-open="earlier-dispatch-upload" aria-haspopup="dialog">Upload CSV</a>{% endif %}</div>
+  {% endif %}
+</section>
+{% if can_upload %}
+  {# Replace CSV (Upload CSV before there is one) opens this; without scripts its link reopens this page with it open. #}
+  <dialog class="app-dialog" id="earlier-dispatch-upload" aria-labelledby="earlier-dispatch-upload-title"{% if upload_open %} open{% endif %}>
+    <div class="app-dialog__body">
+      <h2 id="earlier-dispatch-upload-title">{% if record %}Replace CSV{% else %}Upload CSV{% endif %}</h2>
+      <p class="app-dialog__sub">{% if record %}The new file is shown and downloaded instead of {{ record.filename }}, which stays on record.{% else %}The dispatch list from before the app, as a CSV file.{% endif %} Up to 5 MB. For an Excel or Google Sheets file, save the sheet as CSV first.</p>
+      <form class="ops-form" method="post" action="{% url 'portal:ops-history-earlier-upload' %}" enctype="multipart/form-data">{% csrf_token %}
+        <div class="ops-form-field"><label for="earlier-dispatch-file">CSV file</label><input id="earlier-dispatch-file" class="earlier-dispatch-file" type="file" name="list" accept=".csv,text/csv" required></div>
+        <div class="app-dialog__actions"><a class="console-button console-button--secondary" href="{% url 'portal:ops-history-earlier' %}" data-dialog-close>Cancel</a><button class="console-button console-button--primary" type="submit">{% if record %}Replace CSV{% else %}Upload CSV{% endif %}</button></div>
+      </form>
+    </div>
+  </dialog>
+{% endif %}
+{% if record %}<div data-search-region="pages">{% include 'portal/includes/numbered_pagination.html' with pagination_label='Earlier dispatches' %}</div>{% endif %}{% endblock %}

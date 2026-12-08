@@ -21,8 +21,7 @@ _ACTIONS = ('supplier.created', 'supplier.updated', 'supplier.deleted')
 SUPPLIER_DETAIL_FIELDS = (
     'contact_name', 'email', 'phone', 'registered_name', 'registration_number', 'vat_registered', 'vat_number',
     'address_street', 'address_suburb', 'address_city', 'address_province', 'address_postal_code',
-    'accounts_email', 'payment_terms', 'account_number', 'sahpra_licence_number', 'sahpra_licence_expiry',
-    'uses_own_order_form',
+    'accounts_email', 'payment_terms', 'account_number', 'sahpra_licence_number', 'uses_own_order_form',
 )
 # The supplier form requires these (plus a VAT number while VAT-registered); a blank one marks the supplier incomplete.
 _REQUIRED_DETAILS = ('registered_name', 'address_street', 'address_city', 'address_province', 'address_postal_code',
@@ -42,11 +41,10 @@ def normalise_vat_number(value):
 
 
 def supplier_flags(supplier, today):
-    """What the supplier list warns about: details a purchase order needs are missing, or the licence has expired."""
+    """What the supplier list warns about: details a purchase order needs are missing."""
     incomplete = any(not getattr(supplier, field) for field in _REQUIRED_DETAILS) or (
         supplier.vat_registered and not supplier.vat_number)
-    expiry = supplier.sahpra_licence_expiry
-    return {'incomplete': incomplete, 'licence_expired': expiry is not None and expiry < today}
+    return {'incomplete': incomplete}
 
 
 def _key(value):
@@ -132,7 +130,7 @@ def _details(values):
         'accounts_email': _text(values['accounts_email'], 'accounts email address', 254),
         'payment_terms': _text(values['payment_terms'], 'the payment terms', 120),
         'account_number': _text(values['account_number'], 'our account number', 40),
-        'sahpra_licence_number': _text(values['sahpra_licence_number'], 'the SAHPRA licence number', 40),
+        'sahpra_licence_number': _text(values['sahpra_licence_number'], 'the registration number', 40),
     }
     if fields['address_province'] and fields['address_province'] not in _PROVINCE_CODES:
         raise ValidationError('Choose a South African province.')
@@ -142,10 +140,6 @@ def _details(values):
         fields[flag] = values[flag]
     vat_number = normalise_vat_number(values['vat_number'])
     fields['vat_number'] = vat_number if fields['vat_registered'] else ''
-    expiry = values['sahpra_licence_expiry']
-    if expiry is not None and (not isinstance(expiry, date) or isinstance(expiry, datetime)):
-        raise ValidationError('Choose a valid licence expiry date, or leave it blank.')
-    fields['sahpra_licence_expiry'] = expiry
     return fields
 
 
@@ -153,8 +147,7 @@ def _details(values):
 def save_supplier(*, company, actor, supplier=None, name, contact_name='', email='', phone='',
                   registered_name='', registration_number='', vat_registered=True, vat_number='',
                   address_street='', address_suburb='', address_city='', address_province='', address_postal_code='',
-                  accounts_email='', payment_terms='', account_number='', sahpra_licence_number='',
-                  sahpra_licence_expiry=None, uses_own_order_form=False,
+                  accounts_email='', payment_terms='', account_number='', sahpra_licence_number='', uses_own_order_form=False,
                   products=(), submission_key, expected_updated=None, request=None):
     """Create/update a supplier and its complete product mapping atomically, once per key."""
     company = _lock_company(company, actor, catalogue=True)
@@ -166,7 +159,7 @@ def save_supplier(*, company, actor, supplier=None, name, contact_name='', email
         address_street=address_street, address_suburb=address_suburb, address_city=address_city,
         address_province=address_province, address_postal_code=address_postal_code, accounts_email=accounts_email,
         payment_terms=payment_terms, account_number=account_number, sahpra_licence_number=sahpra_licence_number,
-        sahpra_licence_expiry=sahpra_licence_expiry, uses_own_order_form=uses_own_order_form))}
+        uses_own_order_form=uses_own_order_form))}
     if not isinstance(products, (list, tuple)) or len(products) > 100:
         raise ValidationError('Link up to 100 products to a supplier.')
     selected, codes = {}, set()

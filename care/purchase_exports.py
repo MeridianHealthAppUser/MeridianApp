@@ -288,7 +288,7 @@ def purchase_order_pdf(order):
         vat = supplier.get('vat_number') if supplier.get('vat_registered', True) else 'Not VAT-registered'
         supplier_rows = [('Name', supplier.get('registered_name') or supplier.get('name') or order.supplier_name),
                          ('Reg. no.', supplier.get('registration_number')), ('VAT reg. no.', vat),
-                         ('SAHPRA', supplier.get('sahpra_licence_number')),
+                         ('SAHPRA/SAPC', supplier.get('sahpra_licence_number')),
                          ('Address', lines(supplier.get('address'))),
                          ('Orders email', supplier.get('email') or order.supplier_email),
                          ('Our account', supplier.get('account_number'))]
@@ -299,7 +299,7 @@ def purchase_order_pdf(order):
                  ('Address', lines(bill_to.get('address')))]
     if doctor and doctor != bill_to.get('name'):
         bill_rows.append(('Doctor', doctor))
-    bill_rows += [('HPCSA', bill_to.get('doctor_hpcsa')), ('Pharmacy Y', bill_to.get('pharmacy_number')),
+    bill_rows += [('HPCSA', bill_to.get('doctor_hpcsa')), ('Dispensing licence', bill_to.get('pharmacy_number')),
                   ('VAT reg. no.', bill_to.get('vat_number') or ('N/A' if bill_to else '')),
                   ('Accounts', bill_to.get('accounts_email'))]
     ship_rows = [('Deliver to', ship_to.get('name')), ('Address', lines(ship_to.get('address'))),

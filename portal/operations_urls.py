@@ -10,6 +10,7 @@ from .table_export_views import TableExportView
 from .consumption_views import ConsumptionView, ConsumptionDetailView, ConsumptionExportView
 from .supplier_views import SuppliersView, SupplierCreateView, SupplierEditView, SupplierDeleteView, SupplierExportView
 from .demo_views import DemoDataView, DemoDataActionView
+from .earlier_dispatch_views import EarlierDispatchesDownloadView, EarlierDispatchesUploadView, EarlierDispatchesView
 
 urlpatterns = [
     path('shipping/<int:pk>/waybill/', views.ShipmentWaybillView.as_view(), name='ops-shipment-waybill'),
@@ -66,6 +67,10 @@ urlpatterns = [
     path('dispatch-stock/', views.DispatchStockView.as_view(), name='ops-stock'),
     path('dispatch-history/', views.DispatchHistoryView.as_view(), name='ops-history'),
     path('dispatch-history/export.xlsx', views.DispatchHistoryExportView.as_view(), name='ops-history-export'),
+    path('dispatch-history/earlier/', EarlierDispatchesView.as_view(), name='ops-history-earlier'),
+    path('dispatch-history/earlier/upload/', EarlierDispatchesUploadView.as_view(), name='ops-history-earlier-upload'),
+    path('dispatch-history/earlier/download.csv', EarlierDispatchesDownloadView.as_view(),
+         name='ops-history-earlier-download'),
     path('supply-requests/', views.StaffOrderListView.as_view(), name='ops-orders'),
     path('supply-requests/<int:pk>/', views.StaffOrderDetailView.as_view(), name='ops-order-detail'),
     path('patient/pharmacy/', views.PatientPharmacyView.as_view(), name='patient-pharmacy'),

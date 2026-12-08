@@ -229,12 +229,12 @@ def finish_request_with_task(*, task, actor, request=None):
     return record
 
 
-@transaction.atomic
 def policy_title(kind):
     """A policy version's title: its kind (Terms and Conditions, Privacy Policy)."""
     return ConsentDocument.Kind(kind).label
 
 
+@transaction.atomic
 def publish_policy_version(*, actor, company, kind, body, effective_from, request=None):
     """Publish the next version of a policy: numbered after the kind's last one (1, 2, 3) and titled as its kind
     (Dr Czech, 26 Nov 2026). Earlier versions are never changed. The same text and date as the latest version

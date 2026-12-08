@@ -9,7 +9,8 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.test import Client, RequestFactory, TestCase
+from django.db import connection
+from django.test import Client, RequestFactory, TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -821,3 +822,29 @@ class PrivacyTests(TestCase):
                 model_admin.delete_queryset(request, model.objects.all())
         self.assertTrue(ConsentRecord.objects.filter(pk=self.consent.pk).exists())
         self.assertTrue(ConsentDocument.objects.filter(pk=self.document.pk).exists())
+
+
+@override_settings(MULTI_PRACTICE_ENABLED=True)
+class PolicyPublishTransactionTests(TransactionTestCase):
+    """Publishing locks the practice row, so it must open its own transaction: Postgres refuses SELECT ... FOR UPDATE
+    outside one, and Publish gave a Server Error (500) on the live site (8 Dec 2026). TestCase can't show this, as it
+    runs every test inside a transaction, and SQLite ignores row locks, so this checks the save is inside one."""
+
+    def test_publishing_runs_in_its_own_transaction(self):
+        company = Company.objects.create(name='Policy Publish', slug='policy-publish')
+        actor = get_user_model().objects.create_user(email='policy-publish@example.test')
+        CompanyMembership.objects.create(company=company, user=actor, role='super_admin')
+        saved_inside_transaction = []
+        original_save = ConsentDocument.save
+
+        def save(document, *args, **kwargs):
+            saved_inside_transaction.append(connection.in_atomic_block)
+            return original_save(document, *args, **kwargs)
+
+        self.assertFalse(connection.in_atomic_block)
+        with patch.object(ConsentDocument, 'save', save):
+            document, created = publish_policy_version(actor=actor, company=company, kind='service',
+                                                       body='Approved terms.', effective_from=timezone.localdate())
+        self.assertTrue(created)
+        self.assertEqual(document.version, '1')
+        self.assertEqual(saved_inside_transaction, [True])

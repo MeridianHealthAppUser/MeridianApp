@@ -12,4 +12,7 @@
     {% include 'portal/includes/dispatch_history_table.html' %}
   {% endif %}</div>
 </section>
-<div data-search-region="pages">{% include 'portal/includes/numbered_pagination.html' with pagination_label='Dispatch history' %}</div>{% endblock %}
+<div data-search-region="pages">{% include 'portal/includes/numbered_pagination.html' with pagination_label='Dispatch history' %}</div>
+{% if show_earlier_dispatches %}<section class="staff-page-card" aria-labelledby="earlier-dispatches-heading">
+  <header class="staff-page-card__header"><div><h2 id="earlier-dispatches-heading">Earlier Dispatches</h2><p>The dispatch list from before the app, kept as it was in the spreadsheet: view it, search it or download it.</p></div><a class="console-button console-button--secondary" href="{% url 'portal:ops-history-earlier' %}">View Earlier Dispatches</a></header>
+</section>{% endif %}{% endblock %}

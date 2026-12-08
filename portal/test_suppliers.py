@@ -43,7 +43,7 @@ class SupplierPortalTests(OperationsPortalFixture):
                 'phone': '+27 21 555 0011', 'registered_name': 'New Supplier (Pty) Ltd', 'vat_registered': 'on',
                 'vat_number': '4350263226', 'address_street': '1 Road', 'address_city': 'Cape Town',
                 'address_province': 'WC', 'address_postal_code': '8000', 'payment_terms': '30 days',
-                'sahpra_licence_number': '22C-1', 'sahpra_licence_expiry': (self.today + timedelta(days=365)).isoformat(),
+                'sahpra_licence_number': '22C-1',
                 'uses_own_order_form': 'false', 'products-TOTAL_FORMS': str(len(products)),
                 'products-INITIAL_FORMS': str(supplier.product_links.count()) if supplier else '0', **extra}
         for index, (product, code) in enumerate(products):
@@ -271,24 +271,19 @@ class SupplierPortalTests(OperationsPortalFixture):
             field = response.context['supplier_form'][name]
             self.assertInHTML(f'<label for="{field.id_for_label}">{field.label}</label>', html)
 
-    def test_licence_required_only_when_a_prescription_product_is_linked(self):
-        response = self.post_supplier(self.supplier_data(sahpra_licence_number='', sahpra_licence_expiry=''))
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('sahpra_licence_number', response.context['supplier_form'].errors)
-        self.assertIn('sahpra_licence_expiry', response.context['supplier_form'].errors)
-        for name in ('sahpra_licence_number', 'sahpra_licence_expiry'):
-            field = response.context['supplier_form'][name]
-            self.assertIn(' required', str(field))
-            self.assertInHTML(f'<label for="{field.id_for_label}">{field.label}'
-                              '<span class="supplier-required" aria-hidden="true" data-supplier-required>*</span></label>',
-                              response.content.decode())
+    def test_registration_number_is_optional_with_no_expiry(self):
+        # Dr Czech, 6 Dec 2026: one optional SAHPRA/SAPC/other registration number, even for prescription products.
         create = self.listing(create='1')
-        self.assertFalse(create.context['supplier_form'].licence_required)
-        self.assertNotIn(' required', str(create.context['supplier_form']['sahpra_licence_number']))
-        self.assertEqual(set(create.context['product_formset'].prescription_product_ids), {str(self.product.pk)})
-        ok = self.supplier_data(products=[(self.open_product, 'OPEN-1')], name='Open Only',
-                                sahpra_licence_number='', sahpra_licence_expiry='')
-        self.assertEqual(self.post_supplier(ok).status_code, 302)
+        form = create.context['supplier_form']
+        self.assertNotIn('sahpra_licence_expiry', form.fields)
+        field = form['sahpra_licence_number']
+        self.assertEqual(field.label, 'SAHPRA/South African Pharmacy Council/Other registration number')
+        self.assertNotIn(' required', str(field))
+        self.assertInHTML(f'<label for="{field.id_for_label}">{field.label}</label>', create.content.decode())
+        self.assertNotContains(create, 'Licence expiry')
+        response = self.post_supplier(self.supplier_data(name='No Licence', sahpra_licence_number=''))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Supplier.objects.get(name='No Licence').sahpra_licence_number, '')
 
     def test_vat_number_required_only_when_vat_registered(self):
         response = self.post_supplier(self.supplier_data(vat_number=''))
@@ -312,16 +307,16 @@ class SupplierPortalTests(OperationsPortalFixture):
         self.assertEqual(form.initial['registered_name'], 'New Supplier (Pty) Ltd')
         self.assertEqual(form.initial['uses_own_order_form'], 'true')
 
-    def test_list_flags_incomplete_and_expired_suppliers(self):
+    def test_list_flags_incomplete_suppliers(self):
         self.assertContains(self.listing(), 'Details Incomplete')
-        Supplier.objects.filter(pk=self.supplier.pk).update(sahpra_licence_expiry=self.today - timedelta(days=1))
-        self.assertContains(self.listing(), 'Licence Expired')
+        self.assertNotContains(self.listing(), 'Licence Expired')
 
     def test_export_includes_the_new_details(self):
         _, rows = self.export()
         for heading in ('Registered name', 'VAT number', 'Address', 'Payment terms', 'Our account number',
-                        'SAHPRA licence', 'Licence expiry', 'PO PDF'):
+                        'SAHPRA/SAPC/Other registration number', 'PO PDF'):
             self.assertIn(heading, rows[0])
+        self.assertNotIn('Licence expiry', rows[0])
 
     def test_editor_posts_and_shows_prices(self):
         data = self.supplier_data(name='Priced', **{'products-0-unit_price': '1600.00', 'products-0-pack_size': '2,4ml',

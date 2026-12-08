@@ -117,7 +117,8 @@ class PracticeSettings(CompanyScopedModel):
     collection_email = models.EmailField('Contact email', blank=True)
     courier_service_level = models.CharField(
         'Service level', max_length=20, default='ECO',
-        help_text='The Courier Guy service code: ECO for economy road (the default), OVN for overnight.',
+        help_text='Only used when the app books waybills with The Courier Guy. Use a service code from your Courier '
+                  'Guy account. Parcels booked in their portal get their service level there.',
     )
     parcel_length_cm = models.PositiveSmallIntegerField('Parcel length (cm)', default=30)
     parcel_width_cm = models.PositiveSmallIntegerField('Parcel width (cm)', default=20)
@@ -132,7 +133,7 @@ class PracticeSettings(CompanyScopedModel):
     po_billing_postal_code = models.CharField('Billing postal code', max_length=10, blank=True)
     po_vat_number = models.CharField('Practice VAT number', max_length=20, blank=True,
                                      help_text='Leave blank if the practice isn’t VAT-registered.')
-    po_pharmacy_number = models.CharField('Pharmacy Y number', max_length=20, blank=True)
+    po_pharmacy_number = models.CharField('Dispensing licence number', max_length=20, blank=True)
     po_accounts_email = models.EmailField('Accounts email', blank=True)
     po_doctor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name='+', verbose_name='Doctor named on purchase orders',
@@ -1649,6 +1650,26 @@ class ShipmentItem(CompanyScopedModel):
                 raise ValidationError({field: f'The {field} must belong to the same company.'})
 
 
+class EarlierDispatchList(CompanyScopedModel):
+    """The practice's dispatch list from before the app, as the CSV Dr Czech kept it (8 Dec 2026): shown under
+    Dispatch History as the sheet was, and downloaded as the same file. It isn't matched to patients or turned into
+    shipments. Read and write it only through care.earlier_dispatches. Every upload is kept; the latest is shown."""
+
+    filename = models.CharField(max_length=160)
+    content = models.BinaryField()
+    size = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64)
+    row_count = models.PositiveIntegerField()  # Its lines: rows with more than one filled cell, not week headings.
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name='+')
+
+    class Meta:
+        ordering = ('-created_at', '-pk')
+
+    def __str__(self):
+        return self.filename
+
+
 class Payment(PatientCompanyScopedModel):
     """One attempt to take money, or money the practice recorded by hand: a subscription debit (one row per try), a
     once-off card payment for a non-prescription request, the first consultation, or a payment received outside the
@@ -2661,9 +2682,10 @@ class Supplier(CompanyScopedModel):
     accounts_email = models.EmailField('Accounts email', blank=True)
     payment_terms = models.CharField('Payment terms', max_length=120, blank=True)
     account_number = models.CharField('Our account number', max_length=40, blank=True)
-    # A Section 22C licence: required on the supplier form when they supply prescription products.
-    sahpra_licence_number = models.CharField('SAHPRA licence number', max_length=40, blank=True)
-    sahpra_licence_expiry = models.DateField('SAHPRA licence expiry', null=True, blank=True)
+    # Their SAHPRA licence, SA Pharmacy Council or other registration number: optional, with no expiry date
+    # (Dr Czech, 6 Dec 2026). The column keeps its first name.
+    sahpra_licence_number = models.CharField('SAHPRA/South African Pharmacy Council/Other registration number',
+                                             max_length=40, blank=True)
     # Some suppliers only accept their own completed order form: no Meridian PDF is attached to the email.
     uses_own_order_form = models.BooleanField('Supplier-generated PDF', default=False)
 

@@ -45,6 +45,7 @@ EVENT_LOG_SECTIONS = (
         ('Supply requests submitted, accepted or cancelled', True), ('Shipments created, locked, dispatched or delivered', True),
         ('Shipments prepared, held or cancelled', False), ('Patient basket changes', False),
         ('Delivery addresses added or changed', True), ('Waybills booked with The Courier Guy', False),
+        ('Earlier dispatch list uploaded', False),
     )),
     ('Billing', (
         ('Cards added, declined or needing a new amount', True),

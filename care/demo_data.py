@@ -332,8 +332,7 @@ def _seed(company, actor):
             email=f'demo-{index}-{tag}@example.invalid', registered_name=f'Demo {label} {tag} (Pty) Ltd',
             vat_number='4000000000', address_street=f'{index + 1} Example Park', address_city='Midrand',
             address_province='GP', address_postal_code='1685', payment_terms='30 days from statement',
-            account_number=f'DEMO-{tag}-{index + 1}', sahpra_licence_number='22C-DEMO',
-            sahpra_licence_expiry=today + timedelta(days=365))
+            account_number=f'DEMO-{tag}-{index + 1}', sahpra_licence_number='22C-DEMO')
         suppliers.append(supplier)
         for number, product in enumerate(products):
             if index == 1 and number == 2:

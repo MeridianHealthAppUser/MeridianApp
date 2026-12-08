@@ -1,7 +1,6 @@
 """Supplier details and the practice-scoped products they can supply."""
 from django import forms
 from django.core.exceptions import ValidationError
-from django.utils.functional import cached_property
 
 from care.models import PROVINCES, MedicationProduct
 from care.suppliers import SUPPLIER_DETAIL_FIELDS, normalise_vat_number
@@ -47,9 +46,8 @@ class SupplierForm(forms.Form):
                                     help_text='For example: 30 days from statement.')
     account_number = forms.CharField(label='Our account number', required=False, max_length=40,
                                      help_text='The account number this supplier gave the practice.')
-    sahpra_licence_number = forms.CharField(label='SAHPRA licence number', required=False, max_length=40)
-    sahpra_licence_expiry = forms.DateField(label='Licence expiry', required=False,
-                                            widget=forms.DateInput(attrs={'type': 'date'}))
+    sahpra_licence_number = forms.CharField(label='SAHPRA/South African Pharmacy Council/Other registration number',
+                                            required=False, max_length=40)
     uses_own_order_form = forms.TypedChoiceField(label='Purchase order PDF', choices=ORDER_FORM_CHOICES,
         coerce=lambda value: value == 'true', initial='false', widget=forms.RadioSelect)
 
@@ -57,12 +55,6 @@ class SupplierForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.vat_required = self.fields['vat_registered'].to_python(self['vat_registered'].value())
         widget_requirement(self.fields['vat_number'], self.vat_required)
-        self.set_licence_required(False)
-
-    def set_licence_required(self, required):
-        self.licence_required = required
-        for name in ('sahpra_licence_number', 'sahpra_licence_expiry'):
-            widget_requirement(self.fields[name], required)
 
     def clean(self):
         cleaned = super().clean()
@@ -84,19 +76,6 @@ def supplier_initial(supplier):
     initial = {field: getattr(supplier, field) for field in ('name', *SUPPLIER_DETAIL_FIELDS)}
     initial['uses_own_order_form'] = 'true' if supplier.uses_own_order_form else 'false'
     return initial
-
-
-def require_licence(form, formset):
-    """A supplier of prescription products needs a SAHPRA licence number and its expiry on record."""
-    prescription = any(line.cleaned_data.get('product') is not None
-                       and line.cleaned_data['product'].requires_authorisation
-                       for line in formset if line.cleaned_data and not line.cleaned_data.get('DELETE'))
-    if not prescription:
-        return
-    if not form.cleaned_data.get('sahpra_licence_number', '').strip():
-        form.add_error('sahpra_licence_number', 'Enter their SAHPRA licence number: they supply prescription medicines.')
-    if form.cleaned_data.get('sahpra_licence_expiry') is None and 'sahpra_licence_expiry' not in form.errors:
-        form.add_error('sahpra_licence_expiry', 'Enter when their SAHPRA licence expires.')
 
 
 class SupplierProductForm(forms.Form):
@@ -125,17 +104,6 @@ class SupplierProductForm(forms.Form):
 
 
 class SupplierProductFormSet(forms.BaseFormSet):
-    @cached_property
-    def prescription_product_ids(self):
-        return [str(pk) for pk in MedicationProduct.objects.filter(
-            company=self.form_kwargs['company'], requires_authorisation=True).values_list('pk', flat=True)]
-
-    @property
-    def requires_licence(self):
-        prescription_products = set(self.prescription_product_ids)
-        return any(not line['DELETE'].value() and str(line['product'].value()) in prescription_products
-                   for line in self.forms)
-
     def clean(self):
         super().clean()
         if any(self.errors):
