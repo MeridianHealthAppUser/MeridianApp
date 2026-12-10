@@ -14,11 +14,11 @@ from care.operations import can_ship
 # Each tab: its nav_section key, label and page.
 # Patient orders moved to Patient Records & Messages (James, 26 Nov 2026: care and patient data more than shipping).
 OPERATIONS_TABS = (
+    # Legacy patients' parcels wait here for their payment (EFT or another way) before they join Weekly shipping
+    # (Dr Czech, 10 Dec 2026; named Manual Payments by James the same day, and put first, before Weekly Shipping).
+    ('manual', 'Manual Payments', 'portal:ops-manual-payments'),
     # Weekly shipping holds what was Dispatch stock (the week's pens) since 24 Oct 2026.
     ('shipping', 'Weekly Shipping', 'portal:ops-shipping'),
-    # Legacy patients' parcels wait here for their payment (EFT or another way) before they join Weekly shipping
-    # (Dr Czech, 10 Dec 2026; named Manual Payments by James the same day).
-    ('manual', 'Manual Payments', 'portal:ops-manual-payments'),
     ('history', 'Dispatch History', 'portal:ops-history'),
     ('billing', 'Billing', 'portal:ops-billing'),
 )
@@ -69,6 +69,9 @@ TAB_GROUPS = {'operations': ('Shipping', OPERATIONS_TABS), 'administration': ('L
               'insights': ('Insights', INSIGHTS_TABS), 'settings': ('Settings', SETTINGS_TABS)}
 # The Operations tabs a doctor has when the practice lets doctors ship (Practice settings).
 SHIPPING_TABS = ('shipping', 'history')
+# A group's menu entry opens its first tab, except Shipping: it still opens Weekly Shipping, the everyday page, with
+# Manual Payments the tab before it (James, 10 Dec 2026).
+GROUP_LANDING = {'operations': 'portal:ops-shipping'}
 
 
 def _item(key, label, url_name, *, also=(), short_label=None, mobile_url_name=None):
@@ -114,11 +117,12 @@ def _tab_items(group):
 
 
 def _group_item(group, short_label):
-    """A group of tabs as one menu entry: it opens the first tab and stays current on all of them (and on Practices
-    under Settings)."""
+    """A group of tabs as one menu entry: it opens the first tab (or the group's GROUP_LANDING page) and stays current
+    on all of them (and on Practices under Settings)."""
     label, tabs = TAB_GROUPS[group]
     extra = {'settings': ('practices',)}.get(group, ())
-    return _item(group, label, tabs[0][2], also=tuple(tab[0] for tab in tabs) + extra, short_label=short_label)
+    return _item(group, label, GROUP_LANDING.get(group, tabs[0][2]), also=tuple(tab[0] for tab in tabs) + extra,
+                 short_label=short_label)
 
 
 # Super Admin sections that are one page of tabs: the section's own row opens that page in one click, and its tabs

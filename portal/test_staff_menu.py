@@ -295,7 +295,8 @@ class StaffMenuTests(TestCase):
         tabs = {
             # Patient Orders is on their Messages page now (James, 26 Nov 2026: test_patient_orders_are_a_records_tab).
             # Manual Payments: legacy patients' parcels wait there until Jackie confirms their payment (Dr Czech, 10 Dec 2026).
-            'Shipping': [('ops-shipping', 'Weekly Shipping'), ('ops-manual-payments', 'Manual Payments'),
+            # Manual Payments comes first, before Weekly Shipping (James, 10 Dec 2026).
+            'Shipping': [('ops-manual-payments', 'Manual Payments'), ('ops-shipping', 'Weekly Shipping'),
                          ('ops-history', 'Dispatch History'), ('ops-billing', 'Billing')],
             # Data requests is a Super Admin's tab only (Dr Czech, 4 Nov 2026).
             # Legacy Patients: everyone from Zoho and their invites to the app, which Jackie sends (9 Dec 2026).
@@ -325,9 +326,11 @@ class StaffMenuTests(TestCase):
                     if name not in ('ops-history', 'ops-manual-payments'):
                         self.assertTrue(response.context['filter_menu']['sections'])
                     self.assertNotContains(response, 'Apply Filters')
-                    # The menu entry stays current on every tab.
+                    # The menu entry stays current on every tab. It opens the first tab, except Shipping, which still
+                    # opens Weekly Shipping.
+                    landing = {'Shipping': 'ops-shipping'}.get(group, pages[0][0])
                     sidebar = html[html.index('class="console-nav'):]
-                    self.assertIn(f'aria-current="true" href="{reverse(f"portal:{pages[0][0]}")}"', sidebar[:sidebar.index('</nav>')])
+                    self.assertIn(f'aria-current="true" href="{reverse(f"portal:{landing}")}"', sidebar[:sidebar.index('</nav>')])
         for name in ('metrics', 'metrics-export'):
             self.assertEqual(self.client.get(reverse(f'portal:{name}')).status_code, 403)
         self.login('super_admin')
