@@ -443,8 +443,8 @@ class DropoutsTests(SessionMixin, OperationsFixture):
         self.assertEqual([(message.to, message.subject) for message in sent], [([self.patient_user.email], 'Can We Help Before You Go?')])
         self.assertEqual(HelpRequest.objects.get().status, 'cancelled')
         self.login(self.admin)
-        page = self.client.get(reverse('portal:dropouts'))
-        self.assertFalse(page.context['help_page'].object_list)
+        self.assertFalse(self.client.get(reverse('portal:dropouts')).context['help_page'].object_list)
+        page = self.client.get(reverse('portal:cancelled-subscriptions'))
         self.assertContains(page, 'The cost, Side effects')
         self.assertContains(page, 'email sent')
 

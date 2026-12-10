@@ -168,7 +168,7 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
         self.assertEqual(product_allowance(self.patient, self.tirz_10, on_date=self.today + timedelta(days=25))[1], 1)
 
     def test_a_care_plan_costs_what_its_dose_in_effect_costs(self):
-        plan = StartingPlan.objects.create(company=self.company, medicine='Tirzepatide', then_dose=self.tirz, default_weeks=24)
+        plan = StartingPlan.objects.create(company=self.company, name='Tirzepatide', then_dose=self.tirz, default_weeks=24)
         StartingPlanStep.objects.create(company=self.company, plan=plan, position=1, dose=self.tirz_start, weeks=2)
         first = self.prescribe(self.tirz_start, expires_on=self.today + timedelta(days=13), plan_step=1,
                                plan_key='2b8f0d6e-3c55-4a43-9a52-0e6d3f0c5a11')
@@ -188,7 +188,7 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
     def tirzepatide_plan(self):
         from care.starting_plans import initiate_prescription
 
-        plan = StartingPlan.objects.create(company=self.company, medicine='Tirzepatide', then_dose=self.tirz, default_weeks=24)
+        plan = StartingPlan.objects.create(company=self.company, name='Tirzepatide', then_dose=self.tirz, default_weeks=24)
         StartingPlanStep.objects.create(company=self.company, plan=plan, position=1, dose=self.tirz_start, weeks=2)
         return initiate_prescription(company=self.company, patient=self.patient, actor=self.doctor, current=None, plan=plan, weeks=24)
 
@@ -318,7 +318,7 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
             status=Shipment.Status.DELIVERED, scheduled_for=self.today - moved, dispatched_at=timezone.now() - moved)
         again = initiate_prescription(company=self.company, patient=self.patient, actor=self.doctor,
                                       current=current_prescription(self.company, self.patient),
-                                      plan=StartingPlan.objects.get(medicine='Tirzepatide'), weeks=24)
+                                      plan=StartingPlan.objects.get(name='Tirzepatide'), weeks=24)
         renewal = renew_prescription(company=self.company, patient=self.patient, actor=self.doctor,
                                      current=current_prescription(self.company, self.patient), weeks=4)
         events = [event['text'] for week in treatment_timeline(self.company, self.patient, renewal)['weeks'] for event in week['events']]
@@ -328,7 +328,7 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
         Shipment.objects.all().delete()
         TreatmentAuthorization.objects.update(replaces=None)
         TreatmentAuthorization.objects.all().delete()
-        plan = StartingPlan.objects.get(medicine='Tirzepatide')
+        plan = StartingPlan.objects.get(name='Tirzepatide')
         first = initiate_prescription(company=self.company, patient=self.patient, actor=self.doctor, current=None, plan=plan, weeks=24)
         again = initiate_prescription(company=self.company, patient=self.patient, actor=self.doctor, current=first, plan=plan, weeks=24)
         events = [event['text'] for week in treatment_timeline(self.company, self.patient, again)['weeks'] for event in week['events']]
@@ -344,9 +344,9 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
                          ['19–25 Oct 2026', '26 Oct–1 Nov 2026', '28 Dec 2026–3 Jan 2027'])
 
     def test_patients_see_each_medicines_starting_plan_with_its_prices(self):
-        plan = StartingPlan.objects.create(company=self.company, medicine='Tirzepatide', then_dose=self.tirz, default_weeks=24)
+        plan = StartingPlan.objects.create(company=self.company, name='Tirzepatide', then_dose=self.tirz, default_weeks=24)
         StartingPlanStep.objects.create(company=self.company, plan=plan, position=1, dose=self.tirz_start, weeks=2)
-        sema = StartingPlan.objects.create(company=self.company, medicine='Semaglutide', then_dose=self.sema, default_weeks=24)
+        sema = StartingPlan.objects.create(company=self.company, name='Semaglutide', then_dose=self.sema, default_weeks=24)
         StartingPlanStep.objects.create(company=self.company, plan=sema, position=1, dose=self.sema, weeks=4)
         pricing = treatment_pricing(self.company)
         self.assertEqual([(medicine['medicine'], [(row['when'], str(row['dose'])) for row in medicine['rows']])

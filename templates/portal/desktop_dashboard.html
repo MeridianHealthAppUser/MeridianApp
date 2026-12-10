@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ active_company.name }} | Meridian{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% if not simple_overview %}<link rel="stylesheet" href="{% static 'css/overview.css' %}?v=20261205c">{% endif %}<link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261206a"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script>{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261210d"><link rel="stylesheet" href="{% static 'css/person_tags.css' %}?v=20261104a">{% if not simple_overview %}<link rel="stylesheet" href="{% static 'css/overview.css' %}?v=20261205c">{% endif %}<link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261206a"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script>{% endblock %}
 {% block content %}
   <div class="meridian-console console-desktop workspace-overview">
     <div class="console-shell">
@@ -207,7 +207,7 @@
                       <td data-label="Patient">
                         <div class="patient-table__person">
                           <span class="console-patient-avatar" aria-hidden="true">{{ listed_patient.first_name|slice:":1"|upper }}{{ listed_patient.last_name|slice:":1"|upper }}</span>
-                          <span><span class="patient-table__name">{{ listed_patient }}{% if listed_patient.wants_call %}{% include 'portal/includes/call_request_icon.html' %}{% endif %}</span><span class="patient-table__detail">{{ listed_patient.user.email|default:listed_patient.phone|default:"Contact details pending" }}</span></span>
+                          <span><span class="patient-table__name">{{ listed_patient }}{% if listed_patient.wants_call %}{% include 'portal/includes/call_request_icon.html' %}{% endif %}</span><span class="patient-table__detail">{% if listed_patient.email %}{% include 'portal/includes/patient_email.html' with patient=listed_patient %}{% else %}{{ listed_patient.phone|default:"Contact details pending" }}{% endif %}</span></span>
                         </div>
                       </td>
                       <td data-label="Record">{{ listed_patient.medical_record_number|default:"Record pending" }}</td>

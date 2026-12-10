@@ -105,14 +105,38 @@
     replaceUrl(url.pathname + url.search);
   }
 
-  /* Renew: the new expiry follows the weeks chosen. */
+  /* A legacy patient's prescription runs to an end date (10 Dec 2026): its length, counted from data-start, as
+     care.prescriptions.length_text writes it ("13 weeks and 2 days"), and the date as "12 Mar 2027". */
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const parseDay = (value) => { const [y, m, d] = (value || '').split('-').map(Number); return y && m && d ? Date.UTC(y, m - 1, d) : null; };
+  const dayText = (value) => { const [y, m, d] = value.split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
+  function lengthText(input) {
+    const start = parseDay(input.dataset.start);
+    const end = parseDay(input.value);
+    if (start === null || end === null || end <= start) return '';
+    const days = Math.round((end - start) / 864e5);
+    const weeks = Math.floor(days / 7);
+    const extra = days % 7;
+    const parts = [];
+    if (weeks) parts.push(`${weeks} week${weeks === 1 ? '' : 's'}`);
+    if (extra) parts.push(`${extra} day${extra === 1 ? '' : 's'}`);
+    return parts.join(' and ');
+  }
+
+  /* Renew: the new expiry follows the weeks chosen, or the length follows the end date picked. */
   const renew = document.querySelector('[data-renew-form]');
   if (renew) {
     const expiry = renew.querySelector('[data-renew-expiry]');
+    const ends = renew.querySelector('[data-end-date]');
+    const length = renew.querySelector('[data-renew-length]');
+    const showLength = () => { if (ends && length) length.textContent = lengthText(ends) || '-'; };
     listen(renew, 'change', () => {
       const chosen = renew.querySelector('input[name="weeks"]:checked');
       if (chosen && expiry) expiry.textContent = chosen.dataset.expires;
+      showLength();
     });
+    if (ends) listen(ends, 'input', showLength);
+    showLength();
   }
 
   /* Change: the doses follow the medicine chosen, and the preview follows both and the weeks. */
@@ -122,11 +146,19 @@
     const dose = change.querySelector('[data-change-dose]');
     const preview = change.querySelector('[data-change-preview]');
     const options = dose ? [...dose.options] : [];
+    const ends = change.querySelector('[data-end-date]');
     function updatePreview() {
       const chosen = dose && dose.selectedOptions[0];
       const weeks = change.querySelector('input[name="weeks"]:checked');
-      if (preview) preview.textContent = chosen && weeks ? `${chosen.dataset.label} · to ${weeks.dataset.expires}` : '';
+      if (!preview) return;
+      if (ends) {
+        const length = lengthText(ends);
+        preview.textContent = chosen && length ? `${chosen.dataset.label} · to ${dayText(ends.value)} · ${length}` : (chosen ? chosen.dataset.label : '');
+        return;
+      }
+      preview.textContent = chosen && weeks ? `${chosen.dataset.label} · to ${weeks.dataset.expires}` : '';
     }
+    if (ends) listen(ends, 'input', updatePreview);
     function fillDoses() {
       if (!medicine || !dose) return;
       const keep = dose.value;
@@ -140,12 +172,11 @@
     fillDoses();
   }
 
-  /* Initiate: the plans follow the medicine chosen, the lengths follow the plan (starting on its usual length),
-     and the preview shows each dose with its dates. */
+  /* Initiate: the lengths follow the plan chosen (starting on its usual length), and the preview shows each dose
+     with its dates. A plan can mix medicines, so each is chosen by name. */
   const initiate = document.querySelector('[data-initiate-form]');
-  const initiateMedicine = initiate && initiate.querySelector('[data-initiate-medicine]');
-  if (initiateMedicine) {
-    const plans = [...initiate.querySelectorAll('input[name="plan"]')];
+  const plans = initiate ? [...initiate.querySelectorAll('input[name="plan"]')] : [];
+  if (plans.length) {
     const lengths = [...initiate.querySelectorAll('input[name="weeks"]')];
     const preview = initiate.querySelector('[data-initiate-preview]');
     const shown = (input) => !input.closest('label').hidden;
@@ -154,7 +185,7 @@
       const plan = chosenPlan();
       const length = lengths.find((input) => input.checked && shown(input));
       const text = plan && length ? JSON.parse(plan.dataset.previews)[length.value] : '';
-      if (preview) preview.textContent = text ? `${initiateMedicine.value} ${text}` : '';
+      if (preview) preview.textContent = text || '';
     }
     function showLengths(reset) {
       const plan = chosenPlan();
@@ -166,18 +197,10 @@
       }
       updatePreview();
     }
-    function showPlans(reset) {
-      plans.forEach((input) => { input.closest('label').hidden = input.closest('label').dataset.medicine !== initiateMedicine.value; });
-      if (!chosenPlan()) {
-        const first = plans.find(shown);
-        if (first) first.checked = true;
-      }
-      showLengths(reset);
-    }
-    listen(initiateMedicine, 'change', () => showPlans(true));
+    if (!chosenPlan()) plans[0].checked = true;
     plans.forEach((input) => listen(input, 'change', () => showLengths(true)));
     lengths.forEach((input) => listen(input, 'change', updatePreview));
-    showPlans(false);
+    showLengths(false);
   }
 
   /* Consult dots on the weight chart open the note. "Show in log" finds it in the Clinical log, or

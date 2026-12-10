@@ -26,17 +26,44 @@ from .workflow_context import validate_workflow_context
 WEEKS = [(str(weeks), weeks_text(weeks)) for weeks in WEEK_CHOICES]
 
 
-class RenewPrescriptionForm(forms.Form):
+class LengthOrEndDate(forms.Form):
+    """How long a prescription runs: weeks (4 to 24), or for a legacy patient an end date the doctor picks (by_date;
+    Dr Czech and James, 10 Dec 2026)."""
+
+    weeks = forms.TypedChoiceField(choices=WEEKS, coerce=int, initial=str(DEFAULT_WEEKS), widget=forms.RadioSelect,
+                                   required=False)
+    ends_on = forms.DateField(required=False, label='Valid until', widget=forms.DateInput(attrs={'type': 'date'}))
+
+    def __init__(self, *args, by_date=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.by_date = by_date
+
+    def clean(self):
+        data = super().clean()
+        if self.by_date:
+            data['weeks'] = None
+            if not data.get('ends_on') and 'ends_on' not in self.errors:
+                self.add_error('ends_on', 'Choose the date the prescription ends.')
+        else:
+            data['ends_on'] = None
+            if data.get('weeks') in (None, ''):
+                self.add_error('weeks', 'Choose how many weeks.')
+        return data
+
+    def length(self):
+        """weeks= or ends_on= for care.prescriptions."""
+        return {'ends_on': self.cleaned_data['ends_on']} if self.by_date else {'weeks': self.cleaned_data['weeks']}
+
+
+class RenewPrescriptionForm(LengthOrEndDate):
     current = forms.IntegerField(widget=forms.HiddenInput)
-    weeks = forms.TypedChoiceField(choices=WEEKS, coerce=int, initial=str(DEFAULT_WEEKS), widget=forms.RadioSelect)
     acknowledge_flags = forms.BooleanField(required=False)
 
 
-class ChangePrescriptionForm(forms.Form):
+class ChangePrescriptionForm(LengthOrEndDate):
     current = forms.IntegerField(required=False, widget=forms.HiddenInput)
     medicine = forms.CharField(max_length=255)
     dose = forms.ModelChoiceField(queryset=MedicationDose.objects.none(), label='Dose')
-    weeks = forms.TypedChoiceField(choices=WEEKS, coerce=int, initial=str(DEFAULT_WEEKS), widget=forms.RadioSelect)
     reason = forms.CharField(required=False, max_length=500, label='Reason')
     acknowledge_flags = forms.BooleanField(required=False)
 
@@ -53,10 +80,9 @@ class ChangePrescriptionForm(forms.Form):
 
 
 class InitiatePrescriptionForm(forms.Form):
-    """Initiate prescription: a medicine, one of its starting plans, and how long the whole prescription runs."""
+    """Initiate prescription: one of the starting plans, and how long the whole prescription runs."""
 
     current = forms.IntegerField(required=False, widget=forms.HiddenInput)
-    medicine = forms.CharField(max_length=255)
     plan = forms.ModelChoiceField(queryset=StartingPlan.objects.none(), label='Starting plan',
                                   error_messages={'required': 'Choose a starting plan.'})
     weeks = forms.TypedChoiceField(choices=WEEKS, coerce=int, widget=forms.RadioSelect)
@@ -66,12 +92,6 @@ class InitiatePrescriptionForm(forms.Form):
     def __init__(self, *args, plans, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['plan'].queryset = StartingPlan.objects.filter(pk__in=[plan.pk for plan in plans])
-
-    def clean(self):
-        data = super().clean()
-        if data.get('plan') and data.get('medicine') and data['plan'].medicine != data['medicine']:
-            self.add_error('plan', 'Choose a starting plan for the selected medicine.')
-        return data
 
 
 class SummaryEditForm(forms.Form):
@@ -113,13 +133,13 @@ class PrescriptionRenewView(RecordActionMixin, View):
         if not (self.membership.is_prescriber or self.membership.role == self.membership.Role.SUPER_ADMIN):
             raise PermissionDenied('Only a doctor or the Super Admin can renew a prescription.')
         patient = self.patient(pk)
-        form = RenewPrescriptionForm(request.POST)
+        form = RenewPrescriptionForm(request.POST, by_date=patient.is_legacy)
         if form.is_valid():
             try:
                 validate_workflow_context(request, self.company, 'patient-prescription', patient=patient)
                 renewal = renew_prescription(
                     company=self.company, patient=patient, actor=request.user,
-                    current=self.current(patient, form.cleaned_data['current']), weeks=form.cleaned_data['weeks'],
+                    current=self.current(patient, form.cleaned_data['current']), **form.length(),
                     acknowledge_flags=form.cleaned_data['acknowledge_flags'], request=request,
                 )
                 messages.success(request, f'Prescription renewed to {renewal.expires_on:%-d %b %Y}. It is written to the clinical log under your name.')
@@ -136,14 +156,14 @@ class PrescriptionChangeView(RecordActionMixin, View):
             raise PermissionDenied('Only a doctor can change or create a prescription.')
         patient = self.patient(pk)
         options = prescription_options(self.company, current_prescription(self.company, patient))
-        form = ChangePrescriptionForm(request.POST, options=options)
+        form = ChangePrescriptionForm(request.POST, options=options, by_date=patient.is_legacy)
         if form.is_valid():
             try:
                 validate_workflow_context(request, self.company, 'patient-prescription', patient=patient)
                 prescription = change_prescription(
                     company=self.company, patient=patient, actor=request.user,
                     current=self.current(patient, form.cleaned_data['current']), dose=form.cleaned_data['dose'],
-                    weeks=form.cleaned_data['weeks'], reason=form.cleaned_data['reason'],
+                    **form.length(), reason=form.cleaned_data['reason'],
                     acknowledge_flags=form.cleaned_data['acknowledge_flags'], request=request,
                 )
                 messages.success(request, f'Prescription saved: {prescription.product.name} {prescription.max_dose} to '

@@ -52,6 +52,7 @@
 .record-log__tag--month { background: var(--console-teal-soft); border-color: var(--c-a8d6e1); color: var(--console-teal-dark); }
 .record-log__tag--note { background: var(--c-f3f6f7); border-color: var(--console-line); color: var(--c-5a707c); }
 .record-log__tag--private { background: var(--c-f3f6f7); border-color: var(--console-line); color: var(--c-6d7e86); }
+.record-log__tag--legacy { background: var(--c-fbf6ec); border-color: var(--c-f2e8d7); color: var(--c-6b5217); }
 .record-log__empty { color: var(--console-muted); font-size: .76rem; padding: .6rem 0; }
 
 .record-card { padding: 1rem 1.15rem 1.1rem; }
@@ -70,6 +71,8 @@
 .record-rows > div:last-child { border-bottom: 0; }
 .record-rows dt { color: var(--console-muted); flex: 0 0 auto; font-size: .76rem; max-width: 50%; }
 .record-rows dt span { color: var(--c-a4b2b9); display: block; font-size: .64rem; }
+/* Legacy Record (9 Dec 2026): Zoho's own text, as written. */
+.record-legacy__text { text-align: right; white-space: normal; }
 .record-rows dd { color: var(--console-ink); font-size: .78rem; font-weight: 650; margin: 0; min-width: 0; overflow-wrap: anywhere; text-align: right; }
 .record-rows .is-amber { color: var(--c-a96c15); }
 .record-rows .is-rose { color: var(--c-a73f37); }
@@ -151,7 +154,7 @@
 .record-dialog__sub { color: var(--console-muted); font-size: .76rem; margin: .3rem 0 0; }
 .record-dialog .console-form__field { display: grid; gap: .3rem; margin-top: .9rem; min-width: 0; }
 .record-dialog label { font-size: .75rem; font-weight: 700; }
-.record-dialog select, .record-dialog input[type='text'] { border: 1px solid var(--console-line); border-radius: .55rem; font: inherit; font-size: .82rem; min-height: 2.5rem; padding: .4rem .6rem; width: 100%; }
+.record-dialog select, .record-dialog input[type='text'], .record-dialog input[type='date'] { border: 1px solid var(--console-line); border-radius: .55rem; font: inherit; font-size: .82rem; min-height: 2.5rem; padding: .4rem .6rem; width: 100%; }
 .record-dialog textarea { border: 1px solid var(--console-line); border-radius: .55rem; box-sizing: border-box; font: inherit; font-size: .82rem; line-height: 1.5; min-height: 8rem; padding: .55rem .65rem; resize: vertical; width: 100%; }
 .record-dialog textarea:focus-visible { border-color: var(--console-teal); outline: 2px solid var(--console-teal-soft); }
 .record-dialog__optional { color: var(--console-muted); font-weight: 400; }

@@ -1,7 +1,7 @@
 {% extends 'portal/staff_page_base.html' %}
 {% load static workspace_ui %}
 
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/record_pages.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/record_pages.css' %}?v=20261210a"><link rel="stylesheet" href="{% static 'css/call_request.css' %}?v=20261205a"><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script>{% endblock %}
 
 {% block title %}All Patients | Patient Records &amp; Messages | {{ company.name }} | Meridian{% endblock %}
 
@@ -53,7 +53,7 @@
                 <td data-label="Patient">
                   <div class="patient-table__person">
                     <span class="console-patient-avatar" aria-hidden="true">{{ listed_patient.first_name|slice:":1"|upper }}{{ listed_patient.last_name|slice:":1"|upper }}</span>
-                    <span><span class="patient-table__name">{% if listed_patient.in_current_practice %}<a class="record-text-link" href="{% url 'portal:patient-detail' listed_patient.pk %}">{{ listed_patient }}</a>{% else %}{{ listed_patient }}{% endif %}{% if listed_patient.wants_call %}{% include 'portal/includes/call_request_icon.html' %}{% endif %}{% if listed_patient.record_access_label %}<span class="console-status console-status--{% if listed_patient.record_access_label == 'Covering' %}covering{% else %}past{% endif %}" title="{% if listed_patient.record_access_label == 'Covering' %}You can read this record and write notes{% else %}Read only{% endif %}">{{ listed_patient.record_access_label }}</span>{% endif %}</span>{% if listed_patient.user %}<small>{{ listed_patient.user.email }}</small>{% endif %}</span>
+                    <span><span class="patient-table__name">{% if listed_patient.in_current_practice %}<a class="record-text-link" href="{% url 'portal:patient-detail' listed_patient.pk %}">{{ listed_patient }}</a>{% else %}{{ listed_patient }}{% endif %}{% if listed_patient.wants_call %}{% include 'portal/includes/call_request_icon.html' %}{% endif %}{% if listed_patient.record_access_label %}<span class="console-status console-status--{% if listed_patient.record_access_label == 'Covering' %}covering{% else %}past{% endif %}" title="{% if listed_patient.record_access_label == 'Covering' %}You can read this record and write notes{% else %}Read only{% endif %}">{{ listed_patient.record_access_label }}</span>{% endif %}{% include 'portal/includes/patient_access_pills.html' with patient=listed_patient %}</span>{% if listed_patient.email %}<small>{% include 'portal/includes/patient_email.html' with patient=listed_patient %}</small>{% endif %}</span>
                   </div>
                 </td>
                 {% if multi_practice_enabled %}<td data-label="Practice"><span class="console-status">{{ listed_patient.company.name }}</span></td>{% endif %}

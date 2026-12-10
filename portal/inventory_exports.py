@@ -98,11 +98,11 @@ def _plans(company):
     steps = StartingPlanStep.objects.filter(company=company, dose__company=company, dose__pen__company=company).select_related('dose__pen')
     plans = StartingPlan.objects.filter(company=company, is_active=True, then_dose__company=company,
                                        then_dose__pen__company=company).select_related('then_dose__pen').prefetch_related(
-        Prefetch('steps', queryset=steps)).order_by('medicine', 'name', 'pk')
-    rows = ((plan.medicine, plan.name, plan_summary(plan), plan.default_weeks,
+        Prefetch('steps', queryset=steps)).order_by('name', 'pk')
+    rows = ((plan.name, plan_summary(plan), plan.default_weeks,
              'Offered' if plan.is_active else 'Hidden') for plan in plans.iterator(chunk_size=500))
-    return ExportTable('Catalogue starting plans', ('Medicine', 'Name', 'Plan', 'Usual length (weeks)', 'Offered'),
-                       rows, widths=(36, 28, 75, 25, 16))
+    return ExportTable('Catalogue starting plans', ('Name', 'Plan', 'Usual length (weeks)', 'Offered'),
+                       rows, widths=(32, 90, 25, 16))
 
 
 def _reservations(request, company):

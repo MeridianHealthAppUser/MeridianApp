@@ -46,7 +46,7 @@ class ArchivingTests(TestCase):
         cls.dose = MedicationDose.objects.create(company=cls.company, pen=cls.product, amount_mg=Decimal('0.25'), price=100)
         cls.final_dose = MedicationDose.objects.create(company=cls.company, pen=cls.product,
                                                        amount_mg=Decimal('0.5'), price=150)
-        cls.plan = StartingPlan.objects.create(company=cls.company, medicine=cls.product.name,
+        cls.plan = StartingPlan.objects.create(company=cls.company,
                                                name='Archive plan', then_dose=cls.final_dose)
         cls.step = StartingPlanStep.objects.create(company=cls.company, plan=cls.plan,
                                                     position=1, dose=cls.dose, weeks=4)

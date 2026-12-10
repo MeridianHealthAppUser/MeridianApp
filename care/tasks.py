@@ -39,6 +39,21 @@ def send_notification(self, kind, object_id, recipient_id=None, actor_id=None):
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=120)
+def send_legacy_invite_email(self, delivery_id):
+    """Email a legacy patient their invite to the app (care/legacy_invites.py), retrying a failed send three times
+    before marking it failed in the communications log."""
+    from .legacy_invites import deliver_invite, mark_invite_failed
+
+    try:
+        deliver_invite(delivery_id)
+    except Exception as error:  # Any mail-server or connection error.
+        if self.request.retries < self.max_retries and not self.request.is_eager:
+            raise self.retry(exc=error)
+        logger.exception('The legacy invite email %s was not sent.', delivery_id)
+        mark_invite_failed(delivery_id)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=120)
 def send_booking_link_email(self, delivery_id):
     """Email a lead the link to book their consultation (care/booking_links.py), retrying a failed send three times
     before marking it failed in the communications log."""

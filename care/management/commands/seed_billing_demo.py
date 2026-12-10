@@ -472,7 +472,7 @@ class Command(BaseCommand):
     def starting_plan(self, patient, start):
         """The catalogue's Tirzepatide starting plan as the doctor would have started it on start (24 weeks): each step,
         with the care plan on the step in effect today. Its parcels are added by history() and schedule_parcels()."""
-        plan = StartingPlan.objects.filter(company=self.company, medicine='Tirzepatide').order_by('pk').first()
+        plan = StartingPlan.objects.filter(company=self.company, then_dose__pen__name='Tirzepatide').order_by('pk').first()
         key, steps = uuid.uuid4(), []
         # Valid from start; its weeks run from its first pens, as a doctor writing it that day would have had.
         for position, (dose, starts_on, expires_on) in enumerate(plan_schedule(plan, 24, today=first_shipping_day(start, self.company)), start=1):
@@ -481,7 +481,7 @@ class Command(BaseCommand):
                 company=self.company, patient=patient, prescribed_by=self.doctor, product=dose.pen, dose=dose,
                 max_dose=dose.label, quantity_per_cycle=dose.pens_per_dispatch, starts_on=starts_on, expires_on=expires_on,
                 review_interval_days=180, plan_key=key, plan_step=position,
-                log_text=f'Prescription initiated: Tirzepatide {plan.name.lower()}, 24 weeks.' if position == 1 else '')
+                log_text=f'Prescription initiated: {plan.name}, 24 weeks.' if position == 1 else '')
             TreatmentAuthorization.objects.filter(pk=step.pk).update(created_at=timezone.make_aware(datetime.combine(start, time(10))))
             steps.append(step)
         current = next(step for step in steps if step.starts_on <= self.today <= step.expires_on)
@@ -496,7 +496,7 @@ class Command(BaseCommand):
         # Ashleigh: starting the standard plan today (2.5 mg, then 5 mg from week 5), first paid today.
         ashleigh = self.patient('Ashleigh')
         first = initiate_prescription(company=company, patient=ashleigh, actor=self.doctor, current=None,
-                                      plan=StartingPlan.objects.filter(company=company, medicine='Tirzepatide').order_by('pk').first(),
+                                      plan=StartingPlan.objects.filter(company=company, then_dose__pen__name='Tirzepatide').order_by('pk').first(),
                                       weeks=24, acknowledge_flags=True)
         plan = enroll_local_subscription(company=company, patient=ashleigh, actor=ashleigh.user, authorization=first, confirm=True)
         self.card_saved_today(plan, 'Visa ···7720')

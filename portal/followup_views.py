@@ -7,7 +7,6 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.defaultfilters import pluralize
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -116,8 +115,8 @@ def with_called_context(request, company, calls):
 
 
 class DropoutListView(AdminFollowUpView):
-    """Dropouts: patients who said something is wrong, until someone confirms it's resolved, then the cancelled and
-    paused subscriptions (expandable). Please call moved to the Leads tab on 4 Nov 2026."""
+    """Dropouts: patients who said something is wrong, until someone confirms it's resolved. Please call moved to the
+    Leads tab on 4 Nov 2026; cancelled and paused subscriptions to their own tab on 10 Dec 2026 (CancelledListView)."""
 
     nav_section = 'dropouts'
     http_method_names = ('get', 'head', 'options')
@@ -139,6 +138,21 @@ class DropoutListView(AdminFollowUpView):
 
     def get(self, request):
         self.require_admin()
+        help_query = request.GET.copy()
+        help_query.pop('help_page', None)
+        return render(request, 'portal/followup_dropouts.html', self.context(
+            help_page=self.help_requests(request), resolve_form=ResolveForm(), help_query=help_query.urlencode()))
+
+
+class CancelledListView(AdminFollowUpView):
+    """Cancelled and Paused: subscriptions a patient cancelled (with the reasons they ticked) or paused, each with its
+    latest follow-up. A tab of its own beside Dropouts since 10 Dec 2026 (James); it was a fold at the foot of Dropouts."""
+
+    nav_section = 'cancelled'
+    http_method_names = ('get', 'head', 'options')
+
+    def get(self, request):
+        self.require_admin()
         form = FollowUpFilter(request.GET)
         queryset = with_follow_up(PatientSubscription.objects.for_company(self.company).filter(patient__company=self.company, status__in=('paused', 'cancelled')).select_related('patient__assigned_doctor', 'patient__user').order_by('-updated_at', '-pk'), 'subscription')
         if form.is_valid():
@@ -153,18 +167,12 @@ class DropoutListView(AdminFollowUpView):
         page = Paginator(queryset, 20).get_page(request.GET.get('page'))
         query = request.GET.copy()
         query.pop('page', None)
-        tools = list_tools(action=reverse('portal:dropouts'), data=request.GET, form=form, label='Filter dropouts',
+        tools = list_tools(action=reverse('portal:cancelled-subscriptions'), data=request.GET, form=form,
+                           label='Filter cancelled and paused subscriptions',
                            sections=ticked_sections(form, request.GET, ('status', 'follow_up'), icons={'follow_up': 'list'}),
                            placeholder='Patient or plan')
-        count = page.paginator.count
-        searching = any(request.GET.get(name) for name in ('q', 'status', 'follow_up', 'page'))
-        # Each list pages on its own; its links keep the other where it was.
-        help_query = request.GET.copy()
-        help_query.pop('help_page', None)
-        return render(request, 'portal/followup_dropouts.html', self.context(
-            filter_form=form, page_obj=page, pagination_query=query.urlencode(), ended_open=searching,
-            count_label=f'{count} subscription{pluralize(count)}', help_page=self.help_requests(request),
-            resolve_form=ResolveForm(), help_query=help_query.urlencode(), **tools))
+        return render(request, 'portal/followup_cancelled.html', self.context(
+            filter_form=form, page_obj=page, pagination_query=query.urlencode(), **tools))
 
 
 class HelpRequestResolveView(AdminFollowUpView):
@@ -227,7 +235,7 @@ class FollowUpDetailView(AdminFollowUpView):
         return get_object_or_404(queryset, pk=pk)
 
     def display(self, request, target, form=None, status=200):
-        self.nav_section = 'leads' if self.is_lead else 'dropouts'
+        self.nav_section = 'leads' if self.is_lead else 'cancelled'
         latest = target.follow_ups.filter(company=self.company).select_related('assigned_to').first()
         initial = dict(stage=target.stage if self.is_lead else '', status=latest.status if latest else 'open', assigned_to=latest.assigned_to if latest else None, next_contact_on=latest.next_contact_on if latest else None)
         form = form if form is not None else FollowUpForm(company=self.company, is_lead=self.is_lead, initial=initial)

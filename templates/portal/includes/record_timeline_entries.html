@@ -1,8 +1,8 @@
 {% load tz %}{% timezone 'Africa/Johannesburg' %}{% for entry in timeline_entries %}
   <li class="record-timeline__entry record-timeline__entry--{{ entry.category }}" data-entry-key="{{ entry.kind }}:{{ entry.id }}">
-    <div class="record-timeline__meta"><time datetime="{{ entry.at|date:'c' }}">{{ entry.at|date:"j M Y · H:i" }}</time>{% if multi_practice_enabled %}<span class="console-status">{{ entry.company_name }}</span>{% endif %}<span>{{ entry.category_label }}</span></div>
+    <div class="record-timeline__meta">{# A note from Zoho has only its day (care.legacy_import), so no time is shown. #}<time datetime="{{ entry.at|date:'c' }}">{% if entry.kind == 'note' and entry.legacy %}{{ entry.at|date:"j M Y" }}{% else %}{{ entry.at|date:"j M Y · H:i" }}{% endif %}</time>{% if multi_practice_enabled %}<span class="console-status">{{ entry.company_name }}</span>{% endif %}<span>{{ entry.category_label }}</span></div>
     <h3>{{ entry.title }}</h3>
-    {% if entry.actor %}<p class="record-timeline__actor">{{ entry.actor }}{% if entry.signed_at %} · Signed {{ entry.signed_at|date:"j M Y · H:i" }}{% endif %}</p>{% endif %}
+    {% if entry.actor %}<p class="record-timeline__actor">{{ entry.actor }}{% if entry.signed_at %} · Signed {{ entry.signed_at|date:"j M Y · H:i" }}{% endif %}{% if entry.legacy %}<span class="record-timeline__tag record-timeline__tag--legacy" title="Brought over from Zoho, the practice’s records before the app">Legacy</span>{% endif %}</p>{% endif %}
     {% if entry.detail %}<p class="record-timeline__detail">{{ entry.detail }}</p>{% endif %}
     {% if entry.answers %}<details class="record-profile"><summary>Read This Version of the Self-Reported History</summary><dl>{% for answer in entry.answers %}<dt>{{ answer.label }}</dt><dd>{{ answer.answer }}</dd>{% endfor %}</dl></details>{% endif %}
     {% if entry.url %}<a class="record-text-link" href="{{ entry.url }}">Open entry <span aria-hidden="true">→</span></a>{% endif %}

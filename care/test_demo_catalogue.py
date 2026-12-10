@@ -32,7 +32,7 @@ class DemoCatalogueTests(TestCase):
             ('12.5 mg weekly', '4 × 15 mg pens every 5 weeks', price, 'every 5 weeks', 'step_up'),
             ('15 mg weekly', '4 × 15 mg pens every 4 weeks', price, 'every 4 weeks', 'step_up'),
         ])
-        plan = StartingPlan.objects.get(company=company, medicine='Tirzepatide')
+        plan = StartingPlan.objects.get(company=company, then_dose__pen__name='Tirzepatide')
         self.assertEqual([(step.dose.label, step.weeks) for step in plan.steps.all()], [('2.5 mg weekly', 4)])
         self.assertEqual(plan.then_dose.label, '5 mg weekly')
         self.assertEqual([label for label, *_ in ladder(company, 'Semaglutide')],
@@ -54,7 +54,7 @@ class DemoCatalogueTests(TestCase):
         own_dose = MedicationDose.objects.create(company=company, pen=own, amount_mg='0.25', price='1995.00')
         old_dose = MedicationDose.objects.create(company=company, pen=own, amount_mg='1', price='3295.00')
         old = MedicationProduct.objects.create(company=company, name='Semaglutide', strength='0.25 mg', price='1995.00')
-        StartingPlan.objects.create(company=company, medicine='Semaglutide', name='Standard Starting Plan', then_dose=own_dose)
+        StartingPlan.objects.create(company=company, name='Standard Starting Plan', then_dose=own_dose)
         users = get_user_model().objects.count()
 
         out = StringIO()
@@ -71,7 +71,7 @@ class DemoCatalogueTests(TestCase):
         self.assertFalse(old.is_active)
         self.assertEqual(MedicationProduct.objects.filter(name='Semaglutide', strength='1.0 mg').count(), 1)
         self.assertEqual(len(ladder(company, 'Tirzepatide')), 6)
-        self.assertEqual(StartingPlan.objects.get(medicine='Semaglutide').name, 'Standard Starting Plan')
+        self.assertEqual(StartingPlan.objects.get(then_dose__pen__name='Semaglutide').name, 'Standard Starting Plan')
 
     def test_catalogue_only_needs_the_practice_to_exist(self):
         with self.assertRaisesMessage(CommandError, 'Run seed_demo without --catalogue-only first'):

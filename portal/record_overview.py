@@ -8,7 +8,7 @@ Everything else stays in the audit trail and the History tab.
 
 from decimal import Decimal
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -17,9 +17,10 @@ from care.clinical_summary import (
     ANSWER_LABELS, FIELDS, FLAG_CHOICES, flag_level, get_summary, screening, summary_safety_flags,
 )
 from care.models import (
-    AuditEvent, BloodResult, ClinicalEncounter, ClinicalNote, LabRequest, MedicationDose, MedicationProduct, PatientSummaryEdit,
-    Shipment, TreatmentAuthorization, WeightEntry,
+    AuditEvent, BloodResult, ClinicalEncounter, ClinicalNote, ClinicalNoteTagAssignment, LabRequest, LegacyRecord,
+    MedicationDose, MedicationProduct, PatientSummaryEdit, Shipment, TreatmentAuthorization, WeightEntry,
 )
+from care.legacy_import import LEGACY_AUTHOR, TAG as LEGACY_TAG
 from care.prescriptions import (
     DEFAULT_WEEKS, WEEK_CHOICES, current_prescription, dose_mg, expiry_preview, moved_note, prescription_label,
     prescription_options, prescription_state, renewal_expiry, revoked_prescription,
@@ -50,11 +51,16 @@ def clinical_log(company, patient, membership=None, viewer=None):
     visible = Q(is_private=False)
     if membership is not None and membership.is_clinician:
         visible |= Q(author=viewer)
+    # Notes brought over from Zoho (care.legacy_import) are tagged Legacy and have no author: the log says so and tags
+    # them Legacy. A note written in the app always has an author, even one its writer tags Legacy.
+    legacy = ClinicalNoteTagAssignment.objects.filter(note=OuterRef('pk'), tag__name__iexact=LEGACY_TAG)
     for note in ClinicalNote.objects.for_company(company).filter(
         visible, patient=patient, signed_encounter__isnull=True,
-    ).select_related('author').order_by('-created_at', '-pk')[:LOG_LIMIT]:
-        entries.append({'id': f'note-{note.pk}', 'kind': 'note', 'at': note.created_at,
-                        'by': note.author.titled_name if note.author_id else '', 'private': note.is_private,
+    ).select_related('author').annotate(is_legacy=Exists(legacy)).order_by('-created_at', '-pk')[:LOG_LIMIT]:
+        legacy = note.is_legacy and not note.author_id
+        entries.append({'id': f'note-{note.pk}', 'kind': 'note', 'at': note.created_at, 'legacy': legacy,
+                        'by': note.author.titled_name if note.author_id else LEGACY_AUTHOR if legacy else '',
+                        'private': note.is_private,
                         'tag': '' if note.note_type == ClinicalNote.NoteType.GENERAL else note.get_note_type_display(),
                         'text': note.body})
     for result in BloodResult.objects.for_company(company).filter(patient=patient).select_related(
@@ -217,6 +223,17 @@ def confirmation_needed(company, patient, prescription):
     return {'written_on': min(step.starts_on for step in steps), 'paid_on': timezone.localdate(paid.paid_at) if paid else None}
 
 
+def legacy_record(request, company, membership, patient):
+    """A legacy patient's Legacy Record card, with where their invite to the app is and, for a Super Admin, Send Invite
+    (care.legacy_invites)."""
+    if not patient.is_legacy:
+        return None
+    from .legacy_invite_views import with_invites
+
+    record = LegacyRecord.objects.for_company(company).filter(patient=patient).select_related('invited_by').first()
+    return with_invites(request, company, membership, [record])[0] if record else None
+
+
 def record_overview_context(request, company, membership, patient, *, log_filter='clinical', open_dialog=''):
     prescription = current_prescription(company, patient)
     revoked = revoked_prescription(company, patient) if prescription is None else None
@@ -249,11 +266,18 @@ def record_overview_context(request, company, membership, patient, *, log_filter
         'weight_chart': record_chart(company, patient, summary, log, shipped),
         'safety_flags': summary_safety_flags(company, patient, summary),
         'open_dialog': open_dialog,
+        # Legacy Record: what Zoho said that has no other place in the record (James, 9 Dec 2026).
+        'legacy_record': legacy_record(request, company, membership, patient),
         # Export record downloads the record as an Excel workbook, one sheet per tab. Super Admins only.
         'export_url': reverse('portal:staff-patient-record-workbook', args=[patient.pk])
         if membership.role == membership.Role.SUPER_ADMIN else '',
     }
     context.update(summary_context(company, patient, summary))
+    if prescriber or renewer:
+        # A legacy patient's prescription runs to an end date the doctor picks, one dose with no starting plan (Dr Czech
+        # and James, 10 Dec 2026): Prescribe Single Dose leads, and its dialogs and Renew take a date, not weeks.
+        context.update(prescribe_by_date=patient.is_legacy, **(end_date_context(company, prescription, today)
+                                                                 if patient.is_legacy else {}))
     if prescriber:
         from .prescription_views import ChangePrescriptionForm, InitiatePrescriptionForm, RenewPrescriptionForm
 
@@ -290,9 +314,22 @@ def record_overview_context(request, company, membership, patient, *, log_filter
     return context
 
 
+def end_date_context(company, prescription, today):
+    """The end dates a legacy patient's prescription can take (care.prescriptions.end_date_range): a new one's weeks run
+    from its first pens; a renewal's from when the current one ends, or today if it has ended."""
+    from care.prescriptions import end_date_range, ends_on, weeks_from
+
+    first_pens = weeks_from(company, today)
+    context = {'change_dates': dict(zip(('first', 'last'), end_date_range(first_pens)), start=first_pens)}
+    if prescription is not None:
+        renew_from = max(ends_on(prescription), today)  # A starting plan's renewal extends its last step.
+        context['renew_dates'] = dict(zip(('first', 'last'), end_date_range(renew_from)), start=renew_from)
+    return context
+
+
 def initiate_context(company, prescription, today, form_class):
-    """Initiate prescription: the starting plans by medicine, each with the lengths it allows and, for each, its
-    steps with their dates, so the dialog can show what will be prescribed before it is saved."""
+    """Initiate prescription: the starting plans by name, each with the lengths it allows and, for each, its steps
+    with their dates, so the dialog can show what will be prescribed before it is saved."""
     import json
 
     from care.prescriptions import weeks_from
@@ -306,13 +343,11 @@ def initiate_context(company, prescription, today, form_class):
         # Its weeks run from its first pens (care.prescriptions.weeks_from).
         plan.previews = json.dumps({str(weeks): schedule_text(plan_schedule(plan, weeks, weeks_from(company, today)))
                                     for weeks in plan.week_choices})
-    medicines = list(dict.fromkeys(plan.medicine for plan in plans))
     first = plans[0] if plans else None
     return {
-        'starting_plans': plans, 'starting_plan_medicines': medicines,
+        'starting_plans': plans,
         'initiate_form': form_class(plans=plans, initial={
-            'current': prescription.pk if prescription else None, 'medicine': first.medicine if first else '',
-            'plan': first.pk if first else None, 'weeks': str(first.default) if first else str(DEFAULT_WEEKS)}),
+            'current': prescription.pk if prescription else None, 'plan': first.pk if first else None, 'weeks': str(first.default) if first else str(DEFAULT_WEEKS)}),
         'initiate_weeks': [{'weeks': weeks, 'expires_on': expiry_preview(weeks, today, company)} for weeks in WEEK_CHOICES],
     }
 
@@ -321,13 +356,16 @@ def bloods_context(request, company, patient):
     """The Request blood tests card and its preview: the values the PathCare form will be filled with."""
     import uuid
 
-    from care.pathcare import DOCTOR_DETAILS_MISSING, form_summary, form_values, patient_email
+    from care.pathcare import DOCTOR_DETAILS_MISSING, form_summary, form_values, not_joined, not_joined_message, patient_email
 
     summary = form_summary(form_values(company=company, patient=patient, doctor=request.user))
-    blocked = any(row['missing'] and row['blocking'] for row in summary)
+    # A legacy patient who hasn't joined the app gets their invite first (James, 10 Dec 2026).
+    waiting = not_joined(patient)
+    blocked = waiting or any(row['missing'] and row['blocking'] for row in summary)
     return {
         'can_request_bloods': True, 'pathcare_summary': summary, 'pathcare_blocked': blocked,
-        'pathcare_blocked_message': DOCTOR_DETAILS_MISSING if blocked else '',
+        'pathcare_blocked_message': not_joined_message(company, patient, request.user) if waiting
+        else DOCTOR_DETAILS_MISSING if blocked else '',
         'pathcare_has_missing': any(row['missing'] for row in summary),
         'patient_email': patient_email(company, patient),
         'bloods_context_token': make_workflow_context(request, company, 'patient-bloods', patient=patient),

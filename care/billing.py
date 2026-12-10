@@ -203,7 +203,15 @@ def approve_mandate(*, mandate, account_label='', provider_reference='', initial
                                 'updated_at'))
     if subscription.next_debit_on is None and not subscription.cycles.exists():
         # The first debit: today, or as soon as the debit order can collect (a DebiCheck collection is filed days ahead).
-        subscription.next_debit_on = timezone.localdate() + timedelta(days=lead_days(mandate))
+        first = timezone.localdate() + timedelta(days=lead_days(mandate))
+        # A legacy patient moving from paying the practice directly to their card (James, 10 Dec 2026): the card pays
+        # from the first parcel their manual payments haven't paid for, a week before it, as repeat payments are.
+        from .manual_payments import card_starts_on
+
+        starts = card_starts_on(subscription)
+        if starts is not None:
+            first = max(first, payment_day_for(starts))
+        subscription.next_debit_on = first
         subscription.save(update_fields=('next_debit_on', 'updated_at'))
     record_audit(company=mandate.company, actor=actor, patient=mandate.patient, action='billing.mandate_approved',
                  target=mandate, request=request, metadata={'method': mandate.method})
@@ -1048,6 +1056,11 @@ def parcel_payment(shipment):
     order = getattr(shipment, 'pharmacy_order', None)
     if order is not None:
         return ('paid', 'Paid') if order.paid_at else ('unpaid', 'Request not paid yet')
+    if shipment.patient.is_legacy:
+        from .manual_payments import manual_payment_reason
+
+        if manual_payment_reason(shipment):
+            return 'unpaid', 'Waiting for their payment'
     if not shipment.subscription_id:
         return 'unpaid', 'No subscription: the patient hasn’t started one'
     cycle = covering_cycle(shipment)

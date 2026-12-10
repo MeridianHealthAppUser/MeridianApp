@@ -284,7 +284,7 @@ class ActivateCompanyView(LoginRequiredMixin, View):
                 if membership.role == CompanyMembership.Role.SUPER_ADMIN:
                     return redirect(destination)
         # Administration and Operations pages; the Clinician role is sent to the overview instead.
-        for destination in ('portal:staff-leads', 'portal:dropouts', 'portal:staff-data-requests',
+        for destination in ('portal:staff-leads', 'portal:dropouts', 'portal:cancelled-subscriptions', 'portal:staff-data-requests',
                             'portal:purchasing', 'portal:inventory',
                             'portal:ops-catalogue', 'portal:ops-shipping', 'portal:ops-history', 'portal:ops-orders',
                             'portal:treatment-subscriptions'):

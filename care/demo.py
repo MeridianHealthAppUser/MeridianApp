@@ -135,10 +135,11 @@ def seed_demo_catalogue(company):
     seeded = [dose.pk for dose in doses.values()]
     MedicationDose.objects.filter(company=company, pen__in=pens.values()).exclude(pk__in=seeded).update(is_active=False)
     for medicine, steps, then in DEMO_PLANS:
-        plan = StartingPlan.objects.filter(company=company, medicine=medicine).order_by('pk').first() or StartingPlan(
-            company=company, medicine=medicine)
-        # A plan the practice already named keeps its name.
-        plan.name, plan.then_dose, plan.default_weeks, plan.is_active = plan.name or 'Standard start', doses[medicine, Decimal(then)], 24, True
+        # The medicine's plan is the one that ends on it. A plan the practice already named keeps its name.
+        plan = StartingPlan.objects.filter(company=company, then_dose__pen__name=medicine).order_by('pk').first() or StartingPlan(
+            company=company)
+        plan.name, plan.then_dose, plan.default_weeks, plan.is_active = (
+            plan.name or f'{medicine} standard start', doses[medicine, Decimal(then)], 24, True)
         plan.save()
         plan.steps.all().delete()
         for position, (mg, weeks) in enumerate(steps, start=1):

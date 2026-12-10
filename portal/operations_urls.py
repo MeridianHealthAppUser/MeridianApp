@@ -11,6 +11,7 @@ from .consumption_views import ConsumptionView, ConsumptionDetailView, Consumpti
 from .supplier_views import SuppliersView, SupplierCreateView, SupplierEditView, SupplierDeleteView, SupplierExportView
 from .demo_views import DemoDataView, DemoDataActionView
 from .earlier_dispatch_views import EarlierDispatchesDownloadView, EarlierDispatchesUploadView, EarlierDispatchesView
+from .manual_payment_views import ManualPaymentConfirmView, ManualPaymentsConfirmedView, ManualPaymentsView
 
 urlpatterns = [
     path('shipping/<int:pk>/waybill/', views.ShipmentWaybillView.as_view(), name='ops-shipment-waybill'),
@@ -49,6 +50,10 @@ urlpatterns = [
     path('catalogue/starting-plans/new/', StartingPlanEditorView.as_view(), name='ops-starting-plan-create'),
     path('catalogue/starting-plans/<int:pk>/', StartingPlanEditorView.as_view(), name='ops-starting-plan-detail'),
     path('shipping/', views.ShippingListView.as_view(), name='ops-shipping'),
+    # Legacy patients' parcels waiting for a manual payment (care.manual_payments, 10 Dec 2026).
+    path('shipping/manual-payments/', ManualPaymentsView.as_view(), name='ops-manual-payments'),
+    path('shipping/manual-payments/confirmed/', ManualPaymentsConfirmedView.as_view(), name='ops-manual-payments-confirmed'),
+    path('shipping/manual-payments/<int:pk>/confirm/', ManualPaymentConfirmView.as_view(), name='ops-manual-payment-confirm'),
     path('shipping/new/', views.ShipmentCreateView.as_view(), name='ops-shipping-create'),
     path('shipping/confirm/', views.ShippingConfirmView.as_view(), name='ops-shipping-confirm'),
     path('shipping/lock/', views.ShippingLockView.as_view(), name='ops-shipping-lock'),

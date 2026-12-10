@@ -43,10 +43,10 @@ class StartingPlanTests(TestCase):
                                                        dispatch_weeks=2, billing_weeks=2)
         cls.tirzepatide = MedicationDose.objects.create(company=cls.company, pen=cls.tirz_pen, amount_mg='5', price='2995',
                                                         dispatch_weeks=1, billing_weeks=4)
-        cls.plan = StartingPlan.objects.create(company=cls.company, medicine='Semaglutide', then_dose=cls.one, default_weeks=24)
+        cls.plan = StartingPlan.objects.create(company=cls.company, name='Semaglutide start', then_dose=cls.one, default_weeks=24)
         StartingPlanStep.objects.create(company=cls.company, plan=cls.plan, position=1, dose=cls.quarter, weeks=4)
         StartingPlanStep.objects.create(company=cls.company, plan=cls.plan, position=2, dose=cls.half, weeks=4)
-        cls.tirz_plan = StartingPlan.objects.create(company=cls.company, medicine='Tirzepatide', then_dose=cls.tirzepatide,
+        cls.tirz_plan = StartingPlan.objects.create(company=cls.company, name='Tirzepatide start', then_dose=cls.tirzepatide,
                                                     default_weeks=24)
         StartingPlanStep.objects.create(company=cls.company, plan=cls.tirz_plan, position=1, dose=cls.tirz_start, weeks=2)
         cls.today = timezone.localdate()
@@ -67,27 +67,29 @@ class StartingPlanTests(TestCase):
         current = current_prescription(self.company, self.patient)
         return self.client.post(reverse('portal:patient-prescription-initiate', args=[self.patient.pk]), {
             'workflow_context': self.token(self.doctor, 'patient-prescription', patient=self.patient),
-            'current': current.pk if current else '', 'medicine': 'Semaglutide', 'plan': self.plan.pk, 'weeks': weeks, **extra})
+            'current': current.pk if current else '', 'plan': self.plan.pk, 'weeks': weeks, **extra})
 
     def steps(self):
         return list(TreatmentAuthorization.objects.exclude(status='cancelled').exclude(plan_key=None).order_by('plan_step'))
 
-    def test_the_dialog_offers_the_plans_by_medicine_and_starts_on_the_usual_length(self):
+    def test_the_dialog_offers_the_plans_by_name_and_starts_on_the_usual_length(self):
         self.login(self.doctor)
         page = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))
         self.assertContains(page, 'Start Dosage Plan')
-        self.assertEqual(page.context['starting_plan_medicines'], ['Semaglutide', 'Tirzepatide'])
+        # Plans are chosen by name: there is no medicine to choose first (James, 10 Dec 2026).
+        self.assertEqual([plan.name for plan in page.context['starting_plans']], ['Semaglutide start', 'Tirzepatide start'])
+        self.assertNotContains(page, 'record-initiate-medicine')
         self.assertEqual(page.context['initiate_form'].initial['weeks'], '24')
         plan = page.context['starting_plans'][0]
-        self.assertEqual(plan.summary, '0.25 mg weekly for 4 weeks, then 0.5 mg weekly for 4 weeks, then 1 mg weekly')
+        self.assertEqual(plan.summary, 'Semaglutide 0.25 mg weekly for 4 weeks, then 0.5 mg weekly for 4 weeks, then 1 mg weekly')
         # The lengths leave the last dose some weeks.
         self.assertEqual(plan.week_choices, [12, 16, 20, 24])
         self.assertContains(page, 'data-weeks="12,16,20,24"')
-        self.assertEqual(page.context['starting_plans'][1].summary, '2.5 mg weekly for 2 weeks, then 5 mg weekly')
+        self.assertEqual(page.context['starting_plans'][1].summary, 'Tirzepatide 2.5 mg weekly for 2 weeks, then 5 mg weekly')
         # A plan whose doses can't all be prescribed, here for want of a price, isn't offered.
         MedicationDose.objects.filter(pk=self.tirz_start.pk).update(price=None)
         page = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))
-        self.assertEqual(page.context['starting_plan_medicines'], ['Semaglutide'])
+        self.assertEqual([plan.name for plan in page.context['starting_plans']], ['Semaglutide start'])
 
     def test_initiating_saves_a_step_per_strength_so_dispensing_follows_the_plan(self):
         old = TreatmentAuthorization.objects.create(
@@ -159,7 +161,7 @@ class StartingPlanTests(TestCase):
         self.assertEqual(list(Shipment.objects.order_by('scheduled_for').values_list('cycle_number', flat=True)), [1, 2, 3, 4, 5, 6])
 
     def test_a_tirzepatide_start_drafts_a_5_mg_pen_in_weeks_1_3_4_5_and_6(self):
-        self.initiate(weeks='24', medicine='Tirzepatide', plan=self.tirz_plan.pk)
+        self.initiate(weeks='24', plan=self.tirz_plan.pk)
         self.assertEqual(self.drafted()[:5], [(1, '2.5 mg weekly', 1, '5 mg'), (3, '5 mg weekly', 1, '5 mg'),
                                               (4, '5 mg weekly', 1, '5 mg'), (5, '5 mg weekly', 1, '5 mg'),
                                               (6, '5 mg weekly', 1, '5 mg')])
@@ -169,9 +171,6 @@ class StartingPlanTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.context['open_dialog'], 'initiate')
         self.assertContains(response, 'Choose a longer prescription', status_code=400)
-        mismatched = self.initiate(medicine='Tirzepatide')
-        self.assertEqual(mismatched.status_code, 400)
-        self.assertContains(mismatched, 'Choose a starting plan for the selected medicine.', status_code=400)
         self.assertFalse(TreatmentAuthorization.objects.exists())
 
     def test_renewing_mid_plan_extends_the_last_strength(self):
@@ -206,12 +205,21 @@ class StartingPlanTests(TestCase):
     def test_super_admins_keep_the_plans_in_the_pharmacy_catalogue(self):
         create = reverse('portal:ops-starting-plan-create')
         self.login(self.owner)
-        self.assertContains(self.client.get(reverse('portal:ops-catalogue')), '0.25 mg weekly for 4 weeks, then 0.5 mg weekly')
-        data = {'workflow_context': self.token(self.owner, 'catalogue-starting-plan'), 'medicine': 'Semaglutide', 'name': 'Slow start',
+        catalogue = self.client.get(reverse('portal:ops-catalogue'))
+        self.assertContains(catalogue, 'Semaglutide 0.25 mg weekly for 4 weeks, then 0.5 mg weekly')
+        self.assertContains(catalogue, '<th scope="col">Name</th>', html=True)
+        self.assertContains(catalogue, '<td data-label="Name"><strong>Semaglutide start</strong></td>', html=True)
+        self.assertNotContains(self.client.get(create), 'id_medicine')
+        data = {'workflow_context': self.token(self.owner, 'catalogue-starting-plan'), 'name': 'Slow start',
                 'step_1_dose': self.quarter.pk, 'step_1_weeks': '8', 'then_dose': self.half.pk, 'default_weeks': '20',
                 'is_active': 'on'}
+        unnamed = self.client.post(create, {**data, 'name': '  '})
+        self.assertEqual(unnamed.status_code, 400)
+        self.assertTrue(unnamed.context['form'].errors['name'])
+        MedicationDose.objects.filter(pk=self.tirzepatide.pk).update(price=None)
         wrong = self.client.post(create, {**data, 'then_dose': self.tirzepatide.pk})
-        self.assertContains(wrong, 'Every dose must be an offered, priced Semaglutide dose', status_code=400)
+        self.assertEqual(wrong.status_code, 400)
+        MedicationDose.objects.filter(pk=self.tirzepatide.pk).update(price='2995')
         short = self.client.post(create, {**data, 'default_weeks': '8'})
         self.assertContains(short, 'The usual length must be longer than the steps', status_code=400)
         saved = self.client.post(create, data)
@@ -224,3 +232,29 @@ class StartingPlanTests(TestCase):
         page = self.client.get(reverse('portal:ops-starting-plan-detail', args=[plan.pk]))
         self.assertContains(page, 'Read-only catalogue record.')
         self.assertEqual(self.client.post(create, {**data, 'workflow_context': self.token(self.admin, 'catalogue-starting-plan')}).status_code, 403)
+
+    def test_a_plan_can_start_on_one_medicine_and_move_to_another(self):
+        """A smaller dose of one brand, then a bigger dose of another (James, 10 Dec 2026): the catalogue saves it, and
+        Start Dosage Plan prescribes each step's own pen."""
+        self.login(self.owner)
+        saved = self.client.post(reverse('portal:ops-starting-plan-create'), {
+            'workflow_context': self.token(self.owner, 'catalogue-starting-plan'), 'name': 'Semaglutide to Tirzepatide',
+            'step_1_dose': self.quarter.pk, 'step_1_weeks': '4', 'step_2_dose': self.half.pk, 'step_2_weeks': '4',
+            'then_dose': self.tirzepatide.pk, 'default_weeks': '24', 'is_active': 'on'})
+        self.assertEqual(saved.status_code, 302)
+        plan = StartingPlan.objects.get(name='Semaglutide to Tirzepatide')
+        summary = 'Semaglutide 0.25 mg weekly for 4 weeks, then 0.5 mg weekly for 4 weeks, then Tirzepatide 5 mg weekly'
+        self.assertContains(self.client.get(reverse('portal:ops-catalogue')), summary)
+        page = self.client.get(reverse('portal:ops-starting-plan-detail', args=[plan.pk]))
+        self.assertContains(page, '<h1>Semaglutide to Tirzepatide</h1>', html=True)
+
+        self.login(self.doctor)
+        dialog = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))
+        offered = next(item for item in dialog.context['starting_plans'] if item.pk == plan.pk)
+        self.assertEqual(offered.summary, summary)
+        self.assertIn('then Tirzepatide 5 mg weekly to ', offered.previews)
+        self.assertEqual(self.initiate(weeks='24', plan=plan.pk).status_code, 302)
+        first, second, last = self.steps()
+        self.assertEqual([(step.product, step.dose) for step in (first, second, last)],
+                         [(self.quarter.pen, self.quarter), (self.half.pen, self.half), (self.tirz_pen, self.tirzepatide)])
+        self.assertTrue(first.log_text.startswith(f'Prescription initiated: {summary}, 24 weeks in all, valid to '))

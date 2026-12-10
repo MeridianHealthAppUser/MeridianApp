@@ -61,6 +61,9 @@ OPERATIONAL_AUDIT_LABELS = {
     'pharmacy_order.cancelled': 'Supply request cancelled',
     'patient.account_created': 'Patient login created', 'patient.record_created': 'Patient record created',
     'lead.converted': 'Enquiry converted to patient',
+    # Legacy patients (care.legacy_import, care.legacy_invites), for reference (James, 10 Dec 2026).
+    'patient.legacy_imported': 'Brought over from Zoho', 'patient.invited': 'Invited to the app',
+    'patient.joined_app': 'Joined the app',
 }
 
 # Status changes share one action; the status it recorded picks the label.

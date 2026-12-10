@@ -42,7 +42,7 @@ class ArchiveManagementTests(OperationsPortalFixture):
 
     def test_dose_active_checkbox_cannot_hide_a_dose_used_by_an_active_starting_plan(self):
         dose = MedicationDose.objects.create(company=self.company, pen=self.product, amount_mg=1, price=100)
-        plan = StartingPlan.objects.create(company=self.company, medicine=self.product.name,
+        plan = StartingPlan.objects.create(company=self.company, name=self.product.name,
                                            then_dose=dose, default_weeks=24)
         StartingPlanStep.objects.create(company=self.company, plan=plan, dose=dose, position=1, weeks=4)
         form = DoseForm({'pen': self.product.pk, 'amount_mg': '1', 'frequency': dose.frequency,
@@ -67,8 +67,8 @@ class ArchiveManagementTests(OperationsPortalFixture):
     def test_starting_plan_editor_preserves_current_status_against_forged_archive(self):
         pen = MedicationProduct.objects.create(company=self.company, name='Semaglutide', strength='1 mg', price=100)
         dose = MedicationDose.objects.create(company=self.company, pen=pen, amount_mg=1, price=100)
-        plan = StartingPlan.objects.create(company=self.company, medicine='Semaglutide', then_dose=dose)
-        form = StartingPlanForm({'medicine': 'Semaglutide', 'then_dose': str(dose.pk), 'default_weeks': 24,
+        plan = StartingPlan.objects.create(company=self.company, name='Semaglutide', then_dose=dose)
+        form = StartingPlanForm({'name': 'Semaglutide', 'then_dose': str(dose.pk), 'default_weeks': 24,
             'step_1_dose': str(dose.pk), 'step_1_weeks': 4, 'is_active': ''}, company=self.company, plan=plan)
         self.assertTrue(form.is_valid(), form.errors)
         self.assertTrue(form.fields['is_active'].disabled)
@@ -97,7 +97,7 @@ class ArchiveManagementTests(OperationsPortalFixture):
         hidden_product = MedicationProduct.objects.create(company=self.company, name='Archived product', price=100, is_active=False)
         hidden_dose = MedicationDose.objects.create(company=self.company, pen=self.product, amount_mg=2,
                                                      price=100, is_active=False)
-        hidden_plan = StartingPlan.objects.create(company=self.company, medicine='Archived medicine',
+        hidden_plan = StartingPlan.objects.create(company=self.company, name='Archived medicine',
                                                   then_dose=hidden_dose, is_active=False)
         member = CompanyMembership.objects.get(company=self.company, user=self.admin)
         member.is_active = False
@@ -112,7 +112,7 @@ class ArchiveManagementTests(OperationsPortalFixture):
 
     def test_archive_entry_points_are_present_on_management_editors_for_super_admins(self):
         dose = MedicationDose.objects.create(company=self.company, pen=self.product, amount_mg=1, price=100)
-        plan = StartingPlan.objects.create(company=self.company, medicine=self.product.name,
+        plan = StartingPlan.objects.create(company=self.company, name=self.product.name,
                                            then_dose=dose, default_weeks=24)
         StartingPlanStep.objects.create(company=self.company, plan=plan, dose=dose, position=1, weeks=4)
         membership = CompanyMembership.objects.get(company=self.company, user=self.doctor)
@@ -135,6 +135,6 @@ class ArchiveManagementTests(OperationsPortalFixture):
         dose = MedicationDose.objects.create(company=self.company, pen=pen, amount_mg=1, price=100)
         MedicationDose.objects.filter(pk=dose.pk).update(is_active=False)
         with self.assertRaises(ValidationError):
-            save_starting_plan(company=self.company, actor=self.super_admin, medicine='Semaglutide',
+            save_starting_plan(company=self.company, actor=self.super_admin,
                 name='Stale dose plan', steps=[(dose, 4)], then_dose=dose, default_weeks=24, is_active=True)
         self.assertFalse(StartingPlan.objects.filter(name='Stale dose plan').exists())

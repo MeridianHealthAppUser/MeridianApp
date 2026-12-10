@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Case, CharField, F, Q, Value, When
+from django.db.models import Case, CharField, Exists, F, OuterRef, Q, Value, When
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -25,10 +25,11 @@ from django.views.decorators.cache import never_cache
 from django.views.generic import TemplateView
 
 from care.models import (
-    AuditEvent, ClinicalEncounter, ClinicalNote, ConsentRecord, LabRequest, LabResult,
+    AuditEvent, ClinicalEncounter, ClinicalNote, ClinicalNoteTagAssignment, ConsentRecord, LabRequest, LabResult,
     PatientEvent, PatientMedicalProfile, PatientMedicalProfileRevision,
     PatientSubscription, TreatmentAuthorization, WeightEntry,
 )
+from care.legacy_import import LEGACY_AUTHOR, START_WEIGHT_NOTE, TAG as LEGACY_TAG
 from care.prescriptions import started, with_plan_ends
 from care.services import record_audit
 from practices.models import CompanyMembership, Patient
@@ -79,6 +80,10 @@ AUDIT_LABELS = {
     'pharmacy_order.submitted': 'Pharmacy order requested',
     'pharmacy_order.accepted': 'Pharmacy order accepted',
     'pharmacy_order.cancelled': 'Pharmacy order cancelled',
+    # Legacy patients (care.legacy_import, care.legacy_invites), for reference (James, 10 Dec 2026).
+    'patient.legacy_imported': 'Brought over from Zoho',
+    'patient.invited': 'Invited to the app',
+    'patient.joined_app': 'Joined the app',
 }
 
 
@@ -129,12 +134,17 @@ def patient_directory_context(view):
         for term in query.split():
             queryset = queryset.filter(
                 Q(first_name__icontains=term) | Q(last_name__icontains=term)
-                | Q(id_number__icontains=term) | Q(user__email__icontains=term)
+                | Q(id_number__icontains=term) | Q(user__email__icontains=term) | Q(contact_email__icontains=term)
                 | Q(medical_record_number__icontains=term),
             )
         if clinician:
             queryset = queryset.filter(assigned_doctor=clinician)
-        filters = {'q': query, 'clinician': clinician.pk if clinician else '', 'scope': form.cleaned_data['scope']}
+        group = form.cleaned_data.get('group', '')
+        if group:
+            queryset = queryset.filter(**{'new': {'is_legacy': False}, 'legacy': {'is_legacy': True},
+                                          'no_access': {'user__isnull': True}}[group])
+        filters = {'q': query, 'clinician': clinician.pk if clinician else '', 'scope': form.cleaned_data['scope'],
+                   'group': group}
     else:
         queryset = queryset.none()
     context = view.paginate(queryset, **filters)
@@ -169,9 +179,12 @@ def directory_search_context(form, data):
     can filter by clinician (and, with several practices, choose which practices to search)."""
     from .filter_menus import choice_section, fields_section, filter_menu
 
+    from .record_forms import PATIENT_GROUPS
+
     search = data.get('q', '')
-    kept = {}
-    sections = []
+    kept = {'group': data.get('group', '')}
+    sections = [choice_section('group', 'Patients', PATIENT_GROUPS, [kept['group']], icon='person', pick=True, default='',
+                               errors=form['group'].errors)]
     if 'clinician' in form.fields:
         kept['clinician'] = data.get('clinician', '')
         people = [('', 'All clinicians')] + [(person.pk, person.full_name) for person in form.fields['clinician'].queryset]
@@ -271,14 +284,22 @@ class RecordTimeline:
         ids = {}
         for row in rows:
             ids.setdefault(row['timeline_kind'], []).append(row['timeline_id'])
-        objects = {kind: {obj.pk: obj for obj in self.sources[kind][0].filter(pk__in=keys)}
-                   for kind, keys in ids.items()}
+        objects = {kind: {obj.pk: obj for obj in self.source_objects(kind, keys)} for kind, keys in ids.items()}
         result = []
         for row in rows:
             obj = objects[row['timeline_kind']].get(row['timeline_id'])
             if obj is not None:
                 result.append(self.render_row(row, obj))
         return result
+
+    def source_objects(self, kind, keys):
+        queryset = self.sources[kind][0].filter(pk__in=keys)
+        if kind == 'note':
+            # Notes brought over from Zoho (care.legacy_import) are tagged Legacy, as in the Overview's log (James,
+            # 10 Dec 2026), and have no author in the app.
+            queryset = queryset.annotate(is_legacy=Exists(ClinicalNoteTagAssignment.objects.filter(
+                note=OuterRef('pk'), tag__name__iexact=LEGACY_TAG)))
+        return queryset
 
     def render_row(self, row, obj):
         kind = row['timeline_kind']
@@ -292,8 +313,10 @@ class RecordTimeline:
         if kind == 'event':
             entry.update(title=obj.title, detail=obj.detail)
         elif kind == 'note':
-            entry.update(title=obj.get_note_type_display(), detail=obj.body,
-                         actor=obj.author.full_name if obj.author else 'Recorded clinician')
+            # From Zoho: tagged Legacy and with no author (a note written in the app always has one).
+            legacy = getattr(obj, 'is_legacy', False) and obj.author_id is None
+            entry.update(title=obj.get_note_type_display(), detail=obj.body, legacy=legacy,
+                         actor=obj.author.full_name if obj.author else LEGACY_AUTHOR if legacy else 'Recorded clinician')
         elif kind == 'consultation':
             entry.update(title='Signed consultation', detail=obj.clinical_summary,
                          actor=obj.signed_by.full_name if obj.signed_by else obj.clinician.full_name,
@@ -328,12 +351,15 @@ class RecordTimeline:
             entry.update(title=f'Treatment authorization: {obj.product}', actor=obj.prescribed_by.full_name,
                          detail=f'{obj.max_dose} · {obj.quantity_per_cycle} per cycle · {obj.starts_on.isoformat()} to {obj.expires_on.isoformat()} · {obj.get_status_display()}')
         elif kind == 'weight':
+            # The start weight brought over from Zoho (care.legacy_import) is tagged Legacy, like its notes.
+            legacy = obj.recorded_by_id is None and obj.note == START_WEIGHT_NOTE
             entry.update(title=f'Weight recorded: {obj.weight_kg} kg',
-                         detail=f'Measured {obj.recorded_on.isoformat()}.',
-                         actor=obj.recorded_by.full_name if obj.recorded_by else 'Recorded user')
+                         detail=f'Measured {obj.recorded_on.isoformat()}.', legacy=legacy,
+                         actor=obj.recorded_by.full_name if obj.recorded_by else LEGACY_AUTHOR if legacy else 'Recorded user')
         elif kind == 'audit':
             entry.update(title=AUDIT_LABELS[obj.action], actor=obj.actor.full_name if obj.actor else 'System',
-                         detail='Change recorded in this practice’s audit trail.')
+                         detail='Change recorded in this practice’s audit trail.',
+                         legacy=obj.action == 'patient.legacy_imported')
         return entry
 
 

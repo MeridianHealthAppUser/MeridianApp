@@ -79,8 +79,9 @@
           {% include 'portal/includes/patient_timeline_link.html' %}
           {% if can_enroll or enrollment_form.errors %}
             <div class="patient-plan__manage" id="start-subscription">
-              <h3 class="patient-eyebrow">Start Your Subscription</h3>
-              <p class="patient-small">Your parcels are sent from your subscription, once each payment is in.{% if enroll_dose.price is not None %} It’s R{{ enroll_dose.price|floatformat:"-2" }} {{ enroll_dose.billing_text }}{% if enroll_amount and enroll_amount != enroll_dose.price %}, up to R{{ enroll_amount|floatformat:"-2" }} as your dose goes up{% endif %}{% if not start_check %}, starting today{% endif %}.{% endif %}{% if not start_check and first_pens_if_paid_today %} Paid today, your first pens go out on {{ first_pens_if_paid_today|date:"l j F" }}.{% endif %}</p>
+              <h3 class="patient-eyebrow">{% if pays_manually %}Pay by Card Instead{% else %}Start Your Subscription{% endif %}</h3>
+              {% if pays_manually %}<p class="patient-small">You pay the practice directly, as before: the practice confirms each payment, then your parcel goes out. To pay by card instead, start your subscription here and add your card. Your card then pays for each parcel you haven’t already paid for.</p>{% endif %}
+              <p class="patient-small">Your parcels are sent from your subscription, once each payment is in.{% if enroll_dose.price is not None %} It’s R{{ enroll_dose.price|floatformat:"-2" }} {{ enroll_dose.billing_text }}{% if enroll_amount and enroll_amount != enroll_dose.price %}, up to R{{ enroll_amount|floatformat:"-2" }} as your dose goes up{% endif %}{% if not start_check and not pays_manually %}, starting today{% endif %}.{% endif %}{% if not start_check and not pays_manually and first_pens_if_paid_today %} Paid today, your first pens go out on {{ first_pens_if_paid_today|date:"l j F" }}.{% endif %}</p>
               {% if start_check %}
                 {# Written too long ago to start on alone: the doctor confirms it first, and may ask for blood tests. #}
                 <div class="treatment-notice treatment-notice--warning" role="status" style="margin-top:.9rem">

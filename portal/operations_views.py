@@ -436,9 +436,13 @@ class ShippingListView(OperationsView):
         from care.models import DeliveryAddress
         from care.operations import delivery_problem
 
+        from care.manual_payments import without_awaiting_payment
+
         home = shipping_week(self.company)
         week = chosen_week(request, home)
-        form, queryset = _shipping_filter(request, self.shipments(), home, company=self.company)
+        # Legacy patients' parcels waiting for a manual payment are on Manual Payments instead, until it's confirmed
+        # (10 Dec 2026).
+        form, queryset = _shipping_filter(request, without_awaiting_payment(self.shipments(), self.company), home, company=self.company)
         stage = selected_shipping_stage(request)
         queryset = shipping_stage_parcels(queryset, stage).order_by('scheduled_for', 'patient__last_name', 'pk')
         fresh = lambda kind: make_workflow_context(request, self.company, kind)
@@ -542,8 +546,8 @@ class ShippingListView(OperationsView):
         context.update(tools)
         # The week's steps and pens, from what was Dispatch stock.
         order = week_order(self.company, week)
-        week_parcels = Shipment.objects.filter(company=self.company, patient__company=self.company,
-                                               scheduled_for__range=(week, week + timedelta(days=6)))
+        week_parcels = without_awaiting_payment(Shipment.objects.filter(company=self.company, patient__company=self.company,
+                                                                    scheduled_for__range=(week, week + timedelta(days=6))), self.company)
         locked = week_parcels.filter(status=Shipment.Status.READY, locked_at__isnull=False)
         context.update(
             week_order=order, average_weeks=AVERAGE_WEEKS,
@@ -816,6 +820,8 @@ class ShipmentDetailView(OperationsView):
     nav_section, page_title = 'shipping', 'Shipment'
 
     def display(self, request, shipment, form=None, status=200, change_form=None):
+        from care.manual_payments import manual_payment_reason
+
         from .patient_action_context import patient_action_context
         from .export_support import export_url
 
@@ -828,7 +834,8 @@ class ShipmentDetailView(OperationsView):
                                form=form if form is not None else ShipmentActionForm(shipment=shipment, items=self.batch_items(shipment, items)),
                                workflow_context=make_workflow_context(request, self.company, 'shipment', shipment) if changing
                                else self.token('shipment', shipment),
-                               current_hold_reason=shipment_hold_reason(shipment) if shipment.status in UNDISPATCHED else '',
+                               current_hold_reason=(shipment_hold_reason(shipment) or manual_payment_reason(shipment))
+                               if shipment.status in UNDISPATCHED else '',
                                last_before_pause=paid_before_pause(shipment),
                                paid_before_revoke=shipment.status in UNDISPATCHED and paid_before_revoke(shipment))
         if shipment.status in (Shipment.Status.CANCELLED, Shipment.Status.DELIVERED):

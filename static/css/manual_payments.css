@@ -1,0 +1,14 @@
+/* Shipping > Manual Payments (templates/portal/operations_manual_payments.html, 10 Dec 2026): legacy patients' parcels
+   waiting for their payment, and the payments confirmed lately. Tables as Shipping's others (operations.css). */
+.manual-payments + .manual-payments { margin-top: 1.25rem; }
+.manual-payments__overdue-count { color: var(--c-aa4d47); font-weight: 700; }
+.manual-payments__table td[data-label="Actions"] { padding-left: .35rem; white-space: nowrap; width: 1%; }
+.manual-payments__actions { display: flex; gap: .5rem; justify-content: flex-end; }
+.manual-payments__table .ops-flag { margin-bottom: .2rem; }
+.manual-payments__held { color: var(--c-7a5410) !important; }
+.manual-payments__optional { color: var(--c-6b858e); font-weight: 500; }
+/* On a phone the table is a card per row (staff_mobile.css): the buttons sit side by side across it. */
+@media (max-width: 52rem) {
+  .manual-payments__table td[data-label="Actions"] { padding-left: 0; width: auto; }
+  .manual-payments__actions { justify-content: flex-start; }
+}

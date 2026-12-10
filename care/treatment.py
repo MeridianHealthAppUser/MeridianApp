@@ -380,7 +380,7 @@ def change_subscription_status(*, subscription, actor, action, confirm=False, re
         record.cancellation_reasons, record.cancellation_note = reasons, note
         fields += ['cancellation_reasons', 'cancellation_note']
         # One win-back email, once the cancellation is saved.
-        if settings.EMAIL_ENABLED and record.winback_sent_at is None and patient.user.email:
+        if settings.EMAIL_ENABLED and record.winback_sent_at is None and patient.user_id and patient.user.email:
             record.winback_sent_at = timezone.now()
             fields.append('winback_sent_at')
             notify('subscription_winback', record.pk)

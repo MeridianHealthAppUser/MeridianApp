@@ -62,7 +62,7 @@ def _search(records, kind, words):
         'patients': ('first_name', 'last_name', 'medical_record_number', 'user__email'),
         'products': ('name', 'strength'),
         'doses': ('pen__name', 'pen__strength'),
-        'plans': ('medicine', 'name', 'then_dose__pen__name', 'then_dose__pen__strength'),
+        'plans': ('name', 'then_dose__pen__name', 'then_dose__pen__strength'),
         'doctors': ('user__first_name', 'user__last_name', 'user__email'),
         'practice-admins': ('user__first_name', 'user__last_name', 'user__email'),
     }[kind]
@@ -112,7 +112,7 @@ def archive_querysets(company, tab, data):
         elif kind == 'doses':
             records = records.select_related('pen').order_by('pen__name', 'amount_mg', 'pk')
         else:
-            records = records.select_related('then_dose__pen').order_by('medicine', 'name', 'pk')
+            records = records.select_related('then_dose__pen').order_by('name', 'pk')
         categories = filters.get('category', [])
         if categories:
             field = {'products': 'category', 'doses': 'pen__category', 'plans': 'then_dose__pen__category'}[kind]

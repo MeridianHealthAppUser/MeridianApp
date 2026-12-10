@@ -38,6 +38,9 @@
 .record-timeline__detail, .record-timeline__actor { color:var(--console-muted); font-size:.8rem; line-height:1.6; margin:.25rem 0; }
 .record-timeline__detail { white-space:pre-wrap; }
 .record-timeline__actor { font-size:.73rem; }
+/* Legacy on a note brought over from Zoho, as in the Overview's log (record_overview.css). */
+.record-timeline__tag { border:1px solid transparent; border-radius:99rem; display:inline-block; font-size:.62rem; font-weight:750; line-height:1.5; margin-left:.45rem; padding:.05rem .45rem; vertical-align:middle; }
+.record-timeline__tag--legacy { background:var(--c-fbf6ec); border-color:var(--c-f2e8d7); color:var(--c-6b5217); }
 .record-text-link, .record-care-links a { color:var(--c-1a4457); font-size:.8rem; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
 .record-sidebar { display:grid; gap:1rem; }
 .record-summary { padding:1.2rem; }

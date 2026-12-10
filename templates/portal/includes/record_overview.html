@@ -20,7 +20,7 @@
         {% for entry in clinical_log %}
           <li class="record-log__entry record-log__entry--{{ entry.kind }}{% if not entry.lead %} record-log__entry--minor{% endif %}{% if entry.automatic %} is-automatic{% endif %}" id="log-{{ entry.id }}">
             <time datetime="{{ entry.at|date:'Y-m-d' }}">{{ entry.at|date:'j M Y' }}</time>
-            <p class="record-log__by">{% if entry.automatic %}Sent automatically{% else %}{{ entry.by|default:'Former staff member' }}{% endif %}{% if entry.tag %}<span class="record-log__tag record-log__tag--{{ entry.kind }}">{{ entry.tag }}</span>{% endif %}{% if entry.private %}<span class="record-log__tag record-log__tag--private" title="Only visible to you">Private</span>{% endif %}</p>
+            <p class="record-log__by">{% if entry.automatic %}Sent automatically{% else %}{{ entry.by|default:'Former staff member' }}{% endif %}{% if entry.tag %}<span class="record-log__tag record-log__tag--{{ entry.kind }}">{{ entry.tag }}</span>{% endif %}{% if entry.legacy %}<span class="record-log__tag record-log__tag--legacy" title="Brought over from Zoho, the practice’s records before the app">Legacy</span>{% endif %}{% if entry.private %}<span class="record-log__tag record-log__tag--private" title="Only visible to you">Private</span>{% endif %}</p>
             {% if entry.text %}<p class="record-log__text">{{ entry.text|linebreaksbr }}</p>{% endif %}
             {% if entry.result.file_id %}<div class="record-log__form"><a href="{% url 'portal:patient-blood-result-report' patient.pk entry.result.pk %}" target="_blank" rel="noopener" data-no-loader>View report</a></div>{% endif %}
             {% if entry.form %}
@@ -89,6 +89,7 @@
         </ul>
       {% endif %}
     </section>
+    {% if legacy_record %}{% include 'portal/includes/record_legacy_card.html' %}{% endif %}
   </div>
 
   <div class="record-overview__side">
@@ -141,9 +142,11 @@
       {% if can_prescribe or can_renew %}
         {# Renew is a doctor's and the Super Admin's (James, 26 Nov 2026); Initiate and Change are doctors' only. #}
         <div class="record-card__actions">
-          {% if can_prescribe %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=initiate#record-initiate" data-dialog-open="record-initiate">Start Dosage Plan</a>{% endif %}
+          {# A legacy patient gets one dose to an end date, not a starting plan (Dr Czech, 10 Dec 2026): Single Dose leads. #}
+          {% if can_prescribe and prescribe_by_date %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=change#record-change" data-dialog-open="record-change">{% if prescription %}Change Prescription{% else %}Prescribe Single Dose{% endif %}</a>{% endif %}
+          {% if can_prescribe %}<a class="console-button console-button--{% if prescribe_by_date %}secondary{% else %}primary{% endif %}" href="{{ workspace_url }}&amp;prescription=initiate#record-initiate" data-dialog-open="record-initiate">Start Dosage Plan</a>{% endif %}
           {% if can_renew %}<a class="console-button console-button--primary" href="{{ workspace_url }}&amp;prescription=renew#record-renew" data-dialog-open="record-renew">Renew Prescription</a>{% endif %}
-          {% if can_prescribe %}<a class="console-button console-button--secondary" href="{{ workspace_url }}&amp;prescription=change#record-change" data-dialog-open="record-change">{% if prescription %}Change Prescription{% else %}Prescribe Single Dose{% endif %}</a>{% endif %}
+          {% if can_prescribe and not prescribe_by_date %}<a class="console-button console-button--secondary" href="{{ workspace_url }}&amp;prescription=change#record-change" data-dialog-open="record-change">{% if prescription %}Change Prescription{% else %}Prescribe Single Dose{% endif %}</a>{% endif %}
         </div>
       {% endif %}
     </section>
@@ -194,18 +197,12 @@
       <p class="record-dialog__sub">{{ patient }}{% if prescription %} &middot; replaces {{ prescription_label }} from today{% endif %}</p>
       {% if initiate_form.errors %}<div class="record-error" role="alert">{% for errors in initiate_form.errors.values %}{{ errors|join:' ' }} {% endfor %}</div>{% endif %}
       {% if starting_plans %}
-        <div class="console-form__field">
-          <label for="record-initiate-medicine">Medicine</label>
-          <select id="record-initiate-medicine" name="medicine" data-initiate-medicine>
-            {% for medicine in starting_plan_medicines %}<option value="{{ medicine }}"{% if medicine == initiate_form.medicine.value %} selected{% endif %}>{{ medicine }}</option>{% endfor %}
-          </select>
-        </div>
         <fieldset class="record-dialog__plans">
           <legend>Dosage plan</legend>
           {% for plan in starting_plans %}
-            <label class="record-plan-option" data-medicine="{{ plan.medicine }}">
+            <label class="record-plan-option">
               <input type="radio" name="plan" value="{{ plan.pk }}" required data-weeks="{{ plan.week_choices|join:',' }}" data-default="{{ plan.default }}" data-previews="{{ plan.previews }}"{% if plan.pk|stringformat:'s' == initiate_form.plan.value|stringformat:'s' %} checked{% endif %}>
-              <span>{% if plan.name %}<strong>{{ plan.name }}</strong>{% endif %}{{ plan.medicine }} {{ plan.summary }}</span>
+              <span><strong>{{ plan.name }}</strong>{{ plan.summary }}</span>
             </label>
           {% endfor %}
         </fieldset>
@@ -257,12 +254,22 @@
             {% if change_form.dose.errors %}<p class="record-error">{{ change_form.dose.errors|join:' ' }}</p>{% endif %}
           </div>
         </div>
+        {% if prescribe_by_date %}
+          {# A legacy patient's: any end date, its weeks counted from the first pens (care.prescriptions.end_date_range). #}
+          <div class="console-form__field">
+            <label for="record-change-ends">Valid until</label>
+            <input id="record-change-ends" type="date" name="ends_on" required min="{{ change_dates.first|date:'Y-m-d' }}" max="{{ change_dates.last|date:'Y-m-d' }}" value="{{ change_form.ends_on.value|default_if_none:''|stringformat:'s' }}" data-end-date data-start="{{ change_dates.start|date:'Y-m-d' }}">
+            <small>Their first pens go out on {{ change_dates.start|date:'D, j M Y' }}, and the weeks count from then. Any date up to {{ change_dates.last|date:'j M Y' }}.</small>
+            {% if change_form.ends_on.errors %}<p class="record-error">{{ change_form.ends_on.errors|join:' ' }}</p>{% endif %}
+          </div>
+        {% else %}
         <fieldset class="record-dialog__months">
           <legend>Valid for</legend>
           {% for option in change_weeks %}
             <label class="record-chip"><input type="radio" name="weeks" value="{{ option.weeks }}" data-expires="{{ option.expires_on|date:'j M Y' }}"{% if option.weeks|stringformat:'s' == change_form.weeks.value|stringformat:'s' %} checked{% endif %}><span>{{ option.weeks }} week{{ option.weeks|pluralize }}</span></label>
           {% endfor %}
         </fieldset>
+        {% endif %}
         <div class="console-form__field">
           <label for="record-change-reason">Reason <span class="record-dialog__optional">(optional, goes in the clinical log)</span></label>
           <input id="record-change-reason" name="reason" type="text" maxlength="500" value="{{ change_form.reason.value|default:'' }}" placeholder="e.g. Side effects – nausea, vomiting">
@@ -292,6 +299,18 @@
         <h2 id="record-renew-title">Renew Prescription</h2>
         <p class="record-dialog__sub">{{ patient }} &middot; {{ prescription_label }}</p>
         {% if renew_form.non_field_errors %}<div class="record-error" role="alert">{{ renew_form.non_field_errors|join:' ' }}</div>{% endif %}
+        {% if prescribe_by_date %}
+          <div class="console-form__field">
+            <label for="record-renew-ends">Renew until</label>
+            <input id="record-renew-ends" type="date" name="ends_on" required min="{{ renew_dates.first|date:'Y-m-d' }}" max="{{ renew_dates.last|date:'Y-m-d' }}" value="{{ renew_form.ends_on.value|default_if_none:''|stringformat:'s' }}" data-end-date data-start="{{ renew_dates.start|date:'Y-m-d' }}">
+            <small>Any date from {{ renew_dates.first|date:'j M Y' }} to {{ renew_dates.last|date:'j M Y' }}.</small>
+            {% if renew_form.ends_on.errors %}<p class="record-error">{{ renew_form.ends_on.errors|join:' ' }}</p>{% endif %}
+          </div>
+          <dl class="record-rows">
+            <div><dt>Current expiry</dt><dd>{{ prescription.ends_on|date:'j M Y' }}</dd></div>
+            <div><dt>Renewed for</dt><dd class="is-teal" data-renew-length></dd></div>
+          </dl>
+        {% else %}
         <fieldset class="record-dialog__months">
           <legend>Renew for</legend>
           {% for option in renew_weeks %}
@@ -302,6 +321,7 @@
           <div><dt>Current expiry</dt><dd>{{ prescription.ends_on|date:'j M Y' }}</dd></div>
           <div><dt>New expiry</dt><dd class="is-teal" data-renew-expiry>{% for option in renew_weeks %}{% if option.weeks|stringformat:'s' == renew_form.weeks.value|stringformat:'s' %}{{ option.expires_on|date:'j M Y' }}{% endif %}{% endfor %}</dd></div>
         </dl>
+        {% endif %}
         {% include 'portal/includes/record_safety_flags.html' with prefix='renew' %}
         <div class="record-dialog__actions">
           <a class="console-button console-button--secondary" href="{{ workspace_url }}#record-prescription" data-dialog-close>Cancel</a>

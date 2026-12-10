@@ -1,0 +1,27 @@
+/* Join the App, from a legacy patient's invite (templates/portal/legacy_join.html, 9 Dec 2026). The sign-in card's
+   fields (auth.css), with the field types this form adds and its sections. Phone-first. */
+.join-form input[type='text'], .join-form input[type='tel'], .join-form input[type='date'], .join-form select,
+.join-form textarea { background: var(--c-ffffff); border: 1px solid var(--c-bfcdd3); border-radius: .65rem; color: var(--c-1c343f); font: inherit; min-height: 3rem; padding: .7rem .85rem; width: 100%; }
+.join-form textarea { min-height: 4.5rem; resize: vertical; }
+.join-form select { appearance: auto; }
+.join-form select:focus, .join-form textarea:focus { border-color: var(--c-215065); box-shadow: 0 0 0 3px var(--c-215065-160); outline: none; }
+.join-form p { margin: 1.1rem 0 .9rem; }
+.join-section { border: 0; border-top: 1px solid var(--c-e5edf1); margin: 1.5rem 0 0; min-width: 0; padding: 1.25rem 0 0; }
+.join-section legend { color: var(--c-1a3440); float: left; font-size: 1.1rem; font-weight: 700; margin-bottom: .45rem; padding: 0; width: 100%; }
+.join-section legend + * { clear: both; }
+.join-section__hint { color: var(--c-5c707a); font-size: .875rem; line-height: 1.5; padding-top: .35rem; }
+.join-consent { border-top: 1px solid var(--c-e5edf1); margin: 1.5rem 0 1.4rem; padding-top: 1.25rem; }
+.join-document { border: 1px solid var(--c-dce7ec); border-radius: .65rem; margin: 0 0 .6rem; }
+.join-document summary { color: var(--c-1a4457); cursor: pointer; font-size: .9rem; font-weight: 700; padding: .75rem .9rem; }
+.join-document summary span { color: var(--c-5c707a); font-weight: 500; }
+.join-document__text { border-top: 1px solid var(--c-e5edf1); color: var(--c-284553); font-size: .85rem; line-height: 1.55; max-height: 18rem; overflow-y: auto; padding: .2rem .9rem; }
+.join-accept { align-items: flex-start; display: flex; gap: .7rem; margin-top: 1rem; }
+.join-accept input { accent-color: var(--c-225369); flex: 0 0 auto; height: 1.15rem; margin: .15rem 0 0; width: 1.15rem; }
+.join-form .join-accept label { color: var(--c-284553); font-size: .875rem; font-weight: 500; line-height: 1.5; margin: 0; }
+.join-section--first { border-top: 0; margin-top: 0; padding-top: 0; }
+/* Step 2: what they confirmed on step 1. */
+.join-summary { background: var(--c-eef7fb); border: 1px solid var(--c-b8dbe4); border-radius: .75rem; display: grid; gap: .55rem; margin: 0 0 .5rem; padding: .9rem 1rem; }
+.join-summary div { display: grid; gap: .1rem; }
+.join-summary dt { color: var(--c-5c707a); font-size: .75rem; font-weight: 700; }
+.join-summary dd { color: var(--c-163341); font-size: .9rem; margin: 0; overflow-wrap: anywhere; }
+.join-back { cursor: pointer; font: inherit; font-weight: 750; }

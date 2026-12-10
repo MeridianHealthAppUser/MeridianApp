@@ -503,6 +503,7 @@ def patient_treatment_context(request, company, patient, *, enrollment_form=None
     from care.parcels import first_shipping_day
 
     from care.billing import patient_summary as billing_summary, prescription_amount
+    from care.manual_payments import pays_manually
 
     from .clinical_forms import make_clinical_context
 
@@ -535,6 +536,8 @@ def patient_treatment_context(request, company, patient, *, enrollment_form=None
         current_plan=current, current_authorization=authorization,
         plan_authorization=current.authorization if current and current.authorization_id else authorization,
         can_enroll=current is None and _eligible_authorizations(company, patient).exists(),
+        # A legacy patient pays the practice directly, as before, until they add a card (care.manual_payments; James, 10 Dec 2026).
+        pays_manually=pays_manually(patient),
         # Written too long ago to start on alone: the doctor confirms it first (care.prescriptions.start_check).
         start_check=start_check(authorization) if current is None and authorization is not None else None,
         ask_context=make_treatment_context(request, company, patient, 'prescription-ask'),

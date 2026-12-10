@@ -1,0 +1,11 @@
+{% extends 'accounts/auth_base.html' %}
+
+{% block title %}{% if expired %}Invite Expired{% else %}Invite Not Found{% endif %} | Meridian Health{% endblock %}
+
+{% block card %}
+      {% comment %}A legacy patient's invite link that has run out or isn't right (care.legacy_invites).{% endcomment %}
+      <p class="eyebrow">Meridian Health App</p>
+      <h1 id="login-title">{% if expired %}This Invite Has Expired{% else %}This Invite Link Isn’t Valid{% endif %}</h1>
+      <p>{% if expired %}Invite links work for {{ days }} days.{% else %}It may have been copied only in part, or a newer invite was sent to a different email.{% endif %} Please email us at <a href="mailto:{{ support_email }}">{{ support_email }}</a> and we’ll send you a new one.</p>
+      <a class="login-secondary" href="{% url 'accounts:login' %}">Already Joined? Sign In</a>
+{% endblock %}

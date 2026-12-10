@@ -1,0 +1,67 @@
+{% extends 'accounts/auth_base.html' %}{% load static %}
+
+{% block title %}Join the App | Meridian Health{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/legacy_join.css' %}?v=20261209b">{% endblock %}
+
+{% block card %}
+      {% comment %}A legacy patient's invite to the app (care.legacy_invites, 9 Dec 2026), in two steps (James): Check Your Details,
+        the details we have from WordPress with anything missing added, then Choose Your Password, with the Terms and
+        Conditions and Privacy Policy to accept. Then they're signed in. Phone-first: most patients open the email on their
+        phone. Step 2 carries step 1's answers as hidden fields; joining checks them all again.{% endcomment %}
+      <p class="eyebrow">Meridian Health App · Step {% if step == 'details' %}1{% else %}2{% endif %} of 2</p>
+      {% if step == 'details' %}
+      <h1 id="login-title">Check Your Details</h1>
+      <p>Hello {{ patient.first_name }}. These are the details we have for you. Check them and add anything that’s missing. Next, you’ll choose a password.</p>
+      {% else %}
+      <h1 id="login-title">Choose Your Password</h1>
+      <p>You’ll sign in with <strong>{{ patient.contact_email }}</strong> and this password.</p>
+      {% endif %}
+      <form class="login-form join-form" method="post" novalidate>
+        {% csrf_token %}
+        {% if step == 'details' %}
+          {% if details_form.non_field_errors %}<ul class="login-errors" role="alert">{% for error in details_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+          <fieldset class="join-section join-section--first">
+            <legend>Your Details</legend>
+            {% for field in details_form %}
+              <p>{{ field.label_tag }}{{ field }}</p>
+              {% if field.errors %}<ul class="login-field-errors" role="alert">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+            {% endfor %}
+          </fieldset>
+          <fieldset class="join-section">
+            <legend>Delivery Address</legend>
+            <p class="join-section__hint">{{ address_hint }}</p>
+            {% if address_form.non_field_errors %}<ul class="login-errors" role="alert">{% for error in address_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+            {% for field in address_form %}
+              <p>{{ field.label_tag }}{{ field }}</p>
+              {% if field.help_text %}<div class="login-hint">{{ field.help_text }}</div>{% endif %}
+              {% if field.errors %}<ul class="login-field-errors" role="alert">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+            {% endfor %}
+          </fieldset>
+          <button class="login-submit" type="submit" name="step" value="details">Continue</button>
+        {% else %}
+          {% for field in details_form %}{{ field.as_hidden }}{% endfor %}{% for field in address_form %}{{ field.as_hidden }}{% endfor %}{{ password_form.notices }}
+          {% if password_form.non_field_errors or password_form.notices.errors %}<ul class="login-errors" role="alert">{% for error in password_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}{% if password_form.notices.errors %}<li>Please go back a step and try again.</li>{% endif %}</ul>{% endif %}
+          <dl class="join-summary" aria-label="Your details">
+            {% for label, value in summary %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+            {% if address_summary %}<div><dt>Delivery address</dt><dd>{{ address_summary }}</dd></div>{% endif %}
+          </dl>
+          <fieldset class="join-section">
+            <legend>Your Password</legend>
+            {% for field in password_form.password_fields %}
+              <p>{{ field.label_tag }}{{ field }}</p>
+              {% if field.errors %}<ul class="login-field-errors" role="alert">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              {% if field.name == 'password1' and field.help_text %}<div class="login-hint">{{ field.help_text|safe }}</div>{% endif %}
+            {% endfor %}
+          </fieldset>
+          <div class="join-consent">
+            {% for document in documents %}<details class="join-document"><summary>Read the {{ document.title }} <span>· Version {{ document.version }}</span></summary><div class="join-document__text" tabindex="0">{{ document.body|linebreaks }}</div></details>{% endfor %}
+            <div class="join-accept">{{ password_form.accept }}<label for="{{ password_form.accept.id_for_label }}">I have read and agree to the Meridian Health Terms and Conditions, and consent to my personal medical information being processed as outlined in the Privacy Policy.</label></div>
+            {% if password_form.accept.errors %}<ul class="login-field-errors" role="alert">{% for error in password_form.accept.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          {# Join first, so Enter in a password box joins rather than going back. #}
+          <button class="login-submit" type="submit" name="step" value="join">Join the App</button>
+          <button class="login-secondary join-back" type="submit" name="step" value="back" formnovalidate>Back to Your Details</button>
+        {% endif %}
+      </form>
+      <p class="login-help">Something wrong you can’t change here, or a question? Email <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>
+{% endblock %}

@@ -23,7 +23,7 @@ class ArchiveExportTests(OperationsPortalFixture):
             strength='1 mg', category='other', price=10, is_active=False)
         self.archived_dose = MedicationDose.objects.create(company=self.company, pen=self.archived_product,
             amount_mg='0.25', price=10, is_active=False)
-        self.archived_plan = StartingPlan.objects.create(company=self.company, medicine=self.archived_product.name,
+        self.archived_plan = StartingPlan.objects.create(company=self.company,
             name='Export plan', then_dose=self.archived_dose, default_weeks=24, is_active=False)
         self.staff = {}
         for kind, role in (('doctors', 'doctor'), ('practice-admins', 'practice_admin')):
@@ -70,7 +70,7 @@ class ArchiveExportTests(OperationsPortalFixture):
         self.assertEqual({row[0] for row in rows[1:]}, {'Products', 'Doses', 'Starting plans'})
         self.assertIn(('Products', str(self.archived_product), 'Other'), rows)
         self.assertIn(('Doses', str(self.archived_dose), str(self.archived_product)), rows)
-        self.assertIn(('Starting plans', 'Export medicine · Export plan', '24 weeks'), rows)
+        self.assertIn(('Starting plans', 'Export plan', '24 weeks'), rows)
         filtered = self.rows(tab='catalogue', record_type='products', q='Export')
         self.assertEqual(filtered[1:], [('Products', str(self.archived_product), 'Other')])
 

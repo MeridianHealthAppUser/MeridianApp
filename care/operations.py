@@ -23,6 +23,7 @@ from practices.models import Company, CompanyMembership, Patient
 from practices.tenancy import require_enabled_company
 
 from .billing import parcel_payment_reason
+from .manual_payments import manual_payment_reason
 from .models import (
     DeliveryAddress, MedicationProduct, PatientEvent, PatientSubscription, PharmacyOrder, PracticeSettings, Shipment,
     ShipmentItem, TreatmentAuthorization,
@@ -222,7 +223,7 @@ def prepare_shipment(*, shipment, actor, request=None):
     company, shipment = _locked_shipment(shipment, actor)
     if shipment.status not in UNDISPATCHED:
         raise ValidationError('Only an undispatched shipment can be prepared.')
-    reason = shipment_hold_reason(shipment)
+    reason = shipment_hold_reason(shipment) or manual_payment_reason(shipment)
     if reason:
         raise ValidationError(reason)
     shipment.status, shipment.hold_reason = Shipment.Status.READY, ''
@@ -248,7 +249,8 @@ def prepare_week(*, company, actor, week_start, shipment_ids=None, request=None)
         drafts = [parcel for parcel in drafts if parcel.pk in selected]
     ready, left = [], []
     for shipment in drafts:
-        if shipment_hold_reason(shipment):
+        # A legacy patient's parcel waiting for a manual payment stays a draft, on Manual Payments (care.manual_payments).
+        if shipment_hold_reason(shipment) or manual_payment_reason(shipment):
             left.append(shipment)
             continue
         shipment.status, shipment.hold_reason = Shipment.Status.READY, ''
@@ -341,9 +343,10 @@ def delivery_problem(shipment):
 
 def lock_reasons(shipment, on_date=None):
     """Everything that stops a parcel being locked for its week: its prescription and care plan, its delivery
-    address and contact number, and payment."""
+    address and contact number, and payment (a legacy patient's manual payment, care.manual_payments, whatever Practice settings say
+    about payment)."""
     return [reason for reason in (shipment_hold_reason(shipment, on_date=on_date), delivery_problem(shipment),
-                                  parcel_payment_reason(shipment)) if reason]
+                                  manual_payment_reason(shipment) or parcel_payment_reason(shipment)) if reason]
 
 
 @transaction.atomic
@@ -430,8 +433,11 @@ def lock_shipping_week(*, company, actor, week_start, request=None):
 def week_order(company, week_start):
     """What to order for a shipping week: the pens in its ready parcels by product, how many of those parcels are
     locked, and the parcels left out because they are drafts or held."""
+    from .manual_payments import without_awaiting_payment
+
     week = (week_start, week_start + timedelta(days=6))
-    shipments = Shipment.objects.filter(company=company, patient__company=company, scheduled_for__range=week)
+    # Legacy patients' parcels waiting for a manual payment aren't on the week's list (care.manual_payments).
+    shipments = without_awaiting_payment(Shipment.objects.filter(company=company, patient__company=company, scheduled_for__range=week), company)
     ready = shipments.filter(status=Shipment.Status.READY)
     totals = ShipmentItem.objects.filter(company=company, shipment__in=ready).values('product').annotate(pens=Sum('quantity'))
     pens = {row['product']: row['pens'] for row in totals}

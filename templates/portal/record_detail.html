@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Clinical Record | {{ company.name }} | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/record_pages.css' %}?v=20261104a"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><script src="{% static 'js/record_timeline.js' %}?v=20261128b" defer></script>{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/record_pages.css' %}?v=20261210a"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><script src="{% static 'js/record_timeline.js' %}?v=20261128b" defer></script>{% endblock %}
 {% block patient_workspace_heading_actions %}
   {% if export_url %}<a class="console-button console-button--quiet" data-no-loader href="{{ export_url }}">Export Clinical Record</a>{% endif %}
 {% endblock %}

@@ -42,9 +42,9 @@ class ArchiveFiltersTests(TestCase):
             amount_mg=Decimal('0.25'), price=100, is_active=False)
         cls.hormone_dose = MedicationDose.objects.create(company=cls.company, pen=cls.hormone,
             amount_mg=Decimal('0.5'), price=200, is_active=False)
-        cls.plan = StartingPlan.objects.create(company=cls.company, medicine='Alpha medicine', name='Gentle start',
+        cls.plan = StartingPlan.objects.create(company=cls.company, name='Gentle start',
             then_dose=cls.dose, is_active=False)
-        cls.hormone_plan = StartingPlan.objects.create(company=cls.company, medicine='Beta hormone',
+        cls.hormone_plan = StartingPlan.objects.create(company=cls.company, name='Hormone start',
             then_dose=cls.hormone_dose, is_active=False)
 
     def query(self, tab='patients', data=None):

@@ -276,7 +276,7 @@ def restore_blockers(company, kind, record):
                 raise ValidationError('Every starting plan step must belong to this practice.')
             if any(dose.pen.company_id != company.pk for dose in [record.then_dose, *(step.dose for step in steps)]):
                 raise ValidationError('Every starting plan product must belong to this practice.')
-            check_plan(company=company, medicine=record.medicine,
+            check_plan(company=company,
                 steps=[(step.dose, step.weeks) for step in steps], then_dose=record.then_dose,
                 default_weeks=record.default_weeks)
         except ValidationError as error:

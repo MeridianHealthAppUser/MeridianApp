@@ -40,12 +40,12 @@ class InventoryCatalogueTests(OperationsPortalFixture):
     def setUpTestData(cls):
         super().setUpTestData()
         cls.catalogue_dose = MedicationDose.objects.create(company=cls.company, pen=cls.product, amount_mg=1, price=100)
-        cls.starting_plan = StartingPlan.objects.create(company=cls.company, medicine=cls.product.name,
+        cls.starting_plan = StartingPlan.objects.create(company=cls.company,
             name='Local catalogue plan', then_dose=cls.catalogue_dose, default_weeks=24)
         StartingPlanStep.objects.create(company=cls.company, plan=cls.starting_plan, dose=cls.catalogue_dose,
                                        position=1, weeks=4)
         cls.beta_dose = MedicationDose.objects.create(company=cls.beta, pen=cls.beta_product, amount_mg=2, price=200)
-        cls.beta_plan = StartingPlan.objects.create(company=cls.beta, medicine=cls.beta_product.name,
+        cls.beta_plan = StartingPlan.objects.create(company=cls.beta,
             name='Private beta starting plan', then_dose=cls.beta_dose, default_weeks=24)
 
     def links(self, response, label):

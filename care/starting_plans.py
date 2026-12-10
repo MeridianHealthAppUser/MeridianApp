@@ -1,7 +1,8 @@
-"""Starting plans: the standard ways to start a main medicine, kept in the Pharmacy catalogue by Super Admins and
-offered by Initiate prescription on the patient record.
+"""Starting plans: the standard ways to start treatment, kept in the Pharmacy catalogue by Super Admins and offered by
+Initiate prescription on the patient record. A plan is known by its name.
 
-A plan is a few steps of one dose for some weeks each, then a last dose until the prescription ends. The doctor picks
+A plan is a few steps of one dose for some weeks each, then a last dose until the prescription ends. Its doses can come
+from different medicines (a smaller dose of one brand, then a bigger dose of another: James, 10 Dec 2026). The doctor picks
 the total weeks, so the last dose fills whatever the steps leave. Initiating saves one prescription (treatment
 authorisation) per step with its own dates, sharing a plan_key: the dispensary can only send each step's dose while
 its step is current, and the clinical log shows the plan once, on the first step.
@@ -33,10 +34,23 @@ MAX_STEPS = 4
 STEP_WEEKS = range(1, 21)
 
 
+def doses_text(doses):
+    """Each dose's words, naming its medicine first and again only where it changes: "Semaglutide 0.25 mg weekly",
+    "0.5 mg weekly", "Tirzepatide 5 mg weekly"."""
+    words, medicine = [], None
+    for dose in doses:
+        words.append(dose.label if dose.medicine == medicine else str(dose))
+        medicine = dose.medicine
+    return words
+
+
 def plan_summary(plan):
-    """"0.25 mg weekly for 4 weeks, then 0.5 mg weekly for 4 weeks, then 1 mg weekly": the plan's own words."""
-    parts = [f'{step.dose.label} for {weeks_text(step.weeks)}' for step in plan.steps.all()]
-    parts.append(plan.then_dose.label)
+    """"Semaglutide 0.25 mg weekly for 4 weeks, then 0.5 mg weekly for 4 weeks, then 1 mg weekly": the plan's own
+    words, naming each medicine where it starts."""
+    steps = list(plan.steps.all())
+    words = doses_text([step.dose for step in steps] + [plan.then_dose])
+    parts = [f'{text} for {weeks_text(step.weeks)}' for text, step in zip(words, steps)]
+    parts.append(words[-1])
     return ', then '.join(parts)
 
 
@@ -63,33 +77,35 @@ def plan_schedule(plan, weeks, today=None):
 
 
 def schedule_text(schedule):
-    """"0.25 mg weekly to 10 Nov 2026, 0.5 mg weekly to 8 Dec 2026, then 1 mg weekly to 30 Mar 2027"."""
-    parts = [f'{dose.label} to {date_format(expires_on, "j M Y")}' for dose, _, expires_on in schedule]
+    """"Semaglutide 0.25 mg weekly to 10 Nov 2026, 0.5 mg weekly to 8 Dec 2026, then 1 mg weekly to 30 Mar 2027"."""
+    words = doses_text([dose for dose, _, _ in schedule])
+    parts = [f'{text} to {date_format(expires_on, "j M Y")}' for text, (_, _, expires_on) in zip(words, schedule)]
     return ', then '.join([', '.join(parts[:-1]), parts[-1]]) if len(parts) > 1 else parts[0]
 
 
 def offered_plans(company):
-    """Active plans whose doses can all still be prescribed, by medicine."""
+    """Active plans whose doses can all still be prescribed, by name."""
     plans = StartingPlan.objects.for_company(company).filter(is_active=True).select_related('then_dose__pen').prefetch_related(
-        'steps__dose__pen').order_by('medicine', 'name', 'pk')
-    return [plan for plan in plans if all(_is_main(dose, plan.medicine) for dose in plan_doses(plan))]
+        'steps__dose__pen').order_by('name', 'pk')
+    return [plan for plan in plans if all(_is_main(dose) for dose in plan_doses(plan))]
 
 
 def published_prices(company):
-    """What treatment costs, for patients before they book: each medicine's first offered starting plan, as
-    [{'medicine', 'rows': [{'when': 'Weeks 1–4', 'dose'}, …, {'when': 'Thereafter', 'dose'}]}]."""
+    """What treatment costs, for patients before they book: the first offered starting plan for each medicine a plan
+    starts on, as [{'medicine', 'rows': [{'when': 'Weeks 1–4', 'dose'}, …, {'when': 'Thereafter', 'dose'}]}]."""
     prices, seen = [], set()
     for plan in offered_plans(company):
-        if plan.medicine in seen:
+        medicine = plan_doses(plan)[0].medicine
+        if medicine in seen:
             continue
-        seen.add(plan.medicine)
+        seen.add(medicine)
         rows, week = [], 1
         for step in plan.steps.all():
             end = week + step.weeks - 1
             rows.append({'when': f'Week {week}' if week == end else f'Weeks {week}–{end}', 'dose': step.dose})
             week = end + 1
         rows.append({'when': 'Thereafter', 'dose': plan.then_dose})
-        prices.append({'medicine': plan.medicine, 'rows': rows})
+        prices.append({'medicine': medicine, 'rows': rows})
     return prices
 
 
@@ -97,21 +113,20 @@ def plan_doses(plan):
     return [step.dose for step in plan.steps.all()] + [plan.then_dose]
 
 
-def _is_main(dose, medicine):
+def _is_main(dose):
+    """A dose a doctor can prescribe as treatment: any medicine's, so one plan can move between brands."""
     pen = dose.pen
-    return (dose.is_prescribable and pen.name == medicine and pen.requires_authorisation
+    return (dose.is_prescribable and pen.requires_authorisation
             and pen.category == MedicationProduct.Category.WEIGHT_MANAGEMENT)
 
 
-def check_plan(*, company, medicine, steps, then_dose, default_weeks):
+def check_plan(*, company, steps, then_dose, default_weeks):
     """steps: [(dose, weeks)] in order. Raises ValidationError with what's wrong, for the catalogue editor."""
-    if not isinstance(medicine, str) or not medicine.strip():
-        raise ValidationError('Choose the medicine this plan starts.')
     if not 1 <= len(steps) <= MAX_STEPS:
         raise ValidationError(f'Add between 1 and {MAX_STEPS} steps before the last dose.')
     for dose, weeks in [*steps, (then_dose, None)]:
-        if dose is None or dose.company_id != company.pk or not _is_main(dose, medicine):
-            raise ValidationError(f'Every dose must be an offered, priced {medicine} dose that needs a prescription.')
+        if dose is None or dose.company_id != company.pk or not _is_main(dose):
+            raise ValidationError('Every dose must be an offered, priced weight-management dose that needs a prescription.')
         if weeks is not None and weeks not in STEP_WEEKS:
             raise ValidationError(f'Each step lasts between {STEP_WEEKS[0]} and {STEP_WEEKS[-1]} weeks.')
     fixed = sum(weeks for _, weeks in steps)
@@ -121,8 +136,7 @@ def check_plan(*, company, medicine, steps, then_dose, default_weeks):
 
 
 @transaction.atomic
-def save_starting_plan(*, company, actor, plan=None, medicine, name, steps, then_dose, default_weeks, is_active,
-                       request=None):
+def save_starting_plan(*, company, actor, plan=None, name, steps, then_dose, default_weeks, is_active, request=None):
     """Create or edit a starting plan. Prescriptions already written from it keep their own steps."""
     from .operations import require_operations_actor
 
@@ -143,9 +157,12 @@ def save_starting_plan(*, company, actor, plan=None, medicine, name, steps, then
     doses = {dose.pk: dose for dose in MedicationDose.objects.filter(company=company, pk__in=dose_ids).select_related('pen')}
     steps = [(doses.get(getattr(dose, 'pk', None)), weeks) for dose, weeks in steps]
     then_dose = doses.get(getattr(then_dose, 'pk', None))
-    check_plan(company=company, medicine=medicine, steps=steps, then_dose=then_dose, default_weeks=default_weeks)
+    name = ' '.join((name or '').split())[:80]
+    if not name:
+        raise ValidationError('Give the plan a name.')
+    check_plan(company=company, steps=steps, then_dose=then_dose, default_weeks=default_weeks)
     plan = plan or StartingPlan(company=company)
-    plan.medicine, plan.name, plan.then_dose = medicine, ' '.join((name or '').split())[:80], then_dose
+    plan.name, plan.then_dose = name, then_dose
     plan.default_weeks, plan.is_active = default_weeks, bool(is_active)
     plan.full_clean()
     created = plan.pk is None
@@ -193,7 +210,7 @@ def initiate_prescription(*, company, patient, actor, current, plan, weeks, reas
         )
         if position == 1:
             step.log_text = (f'{reason.rstrip(".")}. ' if reason else '') + (
-                f'Prescription initiated: {plan.medicine} {plan_summary(plan)}, '
+                f'Prescription initiated: {plan_summary(plan)}, '
                 f'{weeks_text(weeks)} in all, valid to {date_format(schedule[-1][2], "j M Y")}.')
         step.full_clean()
         step.save()

@@ -92,7 +92,8 @@ class EmailLogFilterForm(forms.Form):
     q = forms.CharField(label='Search emails', required=False, max_length=100)
     kind = TickedChoiceField(label='Email', choices=(
         ('journey', 'Journey emails'), ('appointment', 'Appointments'), ('patient_message', 'Messages'),
-        ('payment', 'Billing'), ('welcome', 'Welcome'), ('subscription_winback', 'Win-back'), ('booking_link', 'Booking links')))
+        ('payment', 'Billing'), ('welcome', 'Welcome'), ('subscription_winback', 'Win-back'), ('booking_link', 'Booking links'),
+        ('legacy_invite', 'App invites')))
 
 
 KIND_GROUPS = {

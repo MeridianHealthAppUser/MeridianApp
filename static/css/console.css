@@ -442,6 +442,13 @@
 .console-status--scheduled { background: transparent; border: 1px solid currentColor; color: var(--c-1a4457); padding: calc(.42rem - 1px) calc(.55rem - 1px); }
 .console-status--scheduled { align-items: center; gap: .25rem; }
 .console-status--covering { background: var(--c-e6f3fb); color: var(--c-1d5f86); margin-left: .35rem; }
+/* Legacy patients, brought over from Zoho, and patients without a login to the app (James, 9 Dec 2026). */
+.console-status--legacy { background: var(--c-fbf6ec); box-shadow: inset 0 0 0 1px var(--c-f2e8d7); color: var(--c-6b5217); }
+.console-status--no-access { background: var(--c-eef4f7); color: var(--c-556e7b); }
+/* Before the email of a legacy patient who hasn't joined: Zoho's, not a login (includes/patient_email.html). The Zoho
+   icon, sized to the text it goes with. */
+.zoho-email-tag { display: inline-block; height: 1.35em; margin: -.15em .3rem -.15em 0; vertical-align: middle; width: 1.35em; }
+.patient-workspace-heading p .console-status { margin-left: .45rem; padding: .32rem .5rem; vertical-align: 1px; }
 .console-priority { background: var(--c-fff5df); color: var(--console-amber); }
 
 .console-metrics {
@@ -959,6 +966,12 @@
 .staff-pagination { align-items: center; display: flex; flex-wrap: wrap; gap: .65rem; justify-content: space-between; margin-top: .9rem; }
 .staff-pagination span { color: var(--console-muted); font-size: .72rem; }
 .staff-pagination .console-button { font-size: .7rem; min-height: 2.1rem; padding: .42rem .65rem; }
+/* The shared page buttons (patient_pagination / patient_pager includes) on staff pages, laid out as .staff-pagination;
+   inside a card, with the card's padding and a line above (10 Dec 2026: they sat unstyled against the card's edge).
+   The patient app styles its own in patient_pages.css. */
+.staff-page-content .patient-pagination { align-items: center; display: flex; flex-wrap: wrap; gap: .65rem; justify-content: space-between; margin-top: .9rem; }
+.staff-page-content .patient-pagination > span { color: var(--console-muted); font-size: .72rem; }
+.staff-page-card .patient-pagination { border-top: 1px solid var(--console-soft-line); margin-top: 0; padding: .75rem 1.15rem; }
 
 /* Task list, task labels, and task editor */
 .staff-filter-form--tasks { grid-template-columns: auto repeat(4, minmax(9rem, 1fr)) auto; }

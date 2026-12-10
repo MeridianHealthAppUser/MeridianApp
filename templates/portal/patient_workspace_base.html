@@ -5,7 +5,7 @@
 {% block breadcrumbs %}{% if request.resolver_match.url_name == 'patient-detail' or not page_title %}{% breadcrumbs 'Patient Records & Messages' 'portal:patient-list' patient %}{% else %}{% url 'portal:patient-detail' patient.pk as record_url %}{% breadcrumbs 'Patient Records & Messages' 'portal:patient-list' patient record_url page_title %}{% endif %}{% endblock %}
 {% block page_heading %}
   <header class="patient-workspace-heading">
-    <div><h1>{{ patient }}</h1><p>{{ patient.medical_record_number|default:'Record number pending' }}{% if patient.user %} · {{ patient.user.email }}{% endif %}{% if patient.phone %} · {{ patient.phone }}{% endif %}</p>{% block patient_workspace_heading_details %}{% endblock %}</div>
+    <div><h1>{{ patient }}</h1><p>{{ patient.medical_record_number|default:'Record number pending' }}{% if patient.email %} · {% include 'portal/includes/patient_email.html' with patient=patient %}{% endif %}{% if patient.phone %} · {{ patient.phone }}{% endif %}{% include 'portal/includes/patient_access_pills.html' %}</p>{% block patient_workspace_heading_details %}{% endblock %}</div>
     <div class="patient-workspace-actions">{% block patient_workspace_heading_actions %}{% endblock %}</div>
   </header>
   {% if record_cover_appointment %}<p class="patient-workspace-notice patient-workspace-notice--read-only" role="note">You’re covering {{ patient.first_name }}’s appointment on {{ record_cover_appointment.starts_at|date:"j M" }}, so you can read this record and write notes, but not change anything else. {% if patient.assigned_doctor %}{{ patient.assigned_doctor.full_name }} is {{ patient.first_name }}’s clinician.{% endif %}</p>{% endif %}

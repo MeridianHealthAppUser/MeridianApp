@@ -11,7 +11,7 @@
         {% for note in conversation_notes.entries %}
           <li class="conversation-notes__note">
             <div class="conversation-notes__head">
-              <p class="conversation-notes__meta"><strong>{{ note.label }}</strong> &middot; <time datetime="{{ note.at|date:'c' }}">{{ note.at|date:'j M Y, H:i' }}</time>{% if note.by %} &middot; {{ note.by }}{% endif %}</p>
+              <p class="conversation-notes__meta"><strong>{{ note.label }}</strong> &middot; <time datetime="{{ note.at|date:'c' }}">{% if note.legacy %}{{ note.at|date:'j M Y' }}{% else %}{{ note.at|date:'j M Y, H:i' }}{% endif %}</time>{% if note.by %} &middot; {{ note.by }}{% endif %}</p>
               {% if note.private %}<span class="console-status note-private" title="Only visible to you">Private</span>{% endif %}
             </div>
             <p class="conversation-notes__text">{{ note.text|default:'No summary recorded.'|linebreaksbr }}</p>

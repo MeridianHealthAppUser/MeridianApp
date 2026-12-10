@@ -294,9 +294,14 @@ class StaffMenuTests(TestCase):
         self.login('practice_admin')
         tabs = {
             # Patient Orders is on their Messages page now (James, 26 Nov 2026: test_patient_orders_are_a_records_tab).
-            'Shipping': [('ops-shipping', 'Weekly Shipping'), ('ops-history', 'Dispatch History'), ('ops-billing', 'Billing')],
+            # Manual Payments: legacy patients' parcels wait there until Jackie confirms their payment (Dr Czech, 10 Dec 2026).
+            'Shipping': [('ops-shipping', 'Weekly Shipping'), ('ops-manual-payments', 'Manual Payments'),
+                         ('ops-history', 'Dispatch History'), ('ops-billing', 'Billing')],
             # Data requests is a Super Admin's tab only (Dr Czech, 4 Nov 2026).
-            'Leads and Dropouts': [('staff-leads', 'Leads'), ('dropouts', 'Dropouts'), ('email-log', 'Emails')],
+            # Legacy Patients: everyone from Zoho and their invites to the app, which Jackie sends (9 Dec 2026).
+            'Leads and Dropouts': [('staff-leads', 'Leads'), ('dropouts', 'Dropouts'), ('cancelled-subscriptions', 'Cancelled and Paused'),
+                                   ('legacy-patients', 'Legacy Patients'),
+                                   ('email-log', 'Emails')],
         }
         for group, pages in tabs.items():
             for name, label in pages:
@@ -309,13 +314,15 @@ class StaffMenuTests(TestCase):
                     self.assertEqual(re.findall(r'<a href="[^"]+"[^>]*>([^<]+)', nav), [tab for _, tab in pages])
                     self.assertIn(f'<a href="{reverse(f"portal:{name}")}" class="is-active" aria-current="page">{label}', nav)
                     # Each tab's table has its search at the top right with the Filters menu before it, except
-                    # Dispatch History, which opens on a week: its search only, the week being the dates; and Leads,
-                    # which is the Please Call list (its search is on Full Lead History).
-                    if name == 'staff-leads':
+                    # Dispatch History, which opens on a week: its search only, the week being the dates (Manual Payments
+                    # too, one short list of patients waiting); Leads,
+                    # which is the Please Call list (its search is on Full Lead History); and Dropouts, whose search
+                    # and filters went with the cancelled and paused subscriptions to their own tab (10 Dec 2026).
+                    if name in ('staff-leads', 'dropouts'):
                         continue
                     self.assertContains(response, 'class="staff-list-tools"')
                     self.assertContains(response, 'data-conversation-search')
-                    if name != 'ops-history':
+                    if name not in ('ops-history', 'ops-manual-payments'):
                         self.assertTrue(response.context['filter_menu']['sections'])
                     self.assertNotContains(response, 'Apply Filters')
                     # The menu entry stays current on every tab.

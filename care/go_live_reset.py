@@ -48,7 +48,7 @@ REMOVED = {
         'care.helprequest', 'care.administrativefollowup', 'care.patientcommunicationpreference', 'care.deliveryaddress',
         'care.clinicianassignment', 'care.patientevent', 'care.patientdatarequest', 'care.patientdatarequestreply',
         'care.patientmedicalprofile', 'care.patientmedicalprofilerevision', 'care.patientclinicalsummary',
-        'care.patientsummaryedit', 'care.weightentry',
+        'care.patientsummaryedit', 'care.weightentry', 'care.legacyrecord',
     ),
     'Prescriptions and clinical records': (
         'care.treatmentauthorization', 'care.authorizationreviewreminder', 'care.clinicalencounter', 'care.clinicalnote',

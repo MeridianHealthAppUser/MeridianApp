@@ -1,0 +1,7 @@
+{% extends 'emails/base.html' %}{% block content %}
+        <p style="margin:0 0 16px;">Hello{% if greeting %} {{ greeting }}{% endif %},</p>
+        <p style="margin:0 0 16px;">Meridian Health has a new patient app, and we’d like you to join it. In the app you can see your treatment, message your doctor, book appointments and follow your parcels.</p>
+        <p style="margin:0 0 16px;">Your details from our records are already in it. Check them, add anything that’s missing, choose a password and accept our Terms and Conditions and Privacy Policy, and you’re in.</p>
+        {% include 'emails/button.html' with label='Join the App' %}
+        <p style="margin:0 0 16px;">This link is just for you and works for {{ days }} days. If it runs out, or you have a question, email us at <a href="mailto:{{ support_email }}" style="color:#225369;">{{ support_email }}</a>.</p>
+{% endblock %}

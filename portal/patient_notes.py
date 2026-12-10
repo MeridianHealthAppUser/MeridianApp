@@ -10,13 +10,17 @@ from types import SimpleNamespace
 from django.db.models import Prefetch, Q
 from django.urls import reverse
 
+from care.legacy_import import LEGACY_AUTHOR, TAG as LEGACY_TAG
 from care.models import ClinicalEncounter, ClinicalNote, RecordTag
 
 
 def note_entry(note):
     """A general note, labelled by its type. It stays the note itself, so its tags can be edited."""
     note.kind, note.anchor, note.label, note.at = 'note', f'note-{note.pk}', note.get_note_type_display(), note.created_at
-    note.by = note.author.full_name if note.author_id else ''
+    # Brought over from Zoho (care.legacy_import): tagged Legacy, with no author in the app. Zoho gave only the day, so
+    # its time isn't shown.
+    note.legacy = not note.author_id and any(tag.name.casefold() == LEGACY_TAG.casefold() for tag in note.tags.all())
+    note.by = note.author.full_name if note.author_id else LEGACY_AUTHOR if note.legacy else ''
     note.text, note.private, note.url = note.body, note.is_private, ''
     return note
 
@@ -25,7 +29,7 @@ def consult_entry(encounter):
     return SimpleNamespace(
         pk=None, kind='consult', anchor=f'consult-{encounter.pk}', label='Consult note', at=encounter.occurred_at,
         by=(encounter.signed_by or encounter.clinician).full_name, text=encounter.clinical_summary, private=False,
-        url=reverse('portal:clinical-consultation-detail', args=[encounter.pk]), tags_form=None,
+        url=reverse('portal:clinical-consultation-detail', args=[encounter.pk]), tags_form=None, legacy=False,
     )
 
 

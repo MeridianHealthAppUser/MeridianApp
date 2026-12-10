@@ -5,7 +5,7 @@ def archive_record_name(kind, record):
     if kind in ('doctors', 'practice-admins'):
         return record.user.full_name
     if kind == 'plans':
-        return f'{record.medicine} · {record.name}' if record.name else record.medicine
+        return record.name
     return str(record)
 
 

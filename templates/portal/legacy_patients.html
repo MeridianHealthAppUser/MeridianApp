@@ -1,0 +1,44 @@
+{% extends 'portal/staff_page_base.html' %}{% load static workspace_ui %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/backoffice.css' %}?v=20261210a"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script><link rel="stylesheet" href="{% static 'css/dialogs.css' %}?v=20261206a"><script src="{% static 'js/dialogs.js' %}?v=20261206a" defer></script><link rel="stylesheet" href="{% static 'css/legacy_invites.css' %}?v=20261210a"><script src="{% static 'js/legacy_patients.js' %}?v=20261209b" defer></script>{% endblock %}
+{% block breadcrumbs %}{% breadcrumbs 'Leads and dropouts' %}{% endblock %}
+{% block page_heading %}<header class="staff-page-header"><div><h1>Leads and Dropouts</h1><p>Patients from the practice’s records before the app (Zoho), and their invites to the app.</p></div></header>{% page_tabs %}{% endblock %}
+{% block page_content %}<div class="backoffice legacy-patients">
+  {% comment %}Everyone brought over from Zoho (care.legacy_import) and their invite to the app (care.legacy_invites, 9 Dec 2026),
+    for Super Admins and practice administrators. Send Invite on a row, or tick rows and Send Invites to Selected.{% endcomment %}
+  <section class="staff-page-card staff-page-card--list" aria-labelledby="legacy-list-heading">
+    <header class="staff-page-card__header staff-list-header"><div><h2 id="legacy-list-heading">Legacy Patients</h2><p>Invite them to the app: they check their details, add what’s missing, choose a password and accept the Terms and Conditions and Privacy Policy. Blood test forms reach them once they’ve joined.</p><p class="legacy-patients__totals">{% for status, label in status_labels.items %}<span>{{ label }} <strong>{% for key, value in totals.items %}{% if key == status %}{{ value }}{% endif %}{% endfor %}</strong></span>{% endfor %}</p></div>{% include 'portal/includes/list_tools.html' with search_label='Search legacy patients' %}</header>
+    <div data-search-region="list">{% if filter_form.errors %}<div class="staff-filter-error" role="alert">Correct the filters to view legacy patients.</div>{% else %}
+      {% if can_invite %}<div class="legacy-patients__bulk" data-legacy-bulk><span data-legacy-selected>None ticked</span><button class="console-button console-button--primary" type="button" data-modal-open="legacy-bulk-confirm" aria-haspopup="dialog" data-legacy-bulk-button disabled>Send Invites to Selected</button></div>{% endif %}
+      <div class="backoffice-table-wrap"><table class="staff-phone-cards legacy-patients__table">
+        <thead><tr>{% if can_invite %}<th scope="col" class="legacy-patients__tick"><input type="checkbox" aria-label="Tick everyone on this page who hasn’t joined" data-legacy-tick-all></th>{% endif %}<th scope="col">Patient</th><th scope="col">Legacy stage</th><th scope="col">Email</th><th scope="col">Prescribing doctor</th><th scope="col">App access</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>{% for record in page_obj %}<tr>
+          {% if can_invite %}<td class="legacy-patients__tick" data-label="Invite">{% if record.can_send_invite %}<input type="checkbox" name="patients" value="{{ record.patient_id }}" form="legacy-bulk" aria-label="Invite {{ record.patient }}" data-legacy-tick>{% endif %}</td>{% endif %}
+          <td data-label="Patient">{% if opens_records %}<a class="legacy-patients__name" href="{% url 'portal:patient-detail' record.patient_id %}"><strong>{{ record.patient }}</strong></a>{% else %}<strong>{{ record.patient }}</strong>{% endif %}<small>{{ record.legacy_ref }}</small></td>
+          <td data-label="Legacy stage">{{ record.get_stage_display }}</td>
+          <td data-label="Email" class="legacy-patients__email">{{ record.patient.email|default:'No email' }}{% if record.can_send_invite and record.invite_problem %}<small class="legacy-patients__problem">{{ record.invite_problem }}</small>{% endif %}</td>
+          <td data-label="Prescribing doctor">{{ record.patient.assigned_doctor.titled_name|default:'Unassigned' }}</td>
+          <td data-label="App access" class="legacy-patients__access">{% include 'portal/includes/legacy_invite_status.html' %}</td>
+          <td data-label="Actions"><div class="backoffice-actions">{% if record.can_send_invite %}<button class="console-button console-button--secondary" type="button" data-modal-open="invite-{{ record.patient_id }}" aria-haspopup="dialog">{% if record.invited_at %}Resend Invite{% else %}Send Invite{% endif %}<span class="sr-only"> to {{ record.patient }}</span></button>{% endif %}</div></td>
+        </tr>{% empty %}<tr><td colspan="{% if can_invite %}7{% else %}6{% endif %}">No legacy patients match. They’re brought over from Zoho with <code>manage.py import_legacy_patients</code>.</td></tr>{% endfor %}</tbody>
+      </table></div>{% endif %}</div>
+  </section>
+  <div data-search-region="pages">{% if page_obj.has_other_pages %}
+    <nav class="staff-pagination" aria-label="Legacy patient pages">
+      {% if page_obj.has_previous %}<a class="console-button console-button--quiet" href="?{{ pagination_query }}{% if pagination_query %}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+      <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a class="console-button console-button--quiet" href="?{{ pagination_query }}{% if pagination_query %}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+    </nav>
+  {% endif %}</div>
+
+  {% if can_invite %}
+    <form id="legacy-bulk" method="post" action="{% url 'portal:legacy-invites-send' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ here }}"></form>
+    <dialog class="app-dialog" id="legacy-bulk-confirm" aria-labelledby="legacy-bulk-confirm-title">
+      <div class="app-dialog__body">
+        <h2 id="legacy-bulk-confirm-title">Send Invites to Selected</h2>
+        <p class="app-dialog__sub">Each ticked patient is emailed a link to join the app, at the email shown for them. Anyone whose email can’t be used is listed afterwards and not sent one. Each link works for {{ invite_days }} days.</p>
+        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit" form="legacy-bulk" data-legacy-bulk-submit>Send Invites</button></div>
+      </div>
+    </dialog>
+    {% for record in page_obj %}{% if record.can_send_invite %}{% include 'portal/includes/legacy_invite_dialog.html' with next=here %}{% endif %}{% endfor %}
+  {% endif %}
+</div>{% endblock %}

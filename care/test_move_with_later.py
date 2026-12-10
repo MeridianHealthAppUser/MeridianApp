@@ -178,7 +178,7 @@ class MoveWithLaterPlanTests(BillingFixture):
             MedicationDose.objects.create(company=self.company, pen=MedicationProduct.objects.create(strength=f'{mg} mg', **pen),
                                           amount_mg=mg, price='1995')
             for mg in ('0.25', '0.5', '1'))
-        plan = StartingPlan.objects.create(company=self.company, medicine='Semaglutide', then_dose=one, default_weeks=24)
+        plan = StartingPlan.objects.create(company=self.company, name='Semaglutide', then_dose=one, default_weeks=24)
         StartingPlanStep.objects.create(company=self.company, plan=plan, position=1, dose=quarter, weeks=4)
         StartingPlanStep.objects.create(company=self.company, plan=plan, position=2, dose=half, weeks=4)
         first = initiate_prescription(company=self.company, patient=self.patient, actor=self.doctor, current=self.auth,

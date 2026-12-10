@@ -11,6 +11,10 @@ from practices.models import CompanyMembership
 from practices.tenancy import multi_practice_enabled, scope_queryset
 from .staff_forms import PatientDirectoryFilterForm
 
+# Patient Records' Patients filter (James, 9 Dec 2026): new patients signed up in the app; legacy ones came over from
+# Zoho, with or without a login since; No App Access is anyone without a login.
+PATIENT_GROUPS = (('', 'All patients'), ('new', 'New'), ('legacy', 'Legacy'), ('no_access', 'No App Access'))
+
 
 RECORD_PURPOSES = (
     ('direct_care', 'Direct care of this patient'),
@@ -63,6 +67,8 @@ class ScopedPatientDirectoryFilterForm(PatientDirectoryFilterForm):
     scope = forms.ChoiceField(label='Practice scope', choices=(
         ('current', 'This practice'), ('all', 'All my active practices'),
     ))
+    # Legacy patients came over from Zoho (the WordPress site) without a login (James, 9 Dec 2026).
+    group = forms.ChoiceField(label='Patients', required=False, choices=PATIENT_GROUPS)
 
     def __init__(self, *args, company, companies, **kwargs):
         super().__init__(*args, company=company, **kwargs)

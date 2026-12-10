@@ -1,0 +1,23 @@
+{% comment %}Legacy Record (James, 9 Dec 2026): what Zoho, the practice's records before the app, said about a legacy patient that has no other place in the record. Staff only: the patient never sees it. Their consult notes, background and lab results are in the log, tagged Legacy.{% endcomment %}
+<section class="staff-page-card record-card record-legacy" id="record-legacy" aria-labelledby="record-legacy-heading">
+  <header class="record-card__header">
+    <h2 class="record-card__eyebrow" id="record-legacy-heading">Legacy Record</h2>
+    <span class="record-card__header-side"><span class="record-card__hint">From Zoho, before the app · staff only</span></span>
+  </header>
+  <dl class="record-rows record-rows--legacy">
+    {% with record=legacy_record %}<div><dt>App access<span>invite to the app</span></dt><dd class="record-legacy__access">{% include 'portal/includes/legacy_invite_status.html' %}{% if record.can_send_invite %}<button class="console-button console-button--secondary record-legacy__invite" type="button" data-modal-open="invite-{{ record.patient_id }}" aria-haspopup="dialog">{% if record.invited_at %}Resend Invite{% else %}Send Invite{% endif %}</button>{% endif %}</dd></div>{% endwith %}
+    <div><dt>Legacy ref</dt><dd>{{ legacy_record.legacy_ref }}</dd></div>
+    <div><dt>Legacy stage</dt><dd>{{ legacy_record.get_stage_display }}</dd></div>
+    <div><dt>Meds from us?</dt><dd>{{ legacy_record.meds_from_us|default:'Not recorded' }}</dd></div>
+    <div><dt>Consults in Zoho</dt><dd>{% if legacy_record.consult_entries %}{{ legacy_record.consult_entries }}{% if legacy_record.first_consult_on %} · {{ legacy_record.first_consult_on|date:'j M Y' }}{% if legacy_record.last_consult_on and legacy_record.last_consult_on != legacy_record.first_consult_on %} to {{ legacy_record.last_consult_on|date:'j M Y' }}{% endif %}{% endif %}{% else %}None{% endif %}</dd></div>
+    <div><dt>Clinicians<span>initials in Zoho</span></dt><dd>{{ legacy_record.clinicians|default:'Not recorded' }}</dd></div>
+    <div><dt>Heard about us</dt><dd>{{ legacy_record.heard_from|default:'Not recorded' }}</dd></div>
+    <div><dt>Sex</dt><dd>{{ legacy_record.sex|default:'Not recorded' }}</dd></div>
+    {% if legacy_record.other_numbers %}<div><dt>Other numbers</dt><dd>{{ legacy_record.other_numbers }}</dd></div>{% endif %}
+    {% if legacy_record.address_as_entered %}<div><dt>Address in Zoho<span>{{ legacy_record.address_check }}</span></dt><dd class="record-legacy__text">{{ legacy_record.address_as_entered|linebreaksbr }}</dd></div>{% endif %}
+    {% if legacy_record.alternate_address %}<div><dt>Alternate address</dt><dd class="record-legacy__text">{{ legacy_record.alternate_address|linebreaksbr }}</dd></div>{% endif %}
+    {% if legacy_record.flags %}<div><dt>Flags</dt><dd>{{ legacy_record.flags }}</dd></div>{% endif %}
+    <div><dt>Zoho rows</dt><dd>{{ legacy_record.zoho_rows|default:'Not recorded' }}</dd></div>
+  </dl>
+</section>
+{% if legacy_record.can_send_invite %}{% include 'portal/includes/legacy_invite_dialog.html' with record=legacy_record next=request.get_full_path %}{% endif %}

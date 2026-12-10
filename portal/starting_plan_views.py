@@ -1,5 +1,6 @@
-"""Starting plans in the Pharmacy catalogue: the standard ways to start a main medicine that Start Dosage Plan
-offers on the patient record. Super Admins add and change them; practice administrators can read them."""
+"""Starting plans in the Pharmacy catalogue: the standard ways to start treatment that Start Dosage Plan offers on the
+patient record. Super Admins add and change them; practice administrators can read them. A plan is known by its name,
+and its steps can be doses of different medicines."""
 
 from django import forms
 from django.contrib import messages
@@ -18,9 +19,8 @@ from .workflow_context import validate_workflow_context
 
 
 class StartingPlanForm(forms.Form):
-    medicine = forms.ChoiceField(label='Medicine')
-    name = forms.CharField(label='Name (optional)', max_length=80, required=False,
-                           help_text='Shown above the plan in Start Dosage Plan, e.g. “Standard start”.')
+    name = forms.CharField(label='Name', max_length=80,
+                           help_text='Shown in the catalogue and in Start Dosage Plan, e.g. “Semaglutide standard start”.')
     then_dose = forms.ChoiceField(label='Then', help_text='The dose the plan settles on, until the prescription ends.')
     default_weeks = forms.TypedChoiceField(label='Usual length of the prescription', coerce=int,
                                            choices=[(weeks, weeks_text(weeks)) for weeks in WEEK_CHOICES],
@@ -33,14 +33,13 @@ class StartingPlanForm(forms.Form):
             self.fields['is_active'].disabled = True
             self.initial['is_active'] = plan.is_active
             self.fields['is_active'].help_text = 'Use Archive starting plan or Restore starting plan above to confirm a status change.'
-        # The doses a doctor can prescribe, lowest first by medicine.
+        # The doses a doctor can prescribe, lowest first by medicine. Any step can be any medicine's dose.
         doses = sorted(main_doses(company), key=lambda dose: (dose.medicine, dose.amount_mg, dose.frequency, dose.pk))
         self.doses = {str(dose.pk): dose for dose in doses}
         grouped = {}
         for dose in doses:
             grouped.setdefault(dose.medicine, []).append((str(dose.pk), str(dose)))
         choices = list(grouped.items())
-        self.fields['medicine'].choices = [(name, name) for name in grouped]
         self.fields['then_dose'].choices = [('', 'Choose a dose'), *choices]
         weeks = [('', 'Weeks'), *((weeks, weeks_text(weeks)) for weeks in STEP_WEEKS)]
         for position in range(1, MAX_STEPS + 1):
@@ -83,7 +82,7 @@ class StartingPlanEditorView(OperationsView):
         plan = self.plan(pk)
         initial = {'default_weeks': 24, 'is_active': True}
         if plan:
-            initial = {'medicine': plan.medicine, 'name': plan.name, 'then_dose': str(plan.then_dose_id),
+            initial = {'name': plan.name, 'then_dose': str(plan.then_dose_id),
                        'default_weeks': plan.default_weeks, 'is_active': plan.is_active}
             for step in plan.steps.all():
                 initial[f'step_{step.position}_dose'] = str(step.dose_id)
@@ -100,8 +99,8 @@ class StartingPlanEditorView(OperationsView):
             validate_workflow_context(request, self.company, 'catalogue-starting-plan', plan)
             if form.is_valid():
                 data = form.cleaned_data
-                saved = save_starting_plan(company=self.company, actor=request.user, plan=plan, medicine=data['medicine'],
-                                           name=data['name'], steps=data['steps'], then_dose=data['then'],
+                saved = save_starting_plan(company=self.company, actor=request.user, plan=plan, name=data['name'],
+                                           steps=data['steps'], then_dose=data['then'],
                                            default_weeks=data['default_weeks'], is_active=data['is_active'], request=request)
                 messages.success(request, 'Starting plan saved. Prescriptions already written from it keep their own steps.')
                 return redirect('portal:ops-starting-plan-detail', pk=saved.pk)

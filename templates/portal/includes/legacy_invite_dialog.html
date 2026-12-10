@@ -1,0 +1,13 @@
+{% comment %}Send Invite for one legacy patient (care.legacy_invites): the email it goes to, correctable here and then saved on
+  their record. From the Legacy Patients tab and the record's Legacy Record card. Needs record (with_invites) and next.{% endcomment %}<dialog class="app-dialog" id="invite-{{ record.patient_id }}" aria-labelledby="invite-{{ record.patient_id }}-title">
+  <div class="app-dialog__body">
+    <h2 id="invite-{{ record.patient_id }}-title">{% if record.invited_at %}Send Invite Again{% else %}Send Invite{% endif %}</h2>
+    <p class="app-dialog__sub">{{ record.patient }} is emailed a link to join the app. They check their details, add what’s missing, choose a password and accept the Terms and Conditions and Privacy Policy. The link works for {{ invite_days|default:14 }} days.</p>
+    {% if record.invite_status == 'invited' %}<p class="legacy-invite-note">Their last invite went on {{ record.invited_at|date:'j M Y' }}{% if record.invited_by %} from {{ record.invited_by.full_name|default:record.invited_by.email }}{% endif %} and works until {{ record.link_valid_until|date:'j M Y' }}. Sending again emails a new link; the earlier one still works.</p>{% elif record.invite_status == 'email_failed' %}<p class="legacy-invite-problem">Their last invite, on {{ record.invited_at|date:'j M Y' }}, couldn’t be emailed. Check the email address, then send it again.</p>{% elif record.invite_status == 'expired' %}<p class="legacy-invite-note">Their last invite, on {{ record.invited_at|date:'j M Y' }}, has run out.</p>{% endif %}
+    <form class="console-form app-dialog__form" method="post" action="{% url 'portal:legacy-invite-send' record.patient_id %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ record.invite_context }}"><input type="hidden" name="next" value="{{ next }}">
+      <div class="console-form__field"><label for="invite-{{ record.patient_id }}-email">Email</label><input id="invite-{{ record.patient_id }}-email" type="email" name="email" value="{{ record.patient.contact_email }}" maxlength="254" required autocomplete="off" spellcheck="false"><small>Their login’s email once they join. Correct it here if it’s wrong: it’s saved on their record.</small></div>
+      {% if record.invite_problem %}<p class="legacy-invite-problem" role="alert">{{ record.invite_problem }}</p>{% endif %}
+      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit">Send Invite</button></div>
+    </form>
+  </div>
+</dialog>

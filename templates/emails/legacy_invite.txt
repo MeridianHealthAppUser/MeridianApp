@@ -1,0 +1,8 @@
+{% extends 'emails/base.txt' %}{% block content %}Hello{% if greeting %} {{ greeting }}{% endif %},
+
+Meridian Health has a new patient app, and we’d like you to join it. In the app you can see your treatment, message your doctor, book appointments and follow your parcels.
+
+Your details from our records are already in it. Check them, add anything that’s missing, choose a password and accept our Terms and Conditions and Privacy Policy, and you’re in:
+{{ url }}
+
+This link is just for you and works for {{ days }} days. If it runs out, or you have a question, email us at {{ support_email }}.{% endblock %}

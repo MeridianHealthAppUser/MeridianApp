@@ -205,6 +205,13 @@ class Patient(CompanyScopedModel):
     )
     medical_record_number = models.CharField(max_length=64, blank=True)
     is_active = models.BooleanField(default=True)
+    # Brought over from the practice's records from before the app (Zoho, behind the WordPress site) with
+    # `manage.py import_legacy_patients`, rather than signed up through the screening (James and Dr Czech, 9 Dec 2026).
+    # It stays set once they have a login: Insights tells new and legacy patients apart by it.
+    is_legacy = models.BooleanField('Legacy patient', default=False)
+    # Where a patient without a login is written to, such as their invite to the app; once they have a login its email
+    # is used. Not unique: some legacy patients share an email with a partner or a parent.
+    contact_email = models.EmailField('Contact email', blank=True)
 
     class Meta:
         constraints = [
@@ -231,6 +238,16 @@ class Patient(CompanyScopedModel):
 
     def __str__(self):
         return f'{self.first_name} {self.last_name}'
+
+    @property
+    def email(self):
+        """Their login's email, or the contact email of a patient without a login."""
+        return self.user.email if self.user_id else self.contact_email
+
+    @property
+    def has_app_access(self):
+        """They have a login to the patient app. Legacy patients are brought over without one ("No App Access")."""
+        return self.user_id is not None
 
     def clean(self):
         super().clean()

@@ -1,0 +1,29 @@
+/* Legacy patients' invites to the app (care.legacy_invites, 9 Dec 2026): the Legacy Patients tab, the Send Invite
+   dialog and the invite status, also on the record's Legacy Record card. */
+.legacy-invite-status--invited { background: var(--c-e3f4fb); color: var(--c-173d4d); }
+.legacy-invite-status--expired { background: var(--c-fff4df); color: var(--c-916111); }
+.legacy-invite-status--email_failed { background: var(--c-fcedeb); color: var(--c-aa4d47); }
+.legacy-invite-status--joined { background: var(--c-e8f5ed); color: var(--c-288254); }
+.legacy-invite-status + small { color: var(--c-556e7b); display: block; font-size: .78rem; margin-top: .3rem; }
+.legacy-invite-note { background: var(--c-eef4f7); border-radius: .6rem; color: var(--c-4d6c7b); font-size: .85rem; line-height: 1.5; margin: 0 0 1rem; padding: .65rem .8rem; }
+.legacy-invite-problem { background: var(--c-fcedeb); border-radius: .6rem; color: var(--c-aa4d47); font-size: .85rem; line-height: 1.5; margin: 0 0 1rem; padding: .65rem .8rem; }
+
+.legacy-patients__totals { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin-top: .6rem; }
+.legacy-patients__totals span { color: var(--c-556e7b); font-size: .82rem; }
+.legacy-patients__totals strong { color: var(--c-1a3440); margin-left: .25rem; }
+.legacy-patients__bulk { align-items: center; border-bottom: 1px solid var(--console-soft-line, var(--c-e5edf1)); display: flex; flex-wrap: wrap; gap: .6rem 1rem; justify-content: flex-end; padding: .6rem 1.25rem; }
+.legacy-patients__bulk span { color: var(--c-556e7b); font-size: .85rem; }
+.legacy-patients__tick { width: 2.75rem; }
+.legacy-patients__tick input { accent-color: var(--c-225369); cursor: pointer; height: 1.05rem; margin: 0; width: 1.05rem; }
+.legacy-patients__name { color: inherit; text-decoration: none; }
+.legacy-patients__name:hover strong { text-decoration: underline; }
+.legacy-patients__email { overflow-wrap: anywhere; }
+.legacy-patients .legacy-patients__problem { color: var(--c-aa4d47); }
+
+/* On the record's Legacy Record card. */
+.record-legacy__access { align-items: center; display: flex; flex-wrap: wrap; gap: .35rem .6rem; }
+.record-legacy__access .legacy-invite-status + small { display: inline; margin: 0; }
+.record-legacy__invite { margin-left: auto; }
+.legacy-patients td small { color: var(--c-556e7b); display: block; font-size: .78rem; line-height: 1.45; margin-top: .2rem; }
+.legacy-patients .legacy-invite-status { white-space: nowrap; }
+.legacy-patients .backoffice-actions .console-button { white-space: nowrap; }

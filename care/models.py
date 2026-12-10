@@ -606,18 +606,18 @@ class TreatmentAuthorization(PatientCompanyScopedModel):
 
 
 class StartingPlan(CompanyScopedModel):
-    """A standard way to start a main medicine, offered by Initiate prescription and kept in the Pharmacy catalogue
-    by Super Admins: steps of one dose for some weeks each, then a last dose until the prescription ends."""
+    """A standard way to start treatment, offered by Initiate prescription and kept in the Pharmacy catalogue by Super
+    Admins: steps of one dose for some weeks each, then a last dose until the prescription ends. The doses can be of
+    different medicines, so a plan is known by its name (care.starting_plans)."""
 
-    medicine = models.CharField(max_length=255)
-    name = models.CharField(max_length=80, blank=True)
+    name = models.CharField(max_length=80)
     then_dose = models.ForeignKey(MedicationDose, on_delete=models.PROTECT, related_name='starting_plans_ending')
     # The doctor picks the prescription's total weeks; this is the choice the dialog starts on.
     default_weeks = models.PositiveSmallIntegerField(default=24)
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        ordering = ('medicine', 'name', 'pk')
+        ordering = ('name', 'pk')
 
 
 class StartingPlanStep(CompanyScopedModel):
@@ -2022,6 +2022,50 @@ class PatientClinicalSummary(PatientCompanyScopedModel):
             raise ValidationError({'goal_weight_kg': 'Give a goal weight between 40 and 250 kg.'})
         if self.height_cm is not None and not 80 <= self.height_cm <= 260:
             raise ValidationError({'height_cm': 'Give a height between 80 and 260 cm.'})
+
+
+class LegacyRecord(PatientCompanyScopedModel):
+    """What the practice's records from before the app (Zoho, behind the WordPress site) say about a legacy patient that
+    has no other place in the app: the staff-only Legacy Record card on the record's Overview. Written once, by
+    `manage.py import_legacy_patients` from the cleaned workbook (James, 9 Dec 2026); the patient never sees it. Their
+    consult notes, background and lab results are clinical notes tagged Legacy."""
+
+    class Stage(models.TextChoices):
+        ON_MEDICATION = 'on_medication', 'On medication'
+        STOPPED = 'stopped', 'Stopped or lost contact'
+        CONSULTED_ELSEWHERE = 'consulted_elsewhere', 'Consulted, not on our medication'
+        CONSULTED = 'consulted', 'Consulted'
+        ENQUIRY = 'enquiry', 'Enquiry only'
+
+    patient = models.OneToOneField(Patient, on_delete=models.PROTECT, related_name='legacy_record')
+    legacy_ref = models.CharField('Legacy ref', max_length=20)
+    stage = models.CharField('Legacy stage', max_length=24, choices=Stage.choices)
+    meds_from_us = models.CharField('Meds from us?', max_length=20, blank=True)
+    heard_from = models.CharField('Heard about us', max_length=200, blank=True)
+    sex = models.CharField(max_length=10, blank=True)
+    other_numbers = models.CharField('Other numbers', max_length=200, blank=True)
+    # The initials Zoho gave each consult (JC, JB, AVN…): legacy notes have no author in the app.
+    clinicians = models.CharField(max_length=100, blank=True)
+    consult_entries = models.PositiveIntegerField(default=0)
+    first_consult_on = models.DateField('First consult', null=True, blank=True)
+    last_consult_on = models.DateField('Last consult', null=True, blank=True)
+    address_check = models.CharField(max_length=30, blank=True)
+    address_as_entered = models.TextField(blank=True)
+    alternate_address = models.TextField(blank=True)
+    flags = models.CharField(max_length=500, blank=True)
+    zoho_rows = models.CharField('Zoho rows', max_length=500, blank=True)
+    # Their invite to the app (care.legacy_invites): when it was last sent and by whom, and when they joined, that is
+    # chose a password and accepted the policies, which links their login ("converted to access user", Dr Czech).
+    invited_at = models.DateTimeField(null=True, blank=True)
+    invited_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name='+')
+    joined_at = models.DateTimeField('Joined the app', null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('company', 'legacy_ref'), name='unique_legacy_ref_per_company')]
+
+    def __str__(self):
+        return self.legacy_ref
 
 
 class PatientSummaryEdit(PatientCompanyScopedModel):

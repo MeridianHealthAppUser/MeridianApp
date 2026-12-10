@@ -1,0 +1,29 @@
+{% extends 'portal/staff_page_base.html' %}{% load static workspace_ui %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/backoffice.css' %}?v=20261210a"><link rel="stylesheet" href="{% static 'css/filter_menu.css' %}?v=20261120a"><script src="{% static 'js/filter_menu.js' %}?v=20261114a" defer></script><link rel="stylesheet" href="{% static 'css/conversation_search.css' %}?v=20261104a"><script src="{% static 'js/conversation_search.js' %}?v=20261005" defer></script>{% endblock %}
+{% block breadcrumbs %}{% breadcrumbs 'Leads and dropouts' %}{% endblock %}
+{% block page_heading %}<header class="staff-page-header"><div><h1>Leads and Dropouts</h1><p>Subscriptions patients have cancelled or paused, and the follow-up after each. Treatment and payments aren’t restarted here.</p></div></header>{% page_tabs %}{% endblock %}
+{% block page_content %}<div class="backoffice dropouts">
+  {# Cancelled plans (with the reasons they ticked) and paused ones, each with its latest follow-up (CancelledListView). #}
+  <section class="staff-page-card staff-page-card--list" aria-labelledby="cancelled-list-heading">
+    <header class="staff-page-card__header staff-list-header"><div><h2 id="cancelled-list-heading">Cancelled and Paused Subscriptions</h2><p>Each patient who cancels is sent one email offering help. Open a follow-up to record what happened next.</p></div>{% include 'portal/includes/list_tools.html' with search_label='Search cancelled and paused subscriptions' %}</header>
+    <div data-search-region="list">{% if filter_form.errors %}<div class="staff-filter-error" role="alert">Correct the filters to view subscriptions.</div>{% else %}<div class="backoffice-table-wrap"><table class="staff-phone-cards">
+      <thead><tr><th scope="col">Patient</th><th scope="col">Doctor</th><th scope="col">Status</th><th scope="col">Reasons</th><th scope="col">Contact</th><th scope="col">Follow-up</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>{% for item in page_obj %}<tr>
+        <td data-label="Patient"><strong>{{ item.patient }}</strong><small>{{ item.plan_name }}</small></td>
+        <td data-label="Doctor">{{ item.patient.assigned_doctor.titled_name|default:'-' }}</td>
+        <td data-label="Status">{{ item.get_status_display }}<small>{% if item.cancelled_at %}{{ item.cancelled_at|date:'j M Y' }}{% if item.winback_sent_at %} · email sent{% endif %}{% else %}Paused{% endif %}</small></td>
+        <td data-label="Reasons">{% for label in item.cancellation_reason_labels %}{{ label }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}{% if item.cancellation_note %}<small>“{{ item.cancellation_note|truncatechars:120 }}”</small>{% endif %}</td>
+        <td data-label="Contact" class="dropouts-contact">{{ item.patient.phone|default:'No phone number' }}{% if item.patient.email %}<small>{% include 'portal/includes/patient_email.html' with patient=item.patient %}</small>{% endif %}</td>
+        <td data-label="Follow-up">{{ item.follow_up_status|default:'Not recorded'|capfirst }}{% if item.next_contact_on %}<small>Next contact {{ item.next_contact_on|date:'j M Y' }}</small>{% endif %}</td>
+        <td data-label="Actions"><div class="backoffice-actions dropouts-actions"><a class="console-button console-button--secondary" href="{% url 'portal:dropout-detail' item.pk %}">Open Follow-Up<span class="sr-only"> for {{ item.patient }}</span></a></div></td>
+      </tr>{% empty %}<tr><td colspan="7">No subscriptions match these filters.</td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}</div>
+  </section>
+  <div data-search-region="pages">{% if page_obj.has_other_pages %}
+    <nav class="staff-pagination" aria-label="Cancelled and paused subscription pages">
+      {% if page_obj.has_previous %}<a class="console-button console-button--quiet" href="?{{ pagination_query }}{% if pagination_query %}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+      <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a class="console-button console-button--quiet" href="?{{ pagination_query }}{% if pagination_query %}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+    </nav>
+  {% endif %}</div>
+</div>{% endblock %}

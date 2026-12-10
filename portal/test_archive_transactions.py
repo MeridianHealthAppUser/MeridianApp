@@ -31,7 +31,7 @@ class ArchivedTransactionTests(OperationsPortalFixture):
         super().setUpTestData()
         cls.dose = MedicationDose.objects.create(company=cls.company, pen=cls.product, amount_mg='0.25', price='100')
         cls.then_dose = MedicationDose.objects.create(company=cls.company, pen=cls.product, amount_mg='0.5', price='120')
-        cls.starting_plan = StartingPlan.objects.create(company=cls.company, medicine=cls.product.name,
+        cls.starting_plan = StartingPlan.objects.create(company=cls.company,
             name='Standard start', then_dose=cls.then_dose, default_weeks=24)
         StartingPlanStep.objects.create(company=cls.company, plan=cls.starting_plan, position=1, dose=cls.dose, weeks=4)
 

@@ -99,7 +99,7 @@ def shipment_payload(shipment, address, row):
         'delivery_address': _address(business=address.business, street=address.street, suburb=address.suburb,
                                      city=address.city, province=address.province, postal_code=address.postal_code),
         'delivery_contact': {'name': address.recipient or str(shipment.patient), 'mobile_number': address.phone,
-                             'email': shipment.patient.user.email if shipment.patient.user_id else ''},
+                             'email': shipment.patient.email},
         'parcels': [{'parcel_description': 'Cold-chain medication parcel',
                      'submitted_length_cm': row.parcel_length_cm, 'submitted_width_cm': row.parcel_width_cm,
                      'submitted_height_cm': row.parcel_height_cm, 'submitted_weight_kg': float(Decimal(row.parcel_weight_kg))}],
@@ -109,7 +109,8 @@ def shipment_payload(shipment, address, row):
         'special_instructions_delivery': address.instructions,
         'customer_reference': f'MH-{shipment.pk}',
         'customer_reference_name': 'Parcel',
-        # The Courier Guy emails and texts the patient their tracking updates.
+        # The Courier Guy emails and texts the patient their tracking updates: at their login's email, or for a legacy
+        # patient who hasn't joined the app yet, the email we have for them (James, 9 Dec 2026).
         'mute_notifications': False,
     }
 

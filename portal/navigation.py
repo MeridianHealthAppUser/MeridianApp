@@ -16,12 +16,19 @@ from care.operations import can_ship
 OPERATIONS_TABS = (
     # Weekly shipping holds what was Dispatch stock (the week's pens) since 24 Oct 2026.
     ('shipping', 'Weekly Shipping', 'portal:ops-shipping'),
+    # Legacy patients' parcels wait here for their payment (EFT or another way) before they join Weekly shipping
+    # (Dr Czech, 10 Dec 2026; named Manual Payments by James the same day).
+    ('manual', 'Manual Payments', 'portal:ops-manual-payments'),
     ('history', 'Dispatch History', 'portal:ops-history'),
     ('billing', 'Billing', 'portal:ops-billing'),
 )
 ADMINISTRATION_TABS = (
     ('leads', 'Leads', 'portal:staff-leads'),
     ('dropouts', 'Dropouts', 'portal:dropouts'),
+    # Cancelled and paused subscriptions, a tab of their own since 10 Dec 2026 (James); they were at the foot of Dropouts.
+    ('cancelled', 'Cancelled and Paused', 'portal:cancelled-subscriptions'),
+    # Patients from Zoho, before the app, and their invites to it (James and Dr Czech, 9 Dec 2026).
+    ('legacy', 'Legacy Patients', 'portal:legacy-patients'),
     # No Data requests tab (Dr Czech, 26 Nov 2026): patients raise none in the app, and a request comes by message.
     # The communications log: every email sent to a patient or an enquiry.
     ('emails', 'Emails', 'portal:email-log'),

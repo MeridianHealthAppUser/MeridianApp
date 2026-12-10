@@ -69,10 +69,13 @@ def _shipment_items(request, company):
 
 def _shipping(request, company):
     from care.billing import parcel_payment
+    from care.manual_payments import without_awaiting_payment
     from .operations_views import (_shipping_filter, selected_shipping_stage, shipment_doctor,
                                    shipping_stage_parcels, shipping_week)
 
-    form, shipments = _shipping_filter(request, _shipments(company), shipping_week(company), company=company)
+    # As on the page: a legacy patient's parcel waiting for a manual payment is on Manual Payments, not here.
+    form, shipments = _shipping_filter(request, without_awaiting_payment(_shipments(company), company),
+                                       shipping_week(company), company=company)
     if not form.is_valid():
         raise ValidationError('Correct the shipment filters before exporting.')
     stage = selected_shipping_stage(request)

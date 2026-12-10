@@ -32,6 +32,13 @@ TESTS_MAX = 300
 DOCTOR_DETAILS_MISSING = ('Your PathCare name and code are not on file, so the form can’t be filled. '
                           'Ask the practice to add them in Users and roles.')
 FILENAME = 'pathcare-blood-test-request.pdf'
+# A legacy patient brought over from Zoho has no login until they join the app (care.legacy_invites). Their blood test
+# forms wait until then (James, 10 Dec 2026): someone restarting treatment is sent their invite first, and once they've
+# joined, their forms go to their login's email and become a task on My Tasks, as anyone's do.
+NOT_JOINED = ('{name} hasn’t joined the app yet, so blood test forms can’t be sent to them. Send their invite to the app '
+              'first, from the Legacy Record card; once they’ve joined, request their blood tests as usual.')
+NOT_JOINED_ASK = ('{name} hasn’t joined the app yet, so blood test forms can’t be sent to them. Ask the practice to send '
+                  'their invite to the app; once they’ve joined, request their blood tests as usual.')
 EMAIL_NOT_SET_UP = ('Email isn’t set up yet, so the blood test form wasn’t emailed. It is in the clinical log, '
                     'where you can view it, and resend it once email is set up.')
 
@@ -105,7 +112,24 @@ def patient_address(company, patient):
     return _one_line(address.get('line1')), second, _one_line(address.get('postal_code'))
 
 
+def not_joined(patient):
+    """A legacy patient who hasn't joined the app yet."""
+    return patient.is_legacy and not patient.user_id
+
+
+def not_joined_message(company, patient, user):
+    """Why a legacy patient's blood test form can't be sent yet, and who sends their invite."""
+    from practices.models import CompanyMembership
+
+    from .legacy_invites import can_invite
+
+    membership = CompanyMembership.objects.filter(company=company, user=user).first()
+    return (NOT_JOINED if can_invite(membership) else NOT_JOINED_ASK).format(name=patient.first_name or 'They')
+
+
 def patient_email(company, patient):
+    if not_joined(patient):
+        return ''
     if patient.user_id and patient.user.email:
         return patient.user.email
     lead = Lead.objects.for_company(company).filter(converted_patient=patient).first()
@@ -216,6 +240,8 @@ def request_blood_tests(*, company, patient, actor, tests, due_on=None, submissi
         raise ValidationError('Choose today or a later date for Required by, or leave it blank.')
     if not actor.pathcare_name.strip() or not actor.pathcare_code.strip():
         raise ValidationError(DOCTOR_DETAILS_MISSING)
+    if not_joined(patient):
+        raise ValidationError(not_joined_message(company, patient, actor))
     email = patient_email(company, patient)
     if not email:
         raise ValidationError('This patient has no email address on file, so the form can’t be emailed.')
@@ -242,6 +268,8 @@ def resend_pathcare_form(*, form, actor, request=None):
     company, patient = _lock_context(form.company, form.patient, actor)
     _require_doctor(company, actor)
     form = PathCareRequestForm.objects.select_for_update().get(pk=form.pk, company=company, patient=patient)
+    if not_joined(patient):
+        raise ValidationError(not_joined_message(company, patient, actor))
     email = patient_email(company, patient)
     if not email:
         raise ValidationError('This patient has no email address on file, so the form can’t be emailed.')

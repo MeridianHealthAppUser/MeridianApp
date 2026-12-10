@@ -2,7 +2,7 @@
 {% load static workspace_ui %}
 
 {% block title %}{{ patient }} | {{ company.name }} | Meridian{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261203d"><link rel="stylesheet" href="{% static 'css/record_weight.css' %}?v=20261104a">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/console.css' %}?v=20261210d"><link rel="stylesheet" href="{% static 'css/record_weight.css' %}?v=20261104a">{% endblock %}
 {% block content %}
   <div class="meridian-console console-desktop patient-record-console">
     <div class="console-shell">
@@ -30,7 +30,7 @@
               <span class="record-avatar" aria-hidden="true">{{ patient.first_name|slice:":1"|upper }}{{ patient.last_name|slice:":1"|upper }}</span>
               <div>
                 <h1 id="patient-name">{{ patient }}</h1>
-                <p class="record-hero__subline">{% if patient.user %}{{ patient.user.email }}{% elif patient.phone %}{{ patient.phone }}{% else %}Contact details pending{% endif %}</p>
+                <p class="record-hero__subline">{% if patient.email %}{% include 'portal/includes/patient_email.html' with patient=patient %}{% elif patient.phone %}{{ patient.phone }}{% else %}Contact details pending{% endif %}</p>
               </div>
             </div>
             <div class="record-hero__actions">

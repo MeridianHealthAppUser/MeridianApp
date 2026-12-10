@@ -181,6 +181,40 @@ def _weeks(value):
     return value
 
 
+# A legacy patient's prescription runs to an end date the doctor picks (Dr Czech and James, 10 Dec 2026): any day from
+# a week after it starts up to a year.
+LONGEST_END = 52
+
+
+def length_text(days):
+    """How long a prescription runs, in weeks and any days over: "13 weeks", "13 weeks and 2 days"."""
+    weeks, extra = divmod(days, 7)
+    parts = [weeks_text(weeks)] if weeks else []
+    if extra:
+        parts.append(f'{extra} day{"" if extra == 1 else "s"}')
+    return ' and '.join(parts) or '0 days'
+
+
+def end_date_range(start):
+    """The end dates a doctor may pick for a prescription whose weeks run from start: (first, last)."""
+    return start + timedelta(weeks=1), add_weeks(start, LONGEST_END)
+
+
+def _end_date(value, start, *, when):
+    """An end date the doctor picked, checked against end_date_range(start); when says what start is."""
+    from datetime import date, datetime
+
+    if not isinstance(value, date) or isinstance(value, datetime):
+        raise ValidationError('Choose the date the prescription ends.')
+    first, last = end_date_range(start)
+    if value < first:
+        raise ValidationError(f'Choose an end date at least a week after {when}, {date_format(start, "j M Y")}: '
+                              f'{date_format(first, "j M Y")} or later.')
+    if value > last:
+        raise ValidationError(f'Choose an end date within a year of {when}: {date_format(last, "j M Y")} at the latest.')
+    return value
+
+
 def _check_flags(company, patient, acknowledged):
     from .clinical_summary import summary_safety_flags
 
@@ -254,12 +288,14 @@ def _supersede(company, patient, previous, replacement, *, hold, review_due_on=N
 
 
 @transaction.atomic
-def renew_prescription(*, company, patient, actor, current, weeks, acknowledge_flags=False, request=None):
+def renew_prescription(*, company, patient, actor, current, weeks=None, acknowledge_flags=False, request=None, ends_on=None):
+    """Renew for a number of weeks, or to an end date (ends_on: a legacy patient's, 10 Dec 2026)."""
     company, patient = _lock_context(company, patient, actor)
     # A doctor renews a prescription, and so does the practice's Super Admin, doctor or not (James, 26 Nov 2026).
     if not is_super_admin(company, actor):
         _require_doctor(company, actor)
-    weeks = _weeks(weeks)
+    if ends_on is None:
+        weeks = _weeks(weeks)
     previous = _locked_current(company, patient, current)
     if previous is None:
         raise ValidationError('There is no prescription to renew. Create one instead.')
@@ -275,7 +311,13 @@ def renew_prescription(*, company, patient, actor, current, weeks, acknowledge_f
     if previous.dose_id and not previous.dose.is_prescribable:
         raise ValidationError('This dose is no longer offered in the catalogue. Change the prescription instead.')
     flags = _check_flags(company, patient, acknowledge_flags)
-    expires_on = add_weeks(max(previous.expires_on, today), weeks)
+    renew_from = max(previous.expires_on, today)
+    if ends_on is not None:
+        expires_on = _end_date(ends_on, renew_from, when='it now ends' if previous.expires_on >= today else 'today')
+        length, weeks = length_text((expires_on - renew_from).days), None
+    else:
+        expires_on = add_weeks(renew_from, weeks)
+        length = weeks_text(weeks)
     # A Super Admin who isn't a doctor renews it for the doctor who prescribed it (James, 26 Nov 2026).
     doctor = renewing_doctor(company, actor, previous)
     renewal = TreatmentAuthorization(
@@ -285,7 +327,7 @@ def renew_prescription(*, company, patient, actor, current, weeks, acknowledge_f
         review_interval_days=previous.review_interval_days, instructions=previous.instructions,
         replaces=previous, plan_key=previous.plan_key if midway else None, plan_step=previous.plan_step if midway else None,
     )
-    renewal.log_text = (f'Prescription renewed for {weeks_text(weeks)}: {prescription_label(renewal)}, '
+    renewal.log_text = (f'Prescription renewed for {length}: {prescription_label(renewal)}, '
                         f'valid to {date_format(expires_on, "j M Y")}.'
                         + (f' Renewed by {actor.titled_name} (Super Admin).' if doctor != actor else ''))
     renewal.full_clean()
@@ -300,19 +342,21 @@ def renew_prescription(*, company, patient, actor, current, weeks, acknowledge_f
     make_prescribing_doctor(company=company, patient=patient, doctor=doctor, request=request)
     record_audit(company=company, actor=actor, patient=patient, action='prescription.renewed', target=renewal,
                  request=request, metadata={'previous_authorization_id': previous.pk, 'weeks': weeks,
-                                            'safety_flags_acknowledged': bool(flags)})
+                                            'ends_on': expires_on.isoformat(), 'safety_flags_acknowledged': bool(flags)})
     _event(renewal, 'Treatment authorisation renewed', 'Your doctor recorded a treatment decision. Open your treatment page to see its details.')
     _review_debit_orders(company, patient, changed=False, prescription=renewal)
     return renewal
 
 
 @transaction.atomic
-def change_prescription(*, company, patient, actor, current, dose, weeks, reason='', acknowledge_flags=False,
-                        request=None):
-    """Replace the current prescription from today with a dose from the catalogue, or create the first one."""
+def change_prescription(*, company, patient, actor, current, dose, weeks=None, reason='', acknowledge_flags=False,
+                        request=None, ends_on=None):
+    """Replace the current prescription from today with a dose from the catalogue, or create the first one, for a
+    number of weeks of pens or to an end date (ends_on: a legacy patient's, 10 Dec 2026)."""
     company, patient = _lock_context(company, patient, actor)
     _require_doctor(company, actor)
-    weeks = _weeks(weeks)
+    if ends_on is None:
+        weeks = _weeks(weeks)
     previous = _locked_current(company, patient, current)
     if not isinstance(reason, str) or len(reason) > 500:
         raise ValidationError('Keep the reason to 500 characters or fewer.')
@@ -327,14 +371,20 @@ def change_prescription(*, company, patient, actor, current, dose, weeks, reason
     flags = _check_flags(company, patient, acknowledge_flags)
     today = timezone.localdate()
     # Valid from today; its weeks run from its first pens.
-    expires_on = add_weeks(weeks_from(company, today), weeks)
+    first_pens = weeks_from(company, today)
+    if ends_on is not None:
+        expires_on = _end_date(ends_on, first_pens, when='the first pens')
+        length, weeks = length_text((expires_on - first_pens).days), None
+    else:
+        expires_on = add_weeks(first_pens, weeks)
+        length = weeks_text(weeks)
     prescription = TreatmentAuthorization(
         company=company, patient=patient, prescribed_by=actor, product=dose.pen, dose=dose, max_dose=dose.label,
         quantity_per_cycle=dose.pens_per_dispatch, starts_on=today, expires_on=expires_on,
         review_interval_days=previous.review_interval_days if previous else 180,
         replaces=previous, change_reason=reason,
     )
-    valid_to = f'{weeks_text(weeks)}, valid to {date_format(expires_on, "j M Y")}.'
+    valid_to = f'{length}, valid to {date_format(expires_on, "j M Y")}.'
     if previous is not None:
         prescription.log_text = (f'{reason.rstrip(".")}. ' if reason else '') + (
             f'Prescription changed from {prescription_label(previous)} to {prescription_label(prescription)}, {valid_to}')
@@ -351,7 +401,8 @@ def change_prescription(*, company, patient, actor, current, dose, weeks, reason
     record_audit(company=company, actor=actor, patient=patient,
                  action='prescription.changed' if previous else 'prescription.created', target=prescription,
                  request=request, metadata={'previous_authorization_id': previous.pk if previous else None,
-                                            'weeks': weeks, 'safety_flags_acknowledged': bool(flags)})
+                                            'weeks': weeks, 'ends_on': expires_on.isoformat(),
+                                            'safety_flags_acknowledged': bool(flags)})
     _event(prescription, 'Treatment authorised', 'Your doctor recorded a treatment decision. Open your treatment page to see its details.')
     _review_debit_orders(company, patient, changed=True, prescription=prescription)
     return prescription
@@ -461,11 +512,16 @@ def first_period_days(steps):
 
 
 def _under_way(steps):
-    """A parcel of this course, or of a prescription it renews, has gone out: the patient has started treatment."""
+    """A parcel of this course, or of a prescription it renews, has gone out, or the practice has recorded a payment for
+    one (a legacy patient's manual payment: care.manual_payments): the patient has started treatment, so the course stays where it is
+    and a first card payment doesn't move it."""
+    from .manual_payments import paid_by_practice
     from .operations import dose_run
 
     earlier = {run.pk for step in steps for run in dose_run(step)}
-    return Shipment.objects.filter(authorization_id__in=earlier, status__in=SENT).exists()
+    parcels = Shipment.objects.filter(authorization_id__in=earlier)
+    return parcels.filter(status__in=SENT).exists() or parcels.exclude(status=Shipment.Status.CANCELLED).filter(
+        paid_by_practice()).exists()
 
 
 def moved_note(authorization):

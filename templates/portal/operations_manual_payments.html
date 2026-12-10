@@ -1,0 +1,76 @@
+{% extends 'portal/operations_base.html' %}
+{% load static workspace_ui %}
+{% block title %}Manual Payments | Meridian{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/manual_payments.css' %}?v=20261210f">{% endblock %}
+{% block breadcrumbs %}{% breadcrumbs 'Shipping' %}{% endblock %}
+{% block page_heading %}<header class="staff-page-header"><div><h1>Shipping</h1><p>Legacy patients pay the practice directly, by EFT or another way. Each parcel waits here until its payment is confirmed, then joins Weekly Shipping.</p></div></header>{% page_tabs %}{% endblock %}
+{% block operations_content %}
+{% comment %}Shipping > Manual Payments (portal.manual_payment_views, care.manual_payments; Dr Czech and James, 10 Dec 2026), in two
+  sub-tabs (James, 10 Dec 2026): Waiting for Payment, one row per legacy patient with the next parcel to pay for and
+  Confirm Payment; and Confirmed, the payments confirmed lately.{% endcomment %}
+<nav class="patient-order-subtabs" aria-label="Manual payments">{% for tab in payment_tabs %}<a href="{{ tab.url }}"{% if tab.active %} class="is-active" aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+{% if view == 'confirmed' %}
+<section class="staff-page-card manual-payments" aria-labelledby="payments-confirmed-heading">
+  <header class="staff-page-card__header staff-list-header">
+    <div><h2 id="payments-confirmed-heading">Confirmed in the Last {{ recent_days }} Days</h2><p>Legacy patients’ payments the practice confirmed, newest first. Each parcel is on Weekly Shipping for its day.</p></div>
+    {% include 'portal/includes/list_tools.html' with search_label='Search confirmed payments' %}
+  </header>
+  <div data-search-region="list">
+    <div class="ops-table-wrap"><table class="ops-table manual-payments__table">
+      <thead><tr><th scope="col">Patient</th><th scope="col">Amount</th><th scope="col">Paid by</th><th scope="col">Reference</th><th scope="col">Parcel</th><th scope="col">Confirmed</th></tr></thead>
+      <tbody>{% for payment in page_obj %}<tr>
+        <td data-label="Patient">{% include 'portal/includes/patient_cell.html' with patient=payment.patient link=patient_links %}</td>
+        <td data-label="Amount">R{{ payment.amount|floatformat:"-2" }}</td>
+        <td data-label="Paid by">{{ payment.method_text }}</td>
+        <td data-label="Reference">{{ payment.provider_reference|default:'-' }}</td>
+        <td data-label="Parcel"><a href="{% url 'portal:ops-shipment-detail' payment.shipment_id %}">{{ payment.shipment.scheduled_for|date:'D, j M' }}</a><small>{{ payment.shipment.get_status_display }}</small></td>
+        <td data-label="Confirmed">{{ payment.created_at|date:'j M Y' }}{% if payment.recorded_by %}<small>{{ payment.recorded_by.titled_name }}</small>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="6" class="ops-empty">No payments confirmed in the last {{ recent_days }} days{% if query %} match “{{ query }}”{% endif %}.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div data-search-region="pages">{% include 'portal/operations_pagination.html' with pagination_label='confirmed payments' %}</div>
+</section>
+{% else %}
+<section class="staff-page-card manual-payments" aria-labelledby="payments-waiting-heading">
+  <header class="staff-page-card__header staff-list-header">
+    <div><h2 id="payments-waiting-heading">Waiting for Payment</h2><p>One parcel per patient: the next one to pay for. Confirm it once the money is in the practice’s account.{% if overdue_count %} <strong class="manual-payments__overdue-count">{{ overdue_count }} past {{ overdue_count|pluralize:"its,their" }} order cut-off.</strong>{% endif %}</p></div>
+    {% include 'portal/includes/list_tools.html' with search_label='Search manual payments' %}
+  </header>
+  <div data-search-region="list">
+    <div class="ops-table-wrap"><table class="ops-table manual-payments__table">
+      <thead><tr><th scope="col">Patient</th><th scope="col">Parcel</th><th scope="col">Planned for</th><th scope="col">Amount</th><th scope="col">Delivery</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>{% for parcel in page_obj %}<tr>
+        <td data-label="Patient">{% include 'portal/includes/patient_cell.html' with patient=parcel.patient link=patient_links %}</td>
+        <td data-label="Parcel">{% for line in parcel.lines %}<div>{{ line.product.name }} {{ line.dose }}<small>{{ line.quantity }} pen{{ line.quantity|pluralize }}</small></div>{% endfor %}{% if parcel.later_count %}<small>{{ parcel.later_count }} more planned, to {{ parcel.later_until|date:'j M Y' }}</small>{% endif %}</td>
+        <td data-label="Planned for">{% if parcel.overdue %}<span class="ops-flag">{{ parcel.scheduled_for|date:'D, j M' }}</span>{% else %}{{ parcel.scheduled_for|date:'D, j M' }}{% endif %}<small>{{ parcel.due_text }}</small>{% if parcel.status == 'held' %}<small class="manual-payments__held">On hold: {{ parcel.hold_reason|default:'needs review' }}</small>{% endif %}</td>
+        <td data-label="Amount">{% if parcel.price is not None %}R{{ parcel.price|floatformat:"-2" }}{% else %}<small>No price in the catalogue</small>{% endif %}</td>
+        <td data-label="Delivery">{% if parcel.address_problem %}<span class="ops-flag">Not ready</span><small>{{ parcel.address_problem }}</small>{% else %}Address on file{% endif %}</td>
+        <td data-label="Actions"><div class="manual-payments__actions"><button class="console-button console-button--primary" type="button" data-modal-open="payment-{{ parcel.pk }}" aria-haspopup="dialog">Confirm Payment<span class="sr-only"> for {{ parcel.patient }}</span></button><a class="console-button console-button--secondary" href="{% url 'portal:ops-shipment-detail' parcel.pk %}">Open<span class="sr-only"> {{ parcel.patient }}’s parcel</span></a></div></td>
+      </tr>{% empty %}<tr><td colspan="6" class="ops-empty">{% if query %}No parcels waiting for a payment match “{{ query }}”.{% else %}No parcels are waiting for a payment. A legacy patient’s parcels appear here once their doctor prescribes, until they add a card in the app.{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div data-search-region="pages">{% include 'portal/operations_pagination.html' with pagination_label='manual payments' %}</div>
+</section>
+{% endif %}
+
+{% if view != 'confirmed' %}{% for parcel in page_obj %}
+  <dialog class="app-dialog" id="payment-{{ parcel.pk }}" aria-labelledby="payment-{{ parcel.pk }}-title"{% if parcel.pk == open_pk %} open{% endif %}>
+    <div class="app-dialog__body">
+      <h2 id="payment-{{ parcel.pk }}-title">Confirm Payment</h2>
+      <p class="app-dialog__sub">{{ parcel.patient }} · {% for line in parcel.lines %}{{ line.product.name }} {{ line.dose }}, {{ line.quantity }} pen{{ line.quantity|pluralize }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>
+      {% if parcel.confirm_errors %}<div class="record-error" role="alert">{{ parcel.confirm_errors|join:' ' }}</div>{% endif %}
+      <form class="console-form app-dialog__form" method="post" action="{% url 'portal:ops-manual-payment-confirm' parcel.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ parcel.confirm_context }}"><input type="hidden" name="next" value="{{ here }}">
+        <div class="console-form__field"><label for="payment-{{ parcel.pk }}-amount">Amount received (R)</label><input id="payment-{{ parcel.pk }}-amount" type="number" name="amount" min="0.01" max="100000" step="0.01" inputmode="decimal" value="{{ parcel.confirm_form.amount.value|default_if_none:'' }}" required>{% if parcel.price is not None %}<small>The parcel costs R{{ parcel.price|floatformat:"-2" }}.</small>{% endif %}</div>
+        <div class="console-form__field"><label for="payment-{{ parcel.pk }}-method">Paid by</label>
+          <select id="payment-{{ parcel.pk }}-method" name="method">{% for value, label in parcel.confirm_form.fields.method.choices %}<option value="{{ value }}"{% if value == parcel.confirm_form.method.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="console-form__field"><label for="payment-{{ parcel.pk }}-reference">Reference <span class="manual-payments__optional">(optional)</span></label><input id="payment-{{ parcel.pk }}-reference" type="text" name="reference" maxlength="120" value="{{ parcel.confirm_form.reference.value|default:'' }}" autocomplete="off" placeholder="Such as the EFT reference"></div>
+        <div class="console-form__field"><label for="payment-{{ parcel.pk }}-day">Ships on</label>
+          <select id="payment-{{ parcel.pk }}-day" name="ship_on">{% for value, label in parcel.confirm_form.fields.ship_on.choices %}<option value="{{ value }}"{% if value == parcel.confirm_form.ship_on.value|stringformat:'s' %} selected{% endif %}>{{ label }}{% if value == parcel.scheduled_for|date:'Y-m-d' %} (planned){% endif %}</option>{% endfor %}</select>
+          <small>{% if parcel.overdue %}Its planned day, {{ parcel.scheduled_for|date:'D, j M' }}, has passed its order cut-off.{% endif %} Another day moves the parcels after it by the same weeks, and the end of the prescription with them.</small>
+        </div>
+        <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit">Confirm Payment</button></div>
+      </form>
+    </div>
+  </dialog>
+{% endfor %}{% endif %}
+{% endblock %}

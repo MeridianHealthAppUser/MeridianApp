@@ -1,6 +1,6 @@
 from django.urls import include, path, re_path
 
-from . import availability_views, blood_result_views, pathcare_views, patient_details_views, prescription_views, clinical_views, intake_views, lead_views, menu_views, message_management_views, patient_views, practice_settings_views, staff_views, task_views, team_views, views
+from . import availability_views, blood_result_views, legacy_invite_views, pathcare_views, patient_details_views, prescription_views, clinical_views, intake_views, lead_views, menu_views, message_management_views, patient_views, practice_settings_views, staff_views, task_views, team_views, views
 from .patient_workspace import PatientWorkspaceView, RecordConversationSearchView
 from . import realtime_views
 from .archive_views import ArchiveActionView, ArchivedRecordsExportView, ArchivedRecordsView
@@ -37,6 +37,8 @@ urlpatterns = [
     # Emailed from Please Call Me: the lead's id and a signature (care.booking_links).
     path('screening/book/<int:lead_id>/<str:token>/', intake_views.QuestionnaireBookingLinkView.as_view(),
          name='questionnaire-booking-link'),
+    # A legacy patient's invite to the app: their id and a signature (care.legacy_invites, 9 Dec 2026).
+    path('join/<int:patient_id>/<str:token>/', legacy_invite_views.LegacyJoinView.as_view(), name='legacy-join'),
     path('screening/checkout/return/<int:pk>/<str:key>/', intake_views.QuestionnaireCheckoutReturnView.as_view(),
          name='questionnaire-checkout-return'),
     path('screening/checkout/done/<int:pk>/<str:key>/', intake_views.QuestionnaireCheckoutDoneView.as_view(),
