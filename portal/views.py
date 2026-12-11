@@ -586,6 +586,40 @@ class PatientNoteCreateView(StaffPatientActionMixin, View):
         return redirect(f'{workspace_url(patient)}#log-note-{note.pk}')
 
 
+class PatientWeightLogView(StaffPatientActionMixin, View):
+    """Log Weight, from the record's Overview or Weight tab (James, 11 Dec 2026): a weight the doctor or Super Admin
+    took or was told, saved as a check-in like the patient's own. Nothing stores a "current weight": the Overview's
+    summary, the charts and the patient's own pages all read the newest-dated check-in, so a weight logged for today
+    becomes the current one, and a back-dated weight only joins the history."""
+
+    http_method_names = ('post',)
+
+    def post(self, request, *args, **kwargs):
+        from .patient_summary import format_kg
+        from .patient_workspace import workspace_tab_context, workspace_url
+        from .record_weight import staff_weight_form
+
+        if not self.membership.has_clinical_access:
+            raise PermissionDenied('Only a clinician or a Super Admin can log a weight.')
+        patient = self.get_patient()
+        tab = 'weights' if request.POST.get('return_to') == 'weights' else 'overview'
+        form = staff_weight_form(self.company, patient, request.user, data=request.POST)
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    entry = form.save()
+                    record_audit(company=self.company, actor=request.user, patient=patient, action='weight_entry.created',
+                                 target=entry, request=request)
+            except IntegrityError:
+                # The patient checked in for that day while the dialog was open.
+                form.add_error('recorded_on', 'A weight has already been recorded for this date. Choose a different date.')
+            else:
+                messages.success(request, f'Weight logged: {format_kg(entry.weight_kg)} kg on {entry.recorded_on:%-d %b %Y}.')
+                return redirect(workspace_url(patient, tab) + ('#weights' if tab == 'weights' else '#record-weight'))
+        context = workspace_tab_context(request, self.company, self.membership, patient, tab, weight_log_form=form)
+        return render(request, 'portal/patient_workspace.html', context, status=400)
+
+
 class TaskCompleteView(LoginRequiredMixin, StaffCompanyRequiredMixin, View):
     http_method_names = ('post',)
 

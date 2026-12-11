@@ -104,6 +104,7 @@
       {% else %}
         <p class="record-card__empty">No weights logged</p>
       {% endif %}
+      {% if weight_log_form %}<div class="record-card__actions"><a class="console-button console-button--secondary" href="{{ workspace_url }}&amp;weight=new#record-weight-log" data-dialog-open="record-weight-log" aria-haspopup="dialog">Log Weight</a></div>{% endif %}
     </section>
 
     <section class="staff-page-card record-card" id="record-prescription" aria-labelledby="record-prescription-heading">
@@ -183,6 +184,8 @@
     </form>
   </dialog>
 {% endif %}
+
+{% include 'portal/includes/record_weight_log_dialog.html' %}
 
 {% include 'portal/includes/record_bloods_dialog.html' %}
 

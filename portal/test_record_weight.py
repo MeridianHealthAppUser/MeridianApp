@@ -196,3 +196,99 @@ class RecordWeightTests(TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout)['checked'], 6)
+
+
+@override_settings(MULTI_PRACTICE_ENABLED=True)
+class LogWeightTests(TestCase):
+    """Log Weight on the record (James, 11 Dec 2026): the patient's doctor or a Super Admin adds a check-in, and the
+    newest-dated check-in is the current weight wherever one is shown."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.utils import timezone
+
+        cls.company = Company.objects.create(name='Log Weight Practice', slug='log-weight')
+        users = get_user_model().objects
+        cls.admin = users.create_user(email='log-weight-admin@example.test', first_name='Sam', last_name='Admin')
+        cls.doctor = users.create_user(email='log-weight-doctor@example.test', first_name='Dee', last_name='Doctor')
+        cls.cover = users.create_user(email='log-weight-cover@example.test', first_name='Cee', last_name='Cover')
+        cls.past = users.create_user(email='log-weight-past@example.test', first_name='Pat', last_name='Past')
+        cls.pa = users.create_user(email='log-weight-pa@example.test', first_name='Pia', last_name='Assistant')
+        Role = CompanyMembership.Role
+        CompanyMembership.objects.create(company=cls.company, user=cls.admin, role=Role.SUPER_ADMIN)
+        for user in (cls.doctor, cls.cover, cls.past):
+            CompanyMembership.objects.create(company=cls.company, user=user, role=Role.DOCTOR, clinician_type='doctor')
+        CompanyMembership.objects.create(company=cls.company, user=cls.pa, role=Role.PRACTICE_ADMIN)
+        cls.patient = Patient.objects.create(company=cls.company, first_name='Lee', last_name='Patient', assigned_doctor=cls.doctor)
+        from care.models import Appointment, ClinicianAssignment
+
+        ClinicianAssignment.objects.create(company=cls.company, patient=cls.patient, clinician=cls.past, ended_at=timezone.now())
+        Appointment.objects.create(company=cls.company, patient=cls.patient, clinician=cls.cover,
+                                   starts_at=timezone.now() + timedelta(days=1), duration_minutes=30)
+        cls.today = timezone.localdate()
+        WeightEntry.objects.create(company=cls.company, patient=cls.patient, recorded_on=cls.today - timedelta(days=30),
+                                   weight_kg='96.00')
+
+    def login(self, user):
+        self.client.force_login(user)
+        session = self.client.session
+        session[ACTIVE_COMPANY_SESSION_KEY] = self.company.pk
+        session.save()
+
+    def log(self, **data):
+        values = {'recorded_on': self.today.isoformat(), 'weight_kg': '92.4', 'note': ''}
+        values.update(data)
+        return self.client.post(reverse('portal:patient-weight-log', args=[self.patient.pk]), values)
+
+    def record(self, tab='overview'):
+        return self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]), {'tab': tab})
+
+    def test_the_patients_doctor_logs_a_weight_on_the_overview_and_it_becomes_the_current_weight(self):
+        from care.models import AuditEvent
+        from .patient_workspace import workspace_url
+
+        self.login(self.doctor)
+        page = self.record()
+        self.assertContains(page, 'data-dialog-open="record-weight-log"')
+        self.assertContains(page, 'id="record-weight-log"')
+        self.assertEqual(page.context['summary_weight']['current'], '96.0')
+        response = self.log(weight_kg='92,4', note='Weighed at the consult.')
+        self.assertRedirects(response, workspace_url(self.patient) + '#record-weight', fetch_redirect_response=False)
+        entry = WeightEntry.objects.get(patient=self.patient, recorded_on=self.today)
+        self.assertEqual((entry.weight_kg, entry.recorded_by, entry.note), (Decimal('92.40'), self.doctor, 'Weighed at the consult.'))
+        self.assertTrue(AuditEvent.objects.filter(action='weight_entry.created', actor=self.doctor, patient=self.patient).exists())
+        page = self.record()
+        self.assertEqual(page.context['summary_weight']['current'], '92.4')
+        self.assertContains(page, 'Weight logged: 92.4 kg on')
+
+    def test_a_back_dated_weight_joins_the_history_but_the_latest_date_stays_current(self):
+        self.login(self.admin)
+        self.log(weight_kg='90')
+        response = self.log(recorded_on=(self.today - timedelta(days=10)).isoformat(), weight_kg='94', return_to='weights')
+        self.assertRedirects(response, reverse('portal:patient-detail', args=[self.patient.pk]) + '?tab=weights#weights',
+                             fetch_redirect_response=False)
+        self.assertEqual(self.record().context['summary_weight']['current'], '90.0')
+        tab = self.record('weights')
+        self.assertEqual(tab.context['record_weight_total'], 3)
+        self.assertEqual(tab.context['record_weight_latest'].weight_kg, Decimal('90.00'))
+        self.assertContains(tab, 'data-dialog-open="record-weight-log"')
+
+    def test_a_second_weight_for_a_day_or_a_future_date_reopens_the_dialog_with_the_reason(self):
+        self.login(self.admin)
+        self.log()
+        duplicate = self.log(weight_kg='91')
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertContains(duplicate, 'A weight has already been recorded for this date.', status_code=400)
+        self.assertContains(duplicate, 'id="record-weight-log" aria-labelledby="record-weight-log-title" open', status_code=400)
+        future = self.log(recorded_on=(self.today + timedelta(days=1)).isoformat())
+        self.assertContains(future, 'Choose today or an earlier date.', status_code=400)
+        self.assertEqual(WeightEntry.objects.filter(patient=self.patient).count(), 2)
+
+    def test_cover_past_doctors_and_practice_admins_cannot_log_a_weight(self):
+        for user in (self.cover, self.past):
+            self.login(user)
+            self.assertNotContains(self.record(), 'record-weight-log')
+            self.log()
+        self.login(self.pa)
+        self.assertEqual(self.log().status_code, 403)
+        self.assertFalse(WeightEntry.objects.filter(patient=self.patient, recorded_on=self.today).exists())

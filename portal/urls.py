@@ -112,6 +112,7 @@ urlpatterns = [
     path('patients/<int:patient_pk>/tasks/', views.PatientTaskCreateView.as_view(), name='patient-task-create'),
     path('patients/<int:patient_pk>/appointments/', views.PatientAppointmentCreateView.as_view(), name='patient-appointment-create'),
     path('patients/<int:patient_pk>/notes/', views.PatientNoteCreateView.as_view(), name='patient-note-create'),
+    path('patients/<int:patient_pk>/weights/', views.PatientWeightLogView.as_view(), name='patient-weight-log'),
     path('patients/<int:patient_pk>/notes/<int:pk>/tags/', task_views.ClinicalNoteTagsView.as_view(), name='patient-note-tags'),
     path('patients/<int:patient_pk>/messages/', views.StaffThreadCreateView.as_view(), name='staff-thread-create'),
     path('tasks/<int:pk>/complete/', views.TaskCompleteView.as_view(), name='task-complete'),

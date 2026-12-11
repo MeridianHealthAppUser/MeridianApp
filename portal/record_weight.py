@@ -1,11 +1,37 @@
-"""Bounded, practice-scoped weight presentation for the staff patient record."""
+"""Bounded, practice-scoped weight presentation for the staff patient record, and its Log Weight dialog."""
 
 from django.core.paginator import Paginator
 from django.urls import reverse
+from django.utils import timezone
 
+from care.forms import WeightEntryForm
 from care.models import WeightEntry
 from .patient_progress import weight_chart
+from .record_access import can_change_record
 from .record_chart import doctor_weight_chart
+
+
+def can_log_weight(membership, user, patient):
+    """Log Weight (James, 11 Dec 2026): the patient's current doctor or a Super Admin, as for Summary data. A doctor
+    covering an appointment, or one who saw the patient before, reads the weights without adding to them."""
+    return membership.has_clinical_access and can_change_record(membership, user, patient)
+
+
+def staff_weight_form(company, patient, user, data=None):
+    """The patient's own check-in form (one weight a day, none in the future), with today filled in."""
+    form = WeightEntryForm(data, company=company, patient=patient, recorded_by=user, auto_id='weight_log_%s',
+                           initial={'recorded_on': timezone.localdate()})
+    form.fields['recorded_on'].widget.attrs['max'] = timezone.localdate().isoformat()
+    return form
+
+
+def weight_log_context(request, company, membership, patient, form=None, return_to='overview'):
+    """The Log Weight dialog, for those who may log one; it opens by itself after an error, or from ?weight=new."""
+    if not can_log_weight(membership, request.user, patient):
+        return {'weight_log_form': None}
+    return {'weight_log_form': form or staff_weight_form(company, patient, request.user),
+            'weight_log_open': form is not None or request.GET.get('weight') == 'new',
+            'weight_log_return': return_to}
 
 
 def _weight_history(request, company, patient):

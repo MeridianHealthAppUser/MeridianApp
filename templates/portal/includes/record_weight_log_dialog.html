@@ -1,0 +1,32 @@
+{# Log Weight (11 Dec 2026): a weight the doctor or Super Admin took or was told, saved as a check-in like the patient's #}
+{# own. Opened from the Weight card on the Overview or the Weight tab; opens by itself after an error. #}
+{% if weight_log_form %}
+  <dialog class="record-dialog" id="record-weight-log" aria-labelledby="record-weight-log-title"{% if weight_log_open %} open{% endif %}>
+    <form method="post" action="{% url 'portal:patient-weight-log' patient.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="return_to" value="{{ weight_log_return }}">
+      <h2 id="record-weight-log-title">Log Weight</h2>
+      <p class="record-dialog__sub">{{ patient }} &middot; added to their weight history</p>
+      {% if weight_log_form.errors %}<div class="record-error" role="alert">{% for errors in weight_log_form.errors.values %}{{ errors|join:' ' }} {% endfor %}</div>{% endif %}
+      <div class="record-dialog__pair">
+        <div class="console-form__field">
+          <label for="{{ weight_log_form.weight_kg.id_for_label }}">{{ weight_log_form.weight_kg.label }}</label>
+          {{ weight_log_form.weight_kg }}
+        </div>
+        <div class="console-form__field">
+          <label for="{{ weight_log_form.recorded_on.id_for_label }}">Date</label>
+          {{ weight_log_form.recorded_on }}
+        </div>
+      </div>
+      <div class="console-form__field">
+        <label for="{{ weight_log_form.note.id_for_label }}">Note <span class="record-dialog__optional">(optional)</span></label>
+        {{ weight_log_form.note }}
+      </div>
+      <p class="record-dialog__help">The patient sees this weight and note in their weight history. The weight with the latest date is their current weight.</p>
+      <div class="record-dialog__actions">
+        <a class="console-button console-button--secondary" href="{{ workspace_url }}" data-dialog-close>Cancel</a>
+        <button class="console-button console-button--primary" type="submit">Log Weight</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}

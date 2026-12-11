@@ -101,7 +101,8 @@ class EndDateTests(ManualPaymentFixture):
     def test_a_legacy_record_leads_with_single_dose_and_asks_for_an_end_date(self):
         self.login(self.doctor)
         page = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk])).content.decode()
-        actions = re.search(r'<div class="record-card__actions">(.*?)</div>', page, re.S).group(1)
+        # The Current Prescription card's buttons (the Weight card above it has Log Weight in its own).
+        actions = re.search(r'id="record-prescription".*?<div class="record-card__actions">(.*?)</div>', page, re.S).group(1)
         self.assertLess(actions.index('Prescribe Single Dose'), actions.index('Start Dosage Plan'))
         self.assertRegex(actions, r'console-button--primary" href="[^"]*prescription=change[^>]*>Prescribe Single Dose')
         self.assertRegex(actions, r'console-button--secondary" href="[^"]*prescription=initiate[^>]*>Start Dosage Plan')

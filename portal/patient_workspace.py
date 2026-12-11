@@ -30,7 +30,7 @@ from .filter_menus import choice_section, filter_menu
 from .people_tags import in_join_order
 from .record_access import require_record_view
 from .realtime_context import is_realtime_snapshot
-from .record_weight import record_weight_tab_context
+from .record_weight import record_weight_tab_context, weight_log_context
 from .views import StaffCompanyRequiredMixin
 from .workflow_context import make_workflow_context
 
@@ -241,6 +241,8 @@ def workspace_tab_context(request, company, membership, patient, tab, **override
 
             context['log_note_form'] = overrides.get('log_note_form') or LogNoteForm(
                 company=company, patient=patient, author=request.user, auto_id='log_note_%s')
+        # Log Weight, on the Weight card: doctors work from the Overview, as they have no Weight tab.
+        context.update(weight_log_context(request, company, membership, patient, overrides.get('weight_log_form')))
     if tab == 'overview':
         # Conversations live on the Messages tab, not here.
         # Existing integrations may request this token before their dedicated
@@ -294,6 +296,7 @@ def workspace_tab_context(request, company, membership, patient, tab, **override
         context['note_form'] = ClinicalNoteForm(company=company, patient=patient, author=request.user) if context['can_add_clinical_note'] else None
     elif tab == 'weights':
         context.update(record_weight_tab_context(request, company, membership, patient))
+        context.update(weight_log_context(request, company, membership, patient, overrides.get('weight_log_form'), 'weights'))
         # "Show in log" on a consult note, and setting a goal weight, happen on the Overview.
         context['consult_log_url'] = workspace_url(patient, 'overview')
         for key, number in (('record_weight_previous_url', 'previous_page_number'), ('record_weight_next_url', 'next_page_number')):

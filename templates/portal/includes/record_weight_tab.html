@@ -15,6 +15,7 @@
         {% include 'portal/includes/record_weight_chart.html' with chart=weight_chart %}
         {% if record_weight_total == 1 %}<p class="record-card__note">One check-in recorded. A trend line appears after the next check-in.</p>{% endif %}
         {% if weight_chart_clinical and not weight_chart.goal %}<p class="record-card__note">Set a goal weight in Summary data on the <a href="{{ consult_log_url }}">Overview</a> to see the projection.</p>{% endif %}
+        {% if weight_log_form %}<div class="record-card__actions"><a class="console-button console-button--secondary" href="{{ workspace_url }}&amp;weight=new#record-weight-log" data-dialog-open="record-weight-log" aria-haspopup="dialog">Log Weight</a></div>{% endif %}
       </section>
 
       <section class="staff-page-card record-card" aria-labelledby="record-weight-history-heading">
@@ -51,7 +52,9 @@
         <span class="record-card__hint">0 check-ins</span>
       </header>
       <p class="record-card__empty">There are no weight entries in this record yet. The chart will appear after the first check-in.</p>
+      {% if weight_log_form %}<div class="record-card__actions"><a class="console-button console-button--secondary" href="{{ workspace_url }}&amp;weight=new#record-weight-log" data-dialog-open="record-weight-log" aria-haspopup="dialog">Log Weight</a></div>{% endif %}
     </section>
   {% endif %}
 </div>
 {% if weight_chart.consults %}{% include 'portal/includes/record_consult_dialog.html' with consult_notes=consult_notes %}{% endif %}
+{% include 'portal/includes/record_weight_log_dialog.html' %}
