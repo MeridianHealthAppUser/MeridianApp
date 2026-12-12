@@ -4,19 +4,20 @@
   (refresh_review_tasks). Keep this in step with care.review_automation._refresh and due_authorizations.{% endcomment %}
   <section class="staff-page-card treatment-panel"><h2>Run the Check Now</h2>
     <p><strong>This check runs by itself every day at 05:00.</strong> The button below is an extra run, for when you don’t want to wait for tomorrow: for example after a doctor changes a prescription. It does exactly what the 05:00 run does, and is recorded under your name.</p>
-    <h3>What It Looks For</h3>
+    {# Full-width accordions that start closed (James, 12 Dec 2026); the whole bar opens one (treatment.css). #}
+    <details class="treatment-disclosure"><summary><h3>What It Looks For</h3><span class="treatment-disclosure__chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></summary>
     <ul>
       <li>Prescriptions of active patients, running or ended, whose review date has passed or falls within the look-ahead: 30 days for the 05:00 run, your choice below for an extra run.</li>
       <li>A prescription’s review date is the earliest of its end date, its start date plus its review interval (180 days unless the doctor set another), and the review date on the patient’s care plan.</li>
       <li>A starting-plan step that another step follows is left out: it moves on to the next dose, not to a review.</li>
       <li>Parcels not yet sent or locked whose prescription doesn’t cover them.</li>
-    </ul>
-    <h3>What It Does</h3>
+    </ul></details>
+    <details class="treatment-disclosure"><summary><h3>What It Does</h3><span class="treatment-disclosure__chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></summary>
     <ul>
       <li>Gives the prescribing doctor a task in My Tasks, <em>Treatment review due: acknowledge reminder</em>, due at 09:00 on the review date (high priority when it is already due). One per prescription: a run never repeats one. None when that doctor is no longer active.</li>
       <li>Drops each parcel that can no longer go out by the prescription’s end, which never moves. It is cancelled, so it leaves Manual Payments and Weekly Shipping, and any payment for it isn’t taken; it stays on record under Weekly Shipping’s Past Prescription End. One already paid for is held instead, for a doctor to renew the prescription or the practice to refund the patient.</li>
       <li>Holds each parcel whose prescription isn’t valid (paused, revoked or ended) until a doctor reviews it.</li>
-    </ul>
+    </ul></details>
     <p><strong>It sends nothing:</strong> no email or message to patients, doctors or anyone else, automatically or from this button. Completing a reminder only acknowledges it. It doesn’t record a clinical review, renew treatment or order blood tests.</p>
     {% if can_edit_rules %}<form class="console-form" method="post" action="{% url 'portal:treatment-review-run' %}">{% csrf_token %}<input type="hidden" name="review_context" value="{{ run_context }}">{{ run_form.non_field_errors }}<div class="console-form__field"><label for="{{ run_form.within_days.id_for_label }}">{{ run_form.within_days.label }}</label>{{ run_form.within_days }}<small>{{ run_form.within_days.help_text }}</small>{{ run_form.within_days.errors }}</div><label class="treatment-check" for="{{ run_form.confirm.id_for_label }}">{{ run_form.confirm }}<span>{{ run_form.confirm.label }}</span></label>{{ run_form.confirm.errors }}<div><button class="console-button console-button--primary" type="submit">Run the Check Now</button></div></form>{% else %}<p>Only a Super Admin can run an extra check.</p>{% endif %}</section>
   <section class="staff-page-card" aria-labelledby="review-queue-heading"><header class="staff-page-card__header"><h2 id="review-queue-heading">Reviews Due or Approaching · Next 30 Days</h2><span>{{ due_page.paginator.count }} authorisations</span></header><div class="treatment-table-wrap"><table class="staff-phone-cards treatment-table"><thead><tr><th scope="col">Patient</th><th scope="col">Doctor</th><th scope="col">Review due</th><th scope="col">Authorisation expires</th><th scope="col">Action</th></tr></thead><tbody>{% for item in due_page %}<tr><td data-label="Patient">{{ item.patient }}</td><td data-label="Doctor">{{ item.prescribed_by.full_name }}</td><td data-label="Review due">{{ item.review_due_date|date:'j M Y' }}</td><td data-label="Authorisation expires">{{ item.expires_on|date:'j M Y' }}</td><td data-label="Action"><a class="console-button console-button--secondary" href="{% url 'portal:treatment-authorisation-detail' item.pk %}">Open Authorisation</a></td></tr>{% empty %}<tr><td colspan="5">No active or expired authorisations are due in this window.</td></tr>{% endfor %}</tbody></table></div></section>

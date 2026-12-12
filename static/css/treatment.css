@@ -59,6 +59,20 @@
 .treatment-workspace .errorlist { margin: .4rem 0; padding-left: 1.25rem; color: var(--c-a33131); }
 .treatment-pagination { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
 .treatment-workspace details > summary { padding: 1rem 1.5rem; cursor: pointer; font-weight: 600; }
+/* Review Reminders (James, 12 Dec 2026): What It Looks For and What It Does are full-width accordions that start
+   closed; the whole bar opens one, its chevron on the right. Boxed like the record's actions (.record-action). */
+.treatment-workspace details.treatment-disclosure { background: var(--c-fbfdfc); border: 1px solid var(--console-line); border-radius: .8rem; margin-top: 1rem; overflow: hidden; }
+.treatment-workspace details.treatment-disclosure + details.treatment-disclosure { margin-top: .65rem; }
+.treatment-workspace details.treatment-disclosure > summary { align-items: center; display: flex; gap: 1rem; justify-content: space-between; list-style: none; padding: .9rem 1.1rem; transition: background-color .15s ease; }
+.treatment-disclosure > summary::-webkit-details-marker { display: none; }
+.treatment-disclosure > summary:hover { background: var(--console-canvas); }
+.treatment-disclosure > summary:focus-visible { outline: 2px solid var(--c-225369); outline-offset: -2px; border-radius: .8rem; }
+.treatment-panel .treatment-disclosure h3 { font-size: 1rem; margin: 0; }
+.treatment-disclosure__chevron { color: var(--c-1a4457); display: inline-flex; flex: 0 0 auto; }
+.treatment-disclosure__chevron svg { fill: none; height: 1.15rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.3; transition: transform .2s ease; width: 1.15rem; }
+.treatment-disclosure[open] > summary .treatment-disclosure__chevron svg { transform: rotate(180deg); }
+.treatment-disclosure > ul { border-top: 1px solid var(--console-soft-line); display: grid; gap: .45rem; line-height: 1.55; margin: 0; padding: .9rem 1.1rem 1rem 2.5rem; }
+@media (prefers-reduced-motion: reduce) { .treatment-disclosure__chevron svg, .treatment-disclosure > summary { transition: none; } }
 @media (max-width: 58rem) { .treatment-grid { grid-template-columns: 1fr; } .treatment-table { min-width: 42rem; } }
 @media (max-width: 38rem) { .treatment-panel { padding: 1rem; } .treatment-fields { grid-template-columns: 1fr; } .treatment-facts > div { flex-direction: column; gap: .3rem; } .treatment-facts dd { text-align: left; } .treatment-actions .console-button { flex: 1 1 auto; justify-content: center; } }
 
