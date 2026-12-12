@@ -131,7 +131,7 @@ class SinglePracticeBoundaryTests(TestCase):
         from care.clinical import _lock_context, _require_doctor
         from care.operations import require_operations_actor
         from care.patient_care import _own_active_patient
-        from care.review_rules import _lock_practice
+        from care.review_automation import _lock_practice
         from care.task_services import _staff_membership
 
         checks = (
@@ -256,7 +256,9 @@ class BillingDemoSeedTests(TestCase):
         self.assertEqual(james.authorization.max_dose, '10 mg weekly')
         andre = list(plans['Andre'].cycles.order_by('cycle_number').values_list('starts_on', flat=True))
         self.assertEqual({(later - earlier).days for earlier, later in zip(andre, andre[1:])}, {35})
-        self.assertEqual(moved_note(plans['Mark'].authorization)['because'], 'after a missed payment')
+        # Carried on after the missed payment, still to the end the doctor wrote (James, 12 Dec 2026).
+        self.assertIsNone(moved_note(plans['Mark'].authorization))
+        self.assertIn('Carried on', plans['Mark'].authorization.log_text)
         self.assertTrue(Shipment.objects.filter(patient__first_name='Mark', hold_reason__startswith='Missed: ').exists())
         with self.assertRaisesMessage(Exception, 'already seeded'):
             call_command('seed_billing_demo', stdout=StringIO())

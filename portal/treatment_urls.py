@@ -8,10 +8,7 @@ from .subscription_payment_views import SubscriptionPaymentsView
 urlpatterns = [
     path('subscriptions/<int:pk>/payments/', SubscriptionPaymentsView.as_view(), name='subscription-payments'),
     path('subscriptions/<int:pk>/timeline/', views.SubscriptionTimelineView.as_view(), name='subscription-timeline'),
-    path('review-rules/', review_views.ReviewRuleListView.as_view(), name='treatment-review-rules'),
-    path('review-rules/new/', review_views.ReviewRuleEditorView.as_view(), name='treatment-review-rule-create'),
-    path('review-rules/default/', review_views.ReviewDefaultUpdateView.as_view(), name='treatment-review-default'),
-    path('review-rules/<int:pk>/', review_views.ReviewRuleEditorView.as_view(), name='treatment-review-rule-detail'),
+    path('review-rules/', review_views.ReviewCheckView.as_view(), name='treatment-review-rules'),
     path('authorisations/', views.AuthorizationListView.as_view(), name='treatment-authorisations'),
     path('patients/<int:patient_pk>/authorisations/new/', views.AuthorizationEditorView.as_view(), name='treatment-authorisation-create'),
     path('authorisations/<int:pk>/', views.AuthorizationDetailView.as_view(), name='treatment-authorisation-detail'),

@@ -20,12 +20,13 @@ from practices.services import ACTIVE_COMPANY_SESSION_KEY
 from .billing import approve_mandate, parcel_payment, payment_day_for, start_debit_order
 from .manual_payments import WAITING, awaiting_payment, confirm_manual_payment, pays_manually, ship_days
 from .models import (
-    DebitMandate, DeliveryAddress, MedicationDose, MedicationProduct, Payment, PracticeSettings, Shipment,
+    AuditEvent, DebitMandate, DeliveryAddress, MedicationDose, MedicationProduct, Payment, PracticeSettings, Shipment,
     SubscriptionCycle, TreatmentAuthorization,
 )
 from .operations import lock_reasons, prepare_shipment, prepare_week
 from .parcels import first_shipping_day
-from .prescriptions import change_prescription, renew_prescription
+from .prescriptions import PAID_PAST_END, PAST_END, change_prescription, renew_prescription
+from .review_automation import run_daily_review_tasks
 from .treatment import enroll_local_subscription
 
 WEEK = timedelta(weeks=1)
@@ -163,17 +164,72 @@ class ManualPaymentParcelTests(ManualPaymentFixture):
         with self.assertRaisesMessage(ValidationError, 'isn’t waiting for a payment any more'):
             confirm_manual_payment(company=self.company, actor=self.admin, shipment=first, amount=Decimal('3295'))
 
-    def test_another_day_moves_the_parcels_after_it_and_the_end_with_it(self):
+    def test_another_day_moves_the_parcels_after_it_but_never_the_end(self):
         prescription = self.prescribe()
         first, *later = self.parcels()
         day = first.scheduled_for + 2 * WEEK
         self.assertIn(day, ship_days(first))
         _, moved = confirm_manual_payment(company=self.company, actor=self.admin, shipment=first, amount=Decimal('3295'), ship_on=day)
-        self.assertEqual((moved['weeks'], moved['parcels']), (2, len(later)))
+        self.assertEqual((moved['weeks'], moved['parcels'], moved['dropped']), (2, len(later), []))
         self.assertEqual([parcel.scheduled_for for parcel in self.parcels()],
                          [day] + [parcel.scheduled_for + 2 * WEEK for parcel in later])
         prescription.refresh_from_db()
-        self.assertEqual(prescription.expires_on, self.first_pens + 14 * WEEK)
+        self.assertEqual(prescription.expires_on, self.first_pens + 12 * WEEK)
+
+    def test_paid_late_the_parcels_that_would_go_after_the_end_are_dropped(self):
+        """James, 12 Dec 2026: nothing ships after the prescription's end, and the end never moves."""
+        prescription = self.prescribe()
+        first, second, third = self.parcels()
+        # No shipping day after the end is offered.
+        self.assertEqual(max(ship_days(first)), self.first_pens + 7 * WEEK)
+        self.assertEqual(max(ship_days(third)), self.first_pens + 12 * WEEK)
+        _, moved = confirm_manual_payment(company=self.company, actor=self.admin, shipment=first, amount=Decimal('3295'),
+                                          ship_on=self.first_pens + 6 * WEEK)
+        self.assertEqual(moved['dropped'], [third.scheduled_for + 6 * WEEK])
+        self.assertEqual([parcel.scheduled_for for parcel in self.parcels()], [self.first_pens + 6 * WEEK, self.first_pens + 10 * WEEK])
+        third.refresh_from_db()
+        self.assertEqual(third.status, Shipment.Status.CANCELLED)
+        self.assertTrue(third.hold_reason.startswith(PAST_END))
+        self.assertNotIn(third.pk, awaiting_payment(Shipment.objects.all()).values_list('pk', flat=True))
+        prescription.refresh_from_db()
+        self.assertEqual(prescription.expires_on, self.first_pens + 12 * WEEK)
+
+    def test_a_parcel_already_paid_for_is_held_not_dropped(self):
+        prescription = self.prescribe()
+        first, *later = self.parcels()
+        confirm_manual_payment(company=self.company, actor=self.admin, shipment=first, amount=Decimal('3295'))
+        # Its day then passed without it going out (held for an address, say), and the prescription has ended.
+        TreatmentAuthorization.objects.filter(pk=prescription.pk).update(expires_on=self.today - timedelta(days=1))
+        for _ in range(2):  # The next morning's run changes nothing more.
+            stats = run_daily_review_tasks(self.company)
+        first.refresh_from_db()
+        self.assertEqual(first.status, Shipment.Status.HELD)
+        self.assertTrue(first.hold_reason.startswith(PAID_PAST_END))
+        self.assertIn('A doctor must renew it, or refund the patient.', first.hold_reason)
+        self.assertEqual(stats['parcels_dropped'], 0)
+        self.assertEqual(self.parcels(), [first])
+        self.assertEqual(AuditEvent.objects.filter(action='shipment.paid_past_end').count(), 1)
+        self.assertEqual(AuditEvent.objects.filter(action='shipment.dropped_past_end').count(), len(later))
+
+    def test_once_the_prescription_has_ended_no_payment_is_confirmed_and_the_0500_check_drops_it(self):
+        prescription = self.prescribe()
+        first, *later = self.parcels()
+        # Its last day passed before anyone paid.
+        TreatmentAuthorization.objects.filter(pk=prescription.pk).update(expires_on=self.today - timedelta(days=1))
+        first.refresh_from_db()
+        self.assertEqual(ship_days(first), [])
+        with self.assertRaisesMessage(ValidationError, 'so this parcel can’t go out any more. A doctor must renew it first.'):
+            confirm_manual_payment(company=self.company, actor=self.admin, shipment=first, amount=Decimal('3295'))
+        self.assertFalse(Payment.objects.exists())
+        self.login(self.admin)
+        page = self.client.get(reverse('portal:ops-manual-payments'))
+        self.assertContains(page, f'Too late: the prescription ends {self.today - timedelta(days=1):%a, %-d %b}, before it could go out.')
+        self.assertNotContains(page, f'action="{reverse("portal:ops-manual-payment-confirm", args=[first.pk])}"')
+        stats = run_daily_review_tasks(self.company)
+        self.assertEqual(stats['parcels_dropped'], 3)
+        self.assertEqual(self.parcels(), [])
+        self.assertFalse(awaiting_payment(Shipment.objects.all()).exists())
+        self.assertEqual(AuditEvent.objects.filter(action='shipment.dropped_past_end').count(), 3)
 
     def test_only_a_shipping_day_offered_can_be_picked(self):
         self.prescribe()

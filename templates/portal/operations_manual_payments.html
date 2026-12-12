@@ -59,6 +59,10 @@
       <h2 id="payment-{{ parcel.pk }}-title">Confirm Payment</h2>
       <p class="app-dialog__sub">{{ parcel.patient }} · {% for line in parcel.lines %}{{ line.product.name }} {{ line.dose }}, {{ line.quantity }} pen{{ line.quantity|pluralize }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>
       {% if parcel.confirm_errors %}<div class="record-error" role="alert">{{ parcel.confirm_errors|join:' ' }}</div>{% endif %}
+      {% if parcel.too_late %}
+      <p>{{ parcel.too_late }} The 05:00 check takes it off this list. It stays on record under Weekly Shipping’s Past Prescription End.</p>
+      <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button></div>
+      {% else %}
       <form class="console-form app-dialog__form" method="post" action="{% url 'portal:ops-manual-payment-confirm' parcel.pk %}">{% csrf_token %}<input type="hidden" name="workflow_context" value="{{ parcel.confirm_context }}"><input type="hidden" name="next" value="{{ here }}">
         <div class="console-form__field"><label for="payment-{{ parcel.pk }}-amount">Amount received (R)</label><input id="payment-{{ parcel.pk }}-amount" type="number" name="amount" min="0.01" max="100000" step="0.01" inputmode="decimal" value="{{ parcel.confirm_form.amount.value|default_if_none:'' }}" required>{% if parcel.price is not None %}<small>The parcel costs R{{ parcel.price|floatformat:"-2" }}.</small>{% endif %}</div>
         <div class="console-form__field"><label for="payment-{{ parcel.pk }}-method">Paid by</label>
@@ -66,10 +70,11 @@
         <div class="console-form__field"><label for="payment-{{ parcel.pk }}-reference">Reference <span class="manual-payments__optional">(optional)</span></label><input id="payment-{{ parcel.pk }}-reference" type="text" name="reference" maxlength="120" value="{{ parcel.confirm_form.reference.value|default:'' }}" autocomplete="off" placeholder="Such as the EFT reference"></div>
         <div class="console-form__field"><label for="payment-{{ parcel.pk }}-day">Ships on</label>
           <select id="payment-{{ parcel.pk }}-day" name="ship_on">{% for value, label in parcel.confirm_form.fields.ship_on.choices %}<option value="{{ value }}"{% if value == parcel.confirm_form.ship_on.value|stringformat:'s' %} selected{% endif %}>{{ label }}{% if value == parcel.scheduled_for|date:'Y-m-d' %} (planned){% endif %}</option>{% endfor %}</select>
-          <small>{% if parcel.overdue %}Its planned day, {{ parcel.scheduled_for|date:'D, j M' }}, has passed its order cut-off.{% endif %} Another day moves the parcels after it by the same weeks, and the end of the prescription with them.</small>
+          <small>{% if parcel.overdue %}Its planned day, {{ parcel.scheduled_for|date:'D, j M' }}, has passed its order cut-off.{% endif %} Another day moves the parcels after it by the same weeks.{% if parcel.ends_on %} The prescription still ends on {{ parcel.ends_on|date:'j M Y' }}: a parcel that would then go after it is dropped.{% endif %}</small>
         </div>
         <div class="app-dialog__actions"><button class="console-button console-button--secondary" type="button" data-dialog-close>Back</button><button class="console-button console-button--primary" type="submit">Confirm Payment</button></div>
       </form>
+      {% endif %}
     </div>
   </dialog>
 {% endfor %}{% endif %}

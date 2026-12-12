@@ -1,0 +1,10 @@
+/* Shipping > Past Prescription End (templates/portal/operations_past_end.html, 12 Dec 2026): the parcels that couldn't
+   go out by the end of their prescription. Tables as Shipping's others (operations.css). */
+.past-end + .past-end { margin-top: 1.25rem; }
+.past-end__table td[data-label="Actions"] { padding-left: .35rem; text-align: right; white-space: nowrap; width: 1%; }
+.past-end__table td[data-label="Why"] { max-width: 22rem; }
+/* On a phone the table is a card per row (staff_mobile.css). */
+@media (max-width: 52rem) {
+  .past-end__table td[data-label="Actions"] { padding-left: 0; text-align: left; width: auto; }
+  .past-end__table td[data-label="Why"] { max-width: none; }
+}

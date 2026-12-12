@@ -1,7 +1,8 @@
 """This parcel and everything after it (James, 25 Nov 2026): moving a prescription parcel on its shipment page can take
 the rest of the treatment with it, by the same whole weeks: the patient's later parcels, the payment periods and the
-next payment (a week before its parcel), the prescription's end and any later plan step, and the care plan's review
-date. The clinical log notes it and the patient sees it in Prescription changes."""
+next payment (a week before its parcel), and any later plan step. The prescription's end never moves (James, 12 Dec
+2026): a later parcel that would then go after it is dropped. The clinical log notes it and the patient sees it in
+Prescription changes."""
 
 from datetime import timedelta
 from unittest import mock
@@ -11,12 +12,12 @@ from django.utils import timezone
 
 from .billing import next_payment_on
 from .models import (
-    MedicationDose, MedicationProduct, PatientEvent, Shipment, ShipmentItem, StartingPlan, StartingPlanStep, SubscriptionCycle,
+    AuditEvent, MedicationDose, MedicationProduct, PatientEvent, Shipment, ShipmentItem, StartingPlan, StartingPlanStep, SubscriptionCycle,
     TreatmentAuthorization,
 )
 from .operations import change_parcel
 from .parcels import schedule_parcels
-from .prescriptions import PARCEL_MOVED, move_with_later_parcels, moved_note, moves_with_later
+from .prescriptions import PAST_END, move_with_later_parcels, moved_note, moves_with_later
 from .test_billing import BillingFixture
 
 WEEK = timedelta(weeks=1)
@@ -47,34 +48,33 @@ class MoveWithLaterTests(BillingFixture):
         return change_parcel(shipment=parcel, actor=self.admin, scheduled_for=day, with_later=True,
                              quantities={item.pk: item.quantity for item in parcel.items.all()}).moved_with_later
 
-    def test_a_week_earlier_brings_the_later_parcels_the_next_payment_and_the_end_with_it(self):
+    def test_a_week_earlier_brings_the_later_parcels_and_the_next_payment_but_never_the_end(self):
         self.assertEqual(self.parcels(), self.weeks(0, 4, 8, 12, 16, 20))
         self.assertEqual(self.plan.next_debit_on, self.first + 3 * WEEK)
         review = self.plan.review_due_on
         Shipment.objects.filter(pk=self.parcel(8).pk).update(status=Shipment.Status.READY)
         moved = self.move(self.parcel(4), self.first + 3 * WEEK)
         self.assertEqual(moved, {'weeks': -1, 'parcels': 4, 'next_payment': self.first + 2 * WEEK,
-                                 'ends_on': self.first + 23 * WEEK})
+                                 'ends_on': self.first + 24 * WEEK, 'dropped': []})
         self.assertEqual(self.parcels(), self.weeks(0, 3, 7, 11, 15, 19))
         # A later parcel marked ready goes back to draft, to be checked again.
         self.assertEqual(Shipment.objects.get(scheduled_for=self.first + 7 * WEEK).status, Shipment.Status.DRAFT)
-        # Still valid from the payment; it ends a week sooner, with its last parcel's pens.
+        # Still valid from the payment, and to the day the doctor wrote.
         self.auth.refresh_from_db()
-        self.assertEqual((self.auth.starts_on, self.auth.expires_on), (self.today, self.first + 23 * WEEK))
+        self.assertEqual((self.auth.starts_on, self.auth.expires_on), (self.today, self.first + 24 * WEEK))
         # The period paid for ends with the moved parcel, whose payment comes a week before it.
         cycle = SubscriptionCycle.objects.get()
         self.assertEqual((cycle.due_on, cycle.starts_on, cycle.ends_on), (self.today, self.first, self.first + 3 * WEEK - timedelta(days=1)))
         self.plan.refresh_from_db()
         self.assertEqual((self.plan.next_debit_on, next_payment_on(self.plan)), (self.first + 2 * WEEK, self.first + 2 * WEEK))
-        self.assertEqual(self.plan.review_due_on, review - WEEK)
-        # The clinical log and the "Moved from" note; the patient's Prescription changes card.
+        self.assertEqual(self.plan.review_due_on, review)
+        # The clinical log; no "Moved from" note; the patient's Prescription changes card.
         self.assertIn(f'Parcel of {self.first + 4 * WEEK:%-d %b %Y} moved to {self.first + 3 * WEEK:%-d %b %Y} by ', self.auth.log_text)
-        self.assertIn(f'with the parcels after it: a week earlier, valid to {self.first + 23 * WEEK:%-d %b %Y}.', self.auth.log_text)
-        self.assertEqual(moved_note(self.auth), {'from': self.first + 24 * WEEK, 'because': PARCEL_MOVED})
+        self.assertIn(f'with the parcels after it: a week earlier, still valid to {self.first + 24 * WEEK:%-d %b %Y}.', self.auth.log_text)
+        self.assertIsNone(moved_note(self.auth))
         self.assertEqual(PatientEvent.objects.get(title='Parcels moved').detail, (
             f'Your parcel of {self.first + 4 * WEEK:%a, %-d %b} now goes out on {self.first + 3 * WEEK:%a, %-d %b}, and your '
-            f'parcels after it a week earlier too. Your next payment is on {self.first + 2 * WEEK:%a, %-d %b}, and your '
-            f'prescription now runs to {self.first + 23 * WEEK:%a, %-d %b %Y}.'))
+            f'parcels after it a week earlier too. Your next payment is on {self.first + 2 * WEEK:%a, %-d %b}.'))
 
         # Moved back, everything is as the doctor wrote it again.
         self.move(self.parcel(3), self.first + 4 * WEEK)
@@ -95,7 +95,32 @@ class MoveWithLaterTests(BillingFixture):
         self.plan.refresh_from_db()
         self.assertEqual(self.plan.next_debit_on, self.first + 4 * WEEK)
         self.auth.refresh_from_db()
-        self.assertEqual((self.auth.starts_on, self.auth.expires_on), (self.today, self.first + 25 * WEEK))
+        self.assertEqual((self.auth.starts_on, self.auth.expires_on), (self.today, self.first + 24 * WEEK))
+
+    def test_a_later_parcel_that_would_go_after_the_end_is_dropped(self):
+        # On the prescription's last day is still in time; a week after it isn't (James, 12 Dec 2026).
+        moved = self.move(self.parcel(4), self.first + 8 * WEEK)
+        self.assertEqual((moved['parcels'], moved['dropped']), (4, []))
+        self.assertEqual(self.parcels(), self.weeks(0, 8, 12, 16, 20, 24))
+        moved = self.move(self.parcel(8), self.first + 9 * WEEK)
+        self.assertEqual(moved, {'weeks': 1, 'parcels': 3, 'next_payment': self.first + 8 * WEEK,
+                                 'ends_on': self.first + 24 * WEEK, 'dropped': [self.first + 25 * WEEK]})
+        self.assertEqual(self.parcels(), self.weeks(0, 9, 13, 17, 21))
+        dropped = Shipment.objects.get(scheduled_for=self.first + 25 * WEEK)
+        self.assertEqual(dropped.status, Shipment.Status.CANCELLED)
+        self.assertTrue(dropped.hold_reason.startswith(f'{PAST_END} on {self.first + 24 * WEEK:%-d %b %Y}: moved a week later'))
+        self.assertTrue(AuditEvent.objects.filter(action='shipment.dropped_past_end', target_id=str(dropped.pk)).exists())
+        self.auth.refresh_from_db()
+        self.assertEqual(self.auth.expires_on, self.first + 24 * WEEK)
+        self.assertIn(f'Dropped, as they would go out after it: {self.first + 25 * WEEK:%-d %b}.', self.auth.log_text)
+        self.assertIn(f'so your parcel of {self.first + 25 * WEEK:%-d %b} won’t go out. Your doctor can renew it.',
+                      PatientEvent.objects.filter(title='Parcels moved').latest('pk').detail)
+        # Nothing moves to after the end, alone or with the parcels after it.
+        last = Shipment.objects.get(scheduled_for=self.first + 21 * WEEK)
+        for with_later in (True, False):
+            with self.assertRaisesMessage(ValidationError, 'so this parcel can’t go out on'):
+                change_parcel(shipment=last, actor=self.admin, scheduled_for=self.first + 25 * WEEK, with_later=with_later,
+                              quantities={item.pk: item.quantity for item in last.items.all()})
 
     def test_a_payment_brought_before_today_is_taken_today(self):
         # The day after the first parcel (a Wednesday), the second is brought forward to the next shipping day: its
@@ -195,11 +220,13 @@ class MoveWithLaterPlanTests(BillingFixture):
         change_parcel(shipment=second, actor=self.admin, scheduled_for=second.scheduled_for - WEEK, with_later=True,
                       quantities={item.pk: item.quantity for item in second.items.all()})
         after = [(step.starts_on, step.expires_on) for step in steps()]
-        # The first step keeps its start and ends a week sooner; the later steps move whole: they still meet.
+        # The first step keeps its start and ends a week sooner; the later steps move with it, so they still meet, but
+        # the last still ends when the doctor wrote (James, 12 Dec 2026).
         self.assertEqual(after[0], (before[0][0], before[0][1] - WEEK))
-        self.assertEqual(after[1:], [(starts - WEEK, ends - WEEK) for starts, ends in before[1:]])
+        self.assertEqual(after[1:-1], [(starts - WEEK, ends - WEEK) for starts, ends in before[1:-1]])
+        self.assertEqual(after[-1], (before[-1][0] - WEEK, before[-1][1]))
         self.assertEqual(after[1][0] - after[0][1], before[1][0] - before[0][1])
         self.assertEqual(list(Shipment.objects.filter(scheduled_for__gte=second.scheduled_for - WEEK).exclude(
             status=Shipment.Status.CANCELLED).order_by('scheduled_for').values_list('scheduled_for', flat=True)),
             [day - WEEK for day in later])
-        self.assertEqual(moved_note(TreatmentAuthorization.objects.get(pk=first.pk))['from'], max(ends for _, ends in before))
+        self.assertIsNone(moved_note(TreatmentAuthorization.objects.get(pk=first.pk)))

@@ -21,5 +21,7 @@ class CompoundingCancelForm(forms.Form):
 
 
 class ReviewRunForm(forms.Form):
-    within_days = forms.IntegerField(label='Look ahead (days)', min_value=0, max_value=90, initial=30)
-    confirm = forms.BooleanField(label='Run this local check, create missing reminders and hold invalid-authorisation shipments. No emails will be sent.')
+    within_days = forms.IntegerField(label='Look ahead (days)', min_value=0, max_value=90, initial=30,
+                                     help_text='From 0 to 90. The 05:00 run uses 30.')
+    confirm = forms.BooleanField(label='Run the check now: create the missing reminders, drop parcels past a '
+                                       'prescription’s end and hold parcels whose prescription isn’t valid. Nothing is sent.')

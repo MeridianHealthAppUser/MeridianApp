@@ -33,6 +33,7 @@ from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from practices.models import Company, CompanyMembership
@@ -344,6 +345,46 @@ def period_has_parcel(subscription, due, *, after=None):
     return period_start(subscription, due, after=after) < end
 
 
+def too_late_for_pens(subscription, when=None):
+    """Whether a payment taken now could no longer buy pens: the first shipping day whose order cut-off is still to come
+    is after the prescription's last day, which never moves (James, 12 Dec 2026). Such a payment isn't taken."""
+    from .parcels import first_shipping_day
+
+    end = prescription_ends_on(subscription)
+    return end is not None and first_shipping_day(when or timezone.now(), subscription.company_id) > end
+
+
+def _ships_in_period(cycle):
+    """Whether a parcel the period pays for was sent, or is locked for this week's shipping."""
+    return Shipment.objects.filter(subscription_id=cycle.subscription_id, scheduled_for__gte=cycle.starts_on,
+                                   scheduled_for__lte=_cycle_end(cycle)).filter(
+        Q(status__in=(Shipment.Status.DISPATCHED, Shipment.Status.DELIVERED)) | Q(locked_at__isnull=False)).exists()
+
+
+def cancel_periods_without_parcels(subscription):
+    """Cancel each unpaid payment period of a subscription that no parcel still to go out (or sent) falls in: its
+    parcels were dropped after the prescription's end (care.prescriptions.drop_past_end). Its invoice is voided."""
+    parcels = Shipment.objects.filter(subscription=subscription).exclude(status=Shipment.Status.CANCELLED)
+    cancelled = []
+    for cycle in subscription.cycles.filter(status__in=(SubscriptionCycle.Status.PENDING, SubscriptionCycle.Status.FAILED)):
+        if parcels.filter(scheduled_for__gte=cycle.starts_on, scheduled_for__lte=_cycle_end(cycle)).exists():
+            continue
+        if Payment.objects.filter(subscription_cycle=cycle, status=Payment.Status.PENDING).exists():
+            continue  # A debit with the provider: its answer decides.
+        end = prescription_ends_on(subscription)
+        cycle.status, cycle.next_attempt_on = SubscriptionCycle.Status.CANCELLED, None
+        cycle.failure_reason = (f'Not taken: the prescription ends on {end:%-d %b %Y}, before these pens could go out.'
+                                if end else 'Not taken: no parcel left to pay for.')[:300]
+        cycle.save(update_fields=('status', 'next_attempt_on', 'failure_reason', 'updated_at'))
+        Invoice.objects.filter(subscription_cycle=cycle).exclude(status=Invoice.Status.PAID).update(status=Invoice.Status.VOID)
+        cancelled.append(cycle)
+    if cancelled and subscription.status == PatientSubscription.Status.PAYMENT_RETRY and not subscription.cycles.filter(
+            status__in=(SubscriptionCycle.Status.PENDING, SubscriptionCycle.Status.FAILED), attempts__gt=0).exists():
+        subscription.status = PatientSubscription.Status.ACTIVE
+        subscription.save(update_fields=('status', 'updated_at'))
+    return cancelled
+
+
 def next_payment_on(subscription):
     """When the card is next charged: None before a card is added, or when the prescription ends first."""
     day = subscription.next_debit_on
@@ -573,11 +614,22 @@ def collect_cycle(cycle, *, today=None, actor=None, request=None):
         return None
     if Payment.objects.filter(subscription_cycle=cycle, status=Payment.Status.PENDING).exists():
         return None  # A debit already sent is waiting for the provider's answer (a DebiCheck collection takes days).
+    subscription = cycle.subscription
+    if too_late_for_pens(subscription, today):
+        # Paid now, its pens would go out after the prescription ends: they are dropped, and nothing is taken.
+        from .prescriptions import drop_past_end
+
+        drop_past_end(list(Shipment.objects.filter(subscription=subscription).select_related('company', 'patient', 'authorization')),
+                      'not paid in time')
+        cancel_periods_without_parcels(subscription)
+        cycle.refresh_from_db()
+        if cycle.status == SubscriptionCycle.Status.CANCELLED:
+            return None
+        # Still paying for a parcel already sent, or locked for this week's shipping: that is taken as usual.
     from .subscription_discounts import refresh_cycle_price, waive_cycle
     refresh_cycle_price(cycle)
     if cycle.amount == 0 and cycle.discount_amount > 0:
         return waive_cycle(cycle, actor)
-    subscription = cycle.subscription
     mandate = DebitMandate.objects.filter(subscription=subscription, status__in=LIVE_MANDATES).order_by('-approved_at', '-pk').first()
     if mandate is None:
         cycle.failure_reason = 'No card saved.'
@@ -907,6 +959,9 @@ def start_cycle_payment(*, cycle, actor, request=None):
         raise ValidationError('This payment is already settled.')
     if cycle.payments.filter(status=Payment.Status.PENDING).exists():
         raise ValidationError('A payment is already being processed. Wait for its result before starting another.')
+    if too_late_for_pens(cycle.subscription) and not _ships_in_period(cycle):
+        raise ValidationError(f'Your prescription ends on {prescription_ends_on(cycle.subscription):%-d %b %Y}, before these '
+                              'pens could go out, so there’s nothing to pay. Your doctor can renew it.')
     from .subscription_discounts import refresh_cycle_price, waive_cycle
     refresh_cycle_price(cycle)
     if cycle.amount == 0 and cycle.discount_amount > 0:

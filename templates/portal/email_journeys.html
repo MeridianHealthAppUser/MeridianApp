@@ -11,7 +11,7 @@
         <thead><tr><th scope="col">Sent</th><th scope="col">Email</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>{% for email in track.emails %}<tr>
           <td data-label="Sent">{% if email.delay_days %}Day {{ email.delay_days }}{% else %}The day they join{% endif %}</td>
-          <td data-label="Email"><strong>{{ email.name }}</strong></td>
+          <td data-label="Email"><strong>{{ email.name }}</strong>{% if email.design == 'html' %} <span class="ops-paid ops-paid--due">Uploaded HTML</span>{% endif %}</td>
           <td data-label="Subject">{{ email.subject_template }}</td>
           <td data-label="Status"><span class="ops-paid ops-paid--{% if email.is_active %}paid{% else %}due{% endif %}">{% if email.is_active %}On{% else %}Off{% endif %}</span></td>
           <td data-label="Actions"><a class="console-button console-button--secondary" href="{% url 'portal:email-journey-edit' email.pk %}">Edit<span class="sr-only"> {{ email.name }}</span></a></td>

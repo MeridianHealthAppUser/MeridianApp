@@ -66,6 +66,8 @@ STAFF_PAGES = {
     'ops-manual-payments-confirmed': Page('Manual Payments', 'manual', 'admin'),
     'ops-history': Page('Dispatch History', 'history', 'shipping'),
     'ops-history-earlier': Page('Earlier Dispatches', 'history', 'shipping'),
+    # Opened from Weekly Shipping's Past Prescription End button, as Lead History is from Leads (James, 12 Dec 2026).
+    'ops-past-end': Page('Past Prescription End', 'shipping', 'admin'),
     'ops-orders': Page('Non-prescriptions', 'orders', 'admin'),
     'staff-leads': Page('Leads and Enquiries', 'leads', 'admin'),
     'staff-lead-history': Page('Lead History', 'leads', 'admin'),
@@ -80,7 +82,7 @@ STAFF_PAGES = {
     'account-access-history': Page('My Access History', 'access_history', 'super_admin'),
     'screening-setup': Page('Screening Setup', 'screening', 'super_admin'),
     'practice-settings': Page('Practice Settings', 'practice_settings', 'super_admin'),
-    'treatment-review-rules': Page('Review Planning Rules', 'review_rules', 'super_admin'),
+    'treatment-review-rules': Page('Review Reminders', 'review_rules', 'super_admin'),
     'management-users': Page('Users and Roles', 'users', 'super_admin'),
     'archived-records': Page('Archived Records', 'archived_records', 'super_admin'),
     'management-practices': Page('Practices', 'practices', 'super_admin'),
@@ -131,7 +133,6 @@ HTML_PAGE_ROUTES = frozenset(STAFF_PAGES) | frozenset(PATIENT_PAGES) | frozenset
     'patient-details-edit', 'policy-create', 'staff-data-request-detail', 'staff-menu-section',
     'staff-patient-record', 'task-create', 'task-edit',
     'treatment-authorisation-create', 'treatment-authorisation-detail', 'treatment-authorisation-renew',
-    'treatment-review-rule-create', 'treatment-review-rule-detail',
 ))
 
 PATIENT_HTML_PAGE_ROUTES = frozenset(PATIENT_PAGES) | frozenset((

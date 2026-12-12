@@ -299,13 +299,13 @@ class StaffAppointmentListTests(AppointmentLifecycleFixture):
         self.assertIn(f'<input type="hidden" name="next" value="{record}?tab=appointments">', dialog)
         response, rows = self.listed(record, tab='appointments', list='past')
         self.assertEqual(rows, [past.pk])
-        # Practice administrators still don't open records; a doctor in the Clinician role has the tab (29 Nov 2026).
+        # Practice administrators still don't open records; a doctor in the Clinician role works from the Overview
+        # (no Appointments tab since 11 Dec 2026).
         self.login(self.admin)
         self.assertRedirects(self.client.get(record, {'tab': 'appointments'}), reverse('portal:desktop-dashboard'),
                              fetch_redirect_response=False)
         self.login(self.doctor)
-        response, rows = self.listed(record, tab='appointments', list='past')
-        self.assertEqual(rows, [past.pk])
+        self.assertRedirects(self.client.get(record, {'tab': 'appointments'}), f'{record}?tab=overview', fetch_redirect_response=False)
 
     def test_edit_and_cancel_come_back_to_the_list_they_were_made_from(self):
         moving = self.at(timedelta(days=2))

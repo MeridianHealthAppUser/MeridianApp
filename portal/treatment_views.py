@@ -19,7 +19,7 @@ from django.views import View
 from django.views.decorators.cache import never_cache
 
 from care.billing import paid_before_pause
-from care.prescriptions import ask_to_confirm, start_check
+from care.prescriptions import NOT_REACHED, ask_to_confirm, start_check
 from care.followups import request_help
 from care.models import AuditEvent, MedicationProduct, PatientSubscription, Shipment, TreatmentAuthorization
 from care.treatment import (
@@ -249,6 +249,10 @@ def _state(authorization, replaced, revoke, today):
             by = f' by {revoke.actor.titled_name}' if revoke.actor else ''
             return {'key': 'revoked', 'label': 'Revoked', 'tone': 'cancelled', 'warning': True,
                     'note': f'Revoked on {timezone.localdate(revoke.created_at):%-d %b %Y}{by}, so it is no longer valid for dispensing.'}
+        if (authorization.change_reason or '').startswith(NOT_REACHED):
+            # A starting plan's step the course ended before (its end never moves: James, 12 Dec 2026).
+            return {'key': 'cancelled', 'label': 'Not Reached', 'tone': 'none',
+                    'note': f'{authorization.change_reason} It was never in effect.'}
         return {'key': 'cancelled', 'label': 'Cancelled', 'tone': 'cancelled', 'warning': True,
                 'note': 'Cancelled, so it is not valid for dispensing.'}
     if authorization.expires_on < today:

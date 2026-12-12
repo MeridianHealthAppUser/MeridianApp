@@ -56,9 +56,8 @@ EVENT_LOG_SECTIONS = (
         ('Messages sent to patients and colleagues', False), ('Conversations closed or reopened', False),
         ('Clinicians and colleagues added to conversations', False),
     )),
-    ('Catalogue and review rules', (
+    ('Catalogue', (
         ('Catalogue changes', False),
-        ('Review rules changed', False),
     )),
     ('Practice administration', (
         ('Staff accounts, roles and clinician types changed', False), ('Practice details and settings changed', False),

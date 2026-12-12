@@ -45,10 +45,12 @@ CLINICAL_TABS = {'consultations', 'blood-tests', 'notes', 'treatment'}
 # The Tasks tab's Status filter says "Complete" for Done, as its status tags do (task_status.html; James, 5 Dec 2026).
 TASK_STATUS_CHOICES = [(value, 'Complete' if value == ClinicalTask.Status.DONE else label)
                        for value, label in ClinicalTask.Status.choices]
-# Doctors (the Clinician role) work from the Overview: they also see Appointments and Consultations (James, 29 Nov 2026),
-# Blood results, Treatment (James, 26 Nov 2026: the patient's subscriptions with their weekly timelines, and their
-# non-prescription orders) and, for their own patients, Messages.
-CLINICIAN_TABS = {'overview', 'appointments', 'consultations', 'blood-tests', 'treatment', 'messages'}
+# Doctors (the Clinician role) work from the Overview: they also see Blood results, Treatment (James, 26 Nov 2026: the
+# patient's subscriptions with their weekly timelines, and their non-prescription orders) and, for their own patients,
+# Messages. Appointments and Consultations, theirs from 29 Nov, were taken away again on 11 Dec 2026 (Dr Czech via
+# James): doctors find appointments on the Calendar, and write consultation notes from the appointment's page or as a
+# note on the Overview's log. Super Admins still see both tabs.
+CLINICIAN_TABS = {'overview', 'blood-tests', 'treatment', 'messages'}
 OPERATIONAL_AUDIT_LABELS = {
     'appointment.created': 'Appointment booked', 'appointment.patient_booked': 'Appointment booked by patient',
     'appointment.status_changed': 'Appointment status changed', 'appointment.proposal.accepted': 'Appointment time changed',
@@ -79,9 +81,8 @@ def workspace_url(patient, tab='overview', **query):
 
 
 def shows_tab(membership, user, patient, tab):
-    """Doctors (the Clinician role) see the Overview, Appointments, Consultations, Blood results, Treatment and, only as
-    the patient's Prescribing doctor, Messages: another doctor's conversations with the patient aren't theirs to read.
-    Super Admins see every tab.
+    """Doctors (the Clinician role) see the Overview, Blood results, Treatment and, only as the patient's Prescribing
+    doctor, Messages: another doctor's conversations with the patient aren't theirs to read. Super Admins see every tab.
     Practice administrators don't open records (portal.record_access)."""
     if tab in CLINICAL_TABS and not membership.has_clinical_access:
         return False

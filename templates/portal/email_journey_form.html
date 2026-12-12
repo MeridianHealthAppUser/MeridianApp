@@ -1,9 +1,25 @@
 {% extends 'portal/staff_page_base.html' %}{% load static workspace_ui %}
 {% block title %}{% if journey %}{{ journey.name }}{% else %}New Journey Email{% endif %} | Meridian{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/operations.css' %}?v=20261203a">{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/operations.css' %}?v=20261203a"><link rel="stylesheet" href="{% static 'css/email_journeys.css' %}?v=20261212a">{% endblock %}
 {% block breadcrumbs %}{% breadcrumbs 'Email journeys' 'portal:email-journeys' journey.name|default:'New email' %}{% endblock %}
 {% block page_heading %}<header class="staff-page-header"><div><h1>{% if journey %}{{ journey.name }}{% else %}New Journey Email{% endif %}</h1><p>{{ company.name }}{% if journey %} · {{ journey.get_track_display }}{% endif %}</p></div></header>{% endblock %}
-{% block page_content %}<div class="ops-grid">
-  <section class="staff-page-card ops-panel"><form method="post" action="{{ request.path }}" class="ops-form">{% csrf_token %}{% include 'portal/operations_fields.html' %}<div class="ops-actions"><button class="console-button console-button--primary" type="submit">Save</button><a class="console-button console-button--secondary" href="{% url 'portal:email-journeys' %}">Back</a></div></form></section>
-  <section class="staff-page-card ops-panel"><h2>Preview</h2>{% if preview %}<p><strong>{{ preview.subject }}</strong></p><p class="ops-note">{{ preview.body|linebreaksbr }}</p><p>Shown with your name. Save to see changes here.</p>{% else %}<p>Save the email to preview it.</p>{% endif %}</section>
+{% block page_content %}<div class="{% if preview.design == 'html' %}journey-layout{% else %}ops-grid{% endif %}">
+  <section class="staff-page-card ops-panel"><form method="post" action="{{ request.path }}" enctype="multipart/form-data" class="ops-form journey-form">{% csrf_token %}{{ form.non_field_errors }}
+    {% for field in fields.common %}{% include 'portal/operations_field.html' %}{% endfor %}
+    <div data-design="text">{% for field in fields.text %}{% include 'portal/operations_field.html' %}{% endfor %}</div>
+    <div data-design="html">{% for field in fields.html %}{% include 'portal/operations_field.html' %}{% endfor %}</div>
+    {% for field in fields.end %}{% include 'portal/operations_field.html' %}{% endfor %}
+    <div class="ops-actions"><button class="console-button console-button--primary" type="submit" name="action" value="save">Save</button><button class="console-button console-button--secondary" type="submit" name="action" value="preview">Preview</button><button class="console-button console-button--secondary" type="submit" name="action" value="test">Send Test to Me</button><a class="console-button console-button--secondary" href="{% url 'portal:email-journeys' %}">Back</a></div>
+  </form></section>
+  <section class="staff-page-card ops-panel journey-preview" aria-labelledby="journey-preview-heading"><h2 id="journey-preview-heading">Preview</h2>
+    {% if unsaved %}<p class="journey-preview__unsaved">This shows your changes. They aren’t saved yet.</p>{% endif %}
+    {% if preview.design == 'html' %}
+      <p class="journey-preview__subject"><strong>{{ preview.subject }}</strong></p>
+      <ul class="journey-checks">{% for check in preview.checks %}<li class="journey-check journey-check--{{ check.tone }}">{{ check.title }}{% if check.items %}<ul>{% for item in check.items %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>
+      <fieldset class="journey-width"><legend>Width</legend><label><input type="radio" name="preview-width" value="phone" checked> Phone</label><label><input type="radio" name="preview-width" value="computer"> Computer</label></fieldset>
+      <div class="journey-frame"><iframe title="Preview of {{ preview.subject }}" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="{{ preview.html }}"></iframe></div>
+      <p>Shown with your name. Links open in a new tab.</p>
+    {% elif preview %}<p><strong>{{ preview.subject }}</strong></p><p class="ops-note">{{ preview.body|linebreaksbr }}</p><p>Shown with your name.</p>
+    {% else %}<p>Fill in the email and choose Preview to see it here.</p>{% endif %}
+  </section>
 </div>{% endblock %}

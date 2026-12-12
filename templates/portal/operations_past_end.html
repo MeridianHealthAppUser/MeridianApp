@@ -1,0 +1,50 @@
+{% extends 'portal/operations_base.html' %}
+{% load static workspace_ui %}
+{% block title %}Past Prescription End | Meridian{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/past_end.css' %}?v=20261212a">{% endblock %}
+{% block breadcrumbs %}{% breadcrumbs 'Shipping' 'portal:ops-shipping' 'Past Prescription End' %}{% endblock %}
+{% block page_heading %}<header class="staff-page-header"><div><h1>Past Prescription End</h1><p>A prescription’s end never moves, and nothing ships after it. Parcels that couldn’t go out in time are kept here for the record.</p></div><a class="console-button console-button--secondary" href="{% url 'portal:ops-shipping' %}">Back to Weekly Shipping</a></header>{# No Shipping tabs here, only the way back (James, 12 Dec 2026). #}{% endblock %}
+{% block operations_content %}
+{% comment %}Past Prescription End, opened from Weekly Shipping (portal.past_end_views; James, 12 Dec 2026): read-only. First the parcels the
+  patient had paid for, held for a renewal or a refund (care.prescriptions.PAID_PAST_END); then every parcel dropped
+  (PAST_END), newest first.{% endcomment %}
+{% if held %}
+<section class="staff-page-card past-end" aria-labelledby="past-end-held-heading">
+  <header class="staff-page-card__header">
+    <div><h2 id="past-end-held-heading">Paid For, Needs Action</h2><p>The patient paid, but the prescription ends before {{ held|length|pluralize:"this parcel,these parcels" }} can go out. {{ held|length|pluralize:"It’s,They’re" }} held on Weekly Shipping: have a doctor renew the prescription, or refund the patient.</p></div>
+  </header>
+  <div class="ops-table-wrap"><table class="ops-table past-end__table">
+    <thead><tr><th scope="col">Patient</th><th scope="col">Parcel</th><th scope="col">Planned for</th><th scope="col">Prescription ends</th><th scope="col">Held</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>{% for parcel in held %}<tr>
+      <td data-label="Patient">{% include 'portal/includes/patient_cell.html' with patient=parcel.patient link=patient_links %}</td>
+      <td data-label="Parcel">{% for line in parcel.lines %}<div>{{ line.product.name }} {{ line.dose }}<small>{{ line.quantity }} pen{{ line.quantity|pluralize }}</small></div>{% endfor %}</td>
+      <td data-label="Planned for">{{ parcel.scheduled_for|date:'D, j M Y' }}</td>
+      <td data-label="Prescription ends"><span class="ops-flag">{{ parcel.ends_on|date:'j M Y'|default:'-' }}</span></td>
+      <td data-label="Held">{{ parcel.on|date:'j M Y' }}<small>{{ parcel.by }}</small></td>
+      <td data-label="Actions"><a class="console-button console-button--secondary" href="{% url 'portal:ops-shipment-detail' parcel.pk %}">Open<span class="sr-only"> {{ parcel.patient }}’s parcel</span></a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+<section class="staff-page-card past-end" aria-labelledby="past-end-dropped-heading">
+  <header class="staff-page-card__header staff-list-header">
+    <div><h2 id="past-end-dropped-heading">Dropped Parcels</h2><p>Parcels that couldn’t go out by the end of their prescription, newest first. None was paid for, and nothing more is charged for them. They left Manual Payments and Weekly Shipping; a doctor’s renewal plans new ones.</p></div>
+    {% include 'portal/includes/list_tools.html' with search_label='Search parcels past the prescription end' %}
+  </header>
+  <div data-search-region="list">
+    <div class="ops-table-wrap"><table class="ops-table past-end__table">
+      <thead><tr><th scope="col">Patient</th><th scope="col">Parcel</th><th scope="col">Planned for</th><th scope="col">Prescription ended</th><th scope="col">Why</th><th scope="col">Dropped</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>{% for parcel in rows %}<tr>
+        <td data-label="Patient">{% include 'portal/includes/patient_cell.html' with patient=parcel.patient link=patient_links %}</td>
+        <td data-label="Parcel">{% for line in parcel.lines %}<div>{{ line.product.name }} {{ line.dose }}<small>{{ line.quantity }} pen{{ line.quantity|pluralize }}</small></div>{% endfor %}</td>
+        <td data-label="Planned for">{{ parcel.scheduled_for|date:'D, j M Y' }}</td>
+        <td data-label="Prescription ended">{{ parcel.ends_on|date:'j M Y'|default:'-' }}</td>
+        <td data-label="Why">{{ parcel.why|default:'-' }}</td>
+        <td data-label="Dropped">{{ parcel.on|date:'j M Y' }}<small>{{ parcel.by }}</small></td>
+        <td data-label="Actions"><a class="console-button console-button--secondary" href="{% url 'portal:ops-shipment-detail' parcel.pk %}">Open<span class="sr-only"> {{ parcel.patient }}’s parcel</span></a></td>
+      </tr>{% empty %}<tr><td colspan="7" class="ops-empty">{% if query %}No dropped parcels match “{{ query }}”.{% else %}No parcels have been dropped. A parcel lands here when it can no longer go out by the end of its prescription.{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div data-search-region="pages">{% include 'portal/operations_pagination.html' with pagination_label='dropped parcels' %}</div>
+</section>
+{% endblock %}

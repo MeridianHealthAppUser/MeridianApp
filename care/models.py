@@ -57,8 +57,9 @@ class PracticeSettings(CompanyScopedModel):
         SUNDAY = 6, 'Sunday'
 
     initial_consult_fee = models.DecimalField(max_digits=10, decimal_places=2, default=630)
-    # Treatment prices and how often parcels go out belong to each dose in the catalogue (MedicationDose).
-    review_interval_days = models.PositiveSmallIntegerField(default=180)
+    # Treatment prices and how often parcels go out belong to each dose in the catalogue (MedicationDose). There is no
+    # practice-wide review interval: each prescription carries its own (TreatmentAuthorization.review_interval_days);
+    # the unused practice default and the category planning rules were removed on 11 Dec 2026 (James).
     # The day of the week parcels go out. Pens are ordered for the week's parcels before it.
     shipping_weekday = models.PositiveSmallIntegerField('Parcels go out on', choices=Weekday.choices, default=Weekday.TUESDAY)
     # Pens are ordered for a shipping day at the order cut-off before it (Dr Czech, 26 Nov 2026: Monday 15:00 for
@@ -460,7 +461,13 @@ class MedicationDose(CompanyScopedModel):
         IF_NECESSARY = 'if_necessary', 'Only if necessary'
 
     pen = models.ForeignKey(MedicationProduct, on_delete=models.PROTECT, related_name='doses')
+    # The mg stays a number: doses are listed lowest first, the record's chart scales its dose bars by it, and the
+    # weekly timeline says "up from" or "down from" by it.
     amount_mg = models.DecimalField(max_digits=7, decimal_places=3)
+    # How the patient sets the pen for this dose, e.g. "30 clicks" (Dr Czech via James, 11 Dec 2026), shown in brackets
+    # after the mg on the weekly timeline and My Treatment: "0.2 mg (30 clicks)". Wording only, read from the catalogue
+    # each time, so it stays editable once the dose is prescribed; the prescription's own dose text doesn't carry it.
+    dose_note = models.CharField('Note in brackets', max_length=40, blank=True)
     frequency = models.CharField(max_length=16, choices=Frequency.choices, default=Frequency.WEEKLY)
     pens_per_dispatch = models.PositiveSmallIntegerField(default=1)
     dispatch_weeks = models.PositiveSmallIntegerField(default=4)
@@ -484,6 +491,11 @@ class MedicationDose(CompanyScopedModel):
     def amount_text(self):
         """'0.25', '1', '12.5': the amount as a doctor writes it."""
         return f'{Decimal(str(self.amount_mg)).normalize():f}'
+
+    @property
+    def amount_display(self):
+        """'0.2 mg (30 clicks)', or '0.2 mg' without a note: the amount as the weekly timeline and My Treatment show it."""
+        return f'{self.amount_text} mg ({self.dose_note})' if self.dose_note else f'{self.amount_text} mg'
 
     @property
     def label(self):
@@ -579,8 +591,9 @@ class TreatmentAuthorization(PatientCompanyScopedModel):
     # out: it was written more than a first payment period before the patient started or first paid
     # (care.prescriptions.confirm_prescription). Kept on a starting plan's first step.
     needs_confirmation = models.BooleanField(default=False)
-    # When the course has moved (care.prescriptions: treatment starts on the first payment, or carries on after a missed
-    # payment), the day it ended as the doctor wrote it and why it moved, for the "moved from" notes. On the first step.
+    # When the course moved its end (care.prescriptions: treatment starting on the first payment, or carrying on after a
+    # missed payment), the day it ended as the doctor wrote it and why it moved, for the "moved from" notes. On the
+    # first step. Older records only: since 12 Dec 2026 a prescription's end never moves (James).
     ends_as_written = models.DateField(null=True, blank=True)
     moved_because = models.CharField(max_length=120, blank=True)
 
@@ -1806,18 +1819,6 @@ class DoctorPayoutLine(CompanyScopedModel):
             raise ValidationError({'payout_run': 'The payout run must belong to the same company.'})
 
 
-class ReviewRule(CompanyScopedModel):
-    name = models.CharField(max_length=255)
-    product_category = models.CharField(max_length=24, choices=MedicationProduct.Category.choices)
-    review_interval_days = models.PositiveSmallIntegerField(default=180)
-    blood_tests_required = models.BooleanField(default=False)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=('company', 'name'), name='unique_review_rule_name_per_company')]
-        ordering = ('name',)
-
-
 class EmailJourney(CompanyScopedModel):
     """One email of a journey (care.journeys): sent delay_days after someone joins its track, while they are still in
     it. A person moves between tracks as their care changes (they book, start treatment, cancel, a debit fails), so
@@ -1844,12 +1845,21 @@ class EmailJourney(CompanyScopedModel):
         BILLING = 'billing', 'Update my payment details'
         MESSAGES = 'messages', 'Message my care team'
 
+    class Design(models.TextChoices):
+        TEXT = 'text', 'Simple text in the Meridian layout'
+        HTML = 'html', 'Uploaded HTML: the whole email, designed in Mailchimp'
+
     name = models.CharField(max_length=255)
     track = models.CharField(max_length=24, choices=Track.choices)
     delay_days = models.PositiveSmallIntegerField('Days after joining the track', default=0)
     subject_template = models.CharField('Subject', max_length=255)
-    body_template = models.TextField('Message', help_text='Plain text. {first_name} is replaced with the person’s first name.')
+    # Simple text (the message and a button, in the Meridian layout), or an email designed in Mailchimp and uploaded
+    # as its .html (care.journey_html; James and Dr Czech, 12 Dec 2026). Each keeps its own content, so switching back
+    # loses nothing.
+    design = models.CharField('Email design', max_length=10, choices=Design.choices, default=Design.TEXT)
+    body_template = models.TextField('Message', blank=True, help_text='Plain text. {first_name} is replaced with the person’s first name.')
     button = models.CharField(max_length=20, choices=Button.choices, blank=True)
+    html_template = models.TextField('HTML', blank=True)
     is_active = models.BooleanField(default=False)
 
     class Meta:

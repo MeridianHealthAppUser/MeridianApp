@@ -47,7 +47,8 @@ INSIGHTS_TABS = (
     ('statements', 'Activity Statements', 'portal:activity-statements'),
 )
 SETTINGS_TABS = (
-    ('review_rules', 'Review Rules', 'portal:treatment-review-rules'),
+    # Named after the 05:00 job it shows (James, 12 Dec 2026): Review Rules until its rules were removed on 11 Dec.
+    ('review_rules', 'Review Reminders', 'portal:treatment-review-rules'),
     ('users', 'Users and Roles', 'portal:management-users'),
     ('email_journeys', 'Email Journeys', 'portal:email-journeys'),
     ('policies', 'Policy Versions', 'portal:policy-list'),

@@ -18,10 +18,11 @@ from django.utils.formats import date_format
 
 from care.billing import money
 from care.manual_payments import (METHODS, awaiting_payment, confirm_manual_payment, default_ship_day, parcel_price,
-                                  ship_days)
+                                  ship_days, too_late_text)
 from care.models import Payment
 from care.operations import delivery_problem
 from care.parcels import first_shipping_day, order_cutoff_text
+from care.prescriptions import course_end
 
 from .filter_menus import list_tools
 from .operations_views import OperationsView
@@ -94,9 +95,16 @@ class ManualPaymentsView(OperationsView):
         parcel.address_problem = delivery_problem(parcel)
         parcel.days = ship_days(parcel)
         parcel.default_day = default_ship_day(parcel, parcel.days)
+        # No shipping day left before the prescription ends: nothing to confirm, and the 05:00 check drops it.
+        parcel.ends_on = parcel.authorization and course_end(parcel.authorization)
+        parcel.too_late = too_late_text(parcel) if not parcel.days else ''
+        if parcel.too_late:
+            parcel.due_text = (f'Too late: the prescription ends {day_text(parcel.ends_on)}, before it could go out. '
+                               'The 05:00 check takes it off this list' if parcel.ends_on else parcel.too_late)
         # The amount as the number field takes it ("3295.00"), never localised ("3295,00").
         parcel.confirm_form = form or ConfirmPaymentForm(days=parcel.days, initial={
-            'amount': f'{parcel.price:.2f}' if parcel.price is not None else '', 'method': Payment.Method.EFT, 'ship_on': parcel.default_day.isoformat()})
+            'amount': f'{parcel.price:.2f}' if parcel.price is not None else '', 'method': Payment.Method.EFT,
+            'ship_on': parcel.default_day.isoformat() if parcel.default_day else ''})
         parcel.confirm_errors = list(errors)
         parcel.confirm_context = (request.POST.get('workflow_context', '') if form is not None
                                   else make_workflow_context(request, self.company, 'manual-payment-confirm', parcel))
@@ -183,6 +191,11 @@ class ManualPaymentConfirmView(ManualPaymentsView):
         text = f'Payment of {money(payment.amount)} ({dict(METHODS)[payment.method]}) confirmed for {parcel.patient}. Their parcel is on Weekly Shipping for {day_text(parcel.scheduled_for)}'
         if moved and moved['parcels']:
             text += f', and the {moved["parcels"]} parcel{"s" if moved["parcels"] != 1 else ""} after it moved with it'
-        messages.success(request, text + '.')
+        text += '.'
+        if moved and moved.get('dropped'):
+            count = len(moved['dropped'])
+            text += (f' The prescription still ends on {date_format(moved["ends_on"], "j M Y")}, so {count} later parcel'
+                     f'{"s" if count != 1 else ""} past it {"were" if count != 1 else "was"} dropped.')
+        messages.success(request, text)
         target = request.POST.get('next', '')
         return redirect(target if target.startswith('/') and not target.startswith('//') else reverse('portal:ops-manual-payments'))

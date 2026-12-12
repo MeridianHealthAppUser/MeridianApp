@@ -424,8 +424,9 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         cancelled = self.appointment(starts_at=timezone.make_aware(timezone.datetime(2030, 10, 17, 11, 0)), status='cancelled')
         record = self.url('patient-detail', self.patient.pk)
         self.login(self.doctor)
-        # A doctor in the Clinician role has the Appointments tab (James, 29 Nov 2026), as a Super Admin does.
-        self.assertEqual(self.client.get(record, {'tab': 'appointments'}).status_code, 200)
+        # A doctor in the Clinician role works from the Overview (Appointments tab taken away again, 11 Dec 2026); as a
+        # Super Admin they also have the Appointments tab.
+        self.assertRedirects(self.client.get(record, {'tab': 'appointments'}), f'{record}?tab=overview', fetch_redirect_response=False)
         CompanyMembership.objects.filter(company=self.company, user=self.doctor).update(role='super_admin')
         response = self.client.get(record, {'tab': 'appointments'})
         # My Appointments' columns (Nov 2026): no Join window column and, on a record, no Patient column.
@@ -515,10 +516,10 @@ class AppointmentDetailPageTests(AppointmentLifecycleFixture):
         data['starts_at'] = timezone.localtime(self.starts_at + timedelta(days=1)).strftime('%Y-%m-%dT%H:%M')
         self.assertRedirects(self.client.post(create, data), f'{record}?tab=appointments', fetch_redirect_response=False)
         self.assertTrue(Appointment.objects.filter(patient=self.patient, clinician=self.doctor, appointment_type='follow_up').exists())
-        # A doctor covering the appointment sees the list (29 Nov 2026) but can't book from it.
+        # A doctor covering the appointment, who can't change the booking, is sent to the Overview, which has neither.
         self.login(self.colleague)
-        response = self.client.get(record, {'tab': 'appointments'})
-        self.assertEqual(response.status_code, 200)
+        response = self.client.get(record, {'tab': 'appointments'}, follow=True)
+        self.assertRedirects(response, f'{record}?tab=overview')
         self.assertNotContains(response, 'Book an Appointment')
         self.assertNotContains(response, 'Book Appointment</a>')
         self.assertNotContains(response, 'id="book-appointment"')

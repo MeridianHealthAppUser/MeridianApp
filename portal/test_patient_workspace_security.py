@@ -12,8 +12,8 @@ from practices.models import CompanyMembership, Patient
 from . import test_records
 
 # The tabs a doctor in the Clinician role sees on their own patient's record.
-# James, 29 Nov 2026: doctors see Appointments and Consultations too.
-DOCTOR_TABS = ('overview', 'appointments', 'consultations', 'blood-tests', 'messages', 'treatment')
+# Appointments and Consultations were theirs from 29 Nov to 11 Dec 2026 (Dr Czech via James).
+DOCTOR_TABS = ('overview', 'blood-tests', 'messages', 'treatment')
 
 
 @override_settings(MULTI_PRACTICE_ENABLED=True)
@@ -97,10 +97,8 @@ class PatientWorkspaceSecurityTests(TestCase):
     def test_consultations_only_include_current_doctor_drafts_or_signed_entries(self):
         own = ClinicalEncounter.objects.get(company=self.alpha, clinical_summary='OWN_DRAFT_SECRET')
         other = ClinicalEncounter.objects.get(company=self.alpha, clinical_summary='OTHER_DRAFT_SECRET')
-        # Doctors have the Consultations tab (29 Nov 2026): their own drafts and signed entries, never a colleague's draft.
-        response = self.get('consultations')
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'OTHER_DRAFT_SECRET')
+        # The Consultations tab isn't a doctor's (11 Dec 2026); as a Super Admin who is a doctor they see their own drafts there.
+        self.assertRedirects(self.get('consultations'), f'{self.path}?tab=overview', fetch_redirect_response=False)
         self.promote_doctor()
         response = self.get('consultations')
         self.assertIn(own.pk, {row.pk for row in response.context['rows']})
@@ -142,9 +140,9 @@ class PatientWorkspaceSecurityTests(TestCase):
                 self.assertEqual(self.get('messages', thread=value).status_code, 404)
 
     def test_other_tabs_head_and_a_plain_overview_do_not_mark_messages_read_but_opening_the_conversation_does(self):
-        # A doctor sees Appointments and Blood Results; the other tabs send them to the Overview.
+        # A doctor sees Blood Results; the other tabs send them to the Overview.
         for tab in ('appointments', 'blood-tests', 'notes', 'tasks', 'weights'):
-            self.assertEqual(self.get(tab).status_code, 200 if tab in ('appointments', 'blood-tests') else 302)
+            self.assertEqual(self.get(tab).status_code, 200 if tab == 'blood-tests' else 302)
         self.assertEqual(self.client.head(self.path, {'tab': 'messages'}).status_code, 200)
         before = AuditEvent.objects.count()
         self.assertEqual(self.client.head(self.path, {'tab': 'overview'}).status_code, 200)

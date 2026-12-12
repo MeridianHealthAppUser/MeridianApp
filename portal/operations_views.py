@@ -942,8 +942,10 @@ def _moved_message(moved):
     text += f' with the {parcels} parcel{pluralize(parcels)} after it.' if parcels else '.'
     if moved['next_payment']:
         text += f' Next payment {date_format(moved["next_payment"], "D, j M")}.'
-    if moved['ends_on']:
-        text += f' Prescription now runs to {date_format(moved["ends_on"], "D, j M Y")}.'
+    if moved.get('dropped'):
+        count = len(moved['dropped'])
+        text += (f' The prescription still ends on {date_format(moved["ends_on"], "D, j M Y")}, so {count} later parcel'
+                 f'{pluralize(count)} past it {"were" if count != 1 else "was"} dropped.')
     return text + ' '
 
 

@@ -13,7 +13,7 @@ Five Tirzepatide patients show its 4- and 5-weekly doses at different points of 
 standard plan today, Pierre four weeks in (stepping up to 5 mg), James thirteen weeks in (the doctor stepped up to
 7.5 mg, billed every 5 weeks, with its pens in week 9, and steps up again to 10 mg, every 4 weeks, today: its pens
 start in week 14), Andre twelve weeks into 7.5 mg (every 5 weeks) and Mark seventeen weeks into 12.5 mg, whose
-missed payment, paid late, carried the treatment on.
+missed payment, paid late, carried the treatment on (to the end the doctor wrote: it never moves).
 
 Since 25 Nov 2026 payments follow the order cut-off (Practice settings): the first payment's parcel goes on the first
 shipping day whose cut-off is still to come, and each payment after it is taken a week before its parcel. Billing is
@@ -545,7 +545,8 @@ class Command(BaseCommand):
 
         # Mark: seventeen weeks into 12.5 mg (every 5 weeks). The payment for his fourth parcel didn't go through, so
         # that parcel missed its order; Mark paid today, so the pens go on the first shipping day they can make, the
-        # 5-week period starts with them and the prescription moved on by the same weeks.
+        # 5-week period starts with them and his later parcels move on by the same weeks. The prescription still ends
+        # where the doctor wrote (James, 12 Dec 2026).
         mark = self.patient('Mark')
         start = today - timedelta(weeks=17)
         authorization, plan = self.prescribe(mark, self.tirzepatide('12.5'), start=start)

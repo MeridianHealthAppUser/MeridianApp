@@ -4,7 +4,7 @@ review date or end. A Super Admin can run the check from Review rules, and it ru
 
 from datetime import datetime, time, timedelta
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import DateField, DurationField, Exists, ExpressionWrapper, F, IntegerField, Min, OuterRef, Q
 from django.db.models.functions import Cast, Coalesce, Least
@@ -13,10 +13,22 @@ from django.utils import timezone
 from practices.models import Company, CompanyMembership
 from practices.tenancy import require_enabled_company
 
+from .clinical import _active_actor
 from .models import AuthorizationReviewReminder, ClinicalTask, Shipment, TreatmentAuthorization
-from .review_rules import _lock_practice
+from .prescriptions import PAID_PAST_END, drop_past_end
 from .services import record_audit
 from .treatment import authorization_is_current, step_in_effect
+
+
+def _lock_practice(company, actor):
+    require_enabled_company(company)
+    company = Company.objects.select_for_update().filter(pk=company.pk, is_active=True).first()
+    _active_actor(actor)
+    if company is None or not CompanyMembership.objects.filter(
+        company=company, user=actor, role=CompanyMembership.Role.SUPER_ADMIN, is_active=True,
+    ).exists():
+        raise PermissionDenied('Only an active Super Admin can run this practice’s review check.')
+    return company
 
 
 def due_authorizations(*, company, on_date=None, within_days=30):
@@ -57,7 +69,7 @@ def run_daily_review_tasks(company, *, within_days=30):
 
 def _refresh(company, actor, within_days, request):
     today = timezone.localdate()
-    stats = dict(due=0, created=0, existing=0, skipped_inactive_doctor=0, shipments_held=0)
+    stats = dict(due=0, created=0, existing=0, skipped_inactive_doctor=0, shipments_held=0, parcels_dropped=0)
     for authorization in due_authorizations(company=company, within_days=within_days).iterator(chunk_size=100):
         stats['due'] += 1
         if AuthorizationReviewReminder.objects.for_company(company).filter(authorization=authorization).exists():
@@ -82,6 +94,12 @@ def _refresh(company, actor, within_days, request):
         record_audit(company=company, actor=actor, patient=authorization.patient, action='review_reminder.created',
                      target=reminder, request=request, metadata={'authorization_id': authorization.pk, 'task_id': task.pk})
         stats['created'] += 1
+    # A parcel that can no longer go out by the last day of its prescription (which never moves: James, 12 Dec 2026)
+    # is dropped: cancelled with the reason, so it leaves Manual Payments and Weekly Shipping and stays on record.
+    late = Shipment.objects.for_company(company).filter(
+        status__in=('draft', 'ready', 'held'), locked_at__isnull=True, authorization__isnull=False,
+    ).select_related('company', 'patient', 'authorization')
+    stats['parcels_dropped'] = len(drop_past_end(list(late), 'not paid or sent before then', actor=actor, request=request))
     # Holding is separate from reminders: paused, revoked or expired treatment
     # may need a safety hold even when no reminder can be assigned to a doctor.
     shipments = Shipment.objects.for_company(company).filter(status__in=('draft', 'ready', 'held')).select_related(
@@ -99,8 +117,8 @@ def _refresh(company, actor, within_days, request):
         if authorization.company_id == company.pk and authorization.patient_id == shipment.patient_id and authorization_is_current(authorization, on_date=day):
             continue
         reason = 'Treatment authorisation is not currently valid. A doctor must review it before dispatch.'
-        if shipment.status == Shipment.Status.HELD and shipment.hold_reason == reason:
-            continue
+        if shipment.status == Shipment.Status.HELD and (shipment.hold_reason == reason or shipment.hold_reason.startswith(PAID_PAST_END)):
+            continue  # Already held: for this, or as paid for but past the prescription's end (drop_past_end).
         shipment.status, shipment.hold_reason = Shipment.Status.HELD, reason
         shipment.save(update_fields=('status', 'hold_reason', 'updated_at'))
         record_audit(company=company, actor=actor, patient=shipment.patient, action='review_reminder.shipment_held',

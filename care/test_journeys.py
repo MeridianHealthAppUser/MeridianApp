@@ -126,7 +126,7 @@ class JourneyPageTests(BillingFixture):
         self.assertContains(edit, 'Preview')
         response = self.client.post(reverse('portal:email-journey-edit', args=[journey.pk]), {
             'name': journey.name, 'track': journey.track, 'delay_days': 0, 'subject_template': 'Welcome, {first_name}',
-            'body_template': 'Our own words.', 'button': 'weight', 'is_active': 'on'})
+            'design': 'text', 'body_template': 'Our own words.', 'button': 'weight', 'is_active': 'on'})
         self.assertRedirects(response, reverse('portal:email-journeys'), fetch_redirect_response=False)
         journey.refresh_from_db()
         self.assertTrue(journey.is_active)

@@ -16,9 +16,8 @@ from .patient_workspace import TABS, workspace_tab_context
 
 # The tabs a doctor in the Clinician role sees on their own patient's record.
 # Treatment since 26 Nov 2026 (James): the patient's subscriptions and non-prescription orders.
-# James, 29 Nov 2026: doctors see Appointments and Consultations too.
-DOCTOR_TABS = [('overview', 'Overview'), ('appointments', 'Appointments'), ('consultations', 'Consultations'),
-               ('blood-tests', 'Blood Results'), ('messages', 'Messages'), ('treatment', 'Treatment')]
+# Appointments and Consultations were theirs from 29 Nov to 11 Dec 2026 (Dr Czech via James).
+DOCTOR_TABS = [('overview', 'Overview'), ('blood-tests', 'Blood Results'), ('messages', 'Messages'), ('treatment', 'Treatment')]
 
 
 @override_settings(MULTI_PRACTICE_ENABLED=True)
@@ -235,14 +234,14 @@ class PatientWorkspaceTests(TestCase):
                 if route != 'patient-appointment-create':
                     self.assertContains(response, expected)
                 self.assertNotContains(response, 'record-action-grid')
-        # A doctor doesn't see the Tasks or Notes tabs, so those forms come back on the Overview; Appointments and
-        # Messages are theirs.
+        # A doctor doesn't see the Tasks, Notes or Appointments tabs (11 Dec 2026), so those forms come back on the
+        # Overview; Messages are theirs.
         self.login(self.doctor)
         for route, tab, data, _ in forms:
             with self.subTest(doctor_route=route):
                 response = self.client.post(reverse(f'portal:{route}', args=[self.patient.pk]), data)
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.context['workspace_tab'], tab if tab in ('messages', 'appointments') else 'overview')
+                self.assertEqual(response.context['workspace_tab'], 'messages' if tab == 'messages' else 'overview')
         incoming.refresh_from_db()
         self.assertIsNone(incoming.read_at)
 

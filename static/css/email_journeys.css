@@ -1,0 +1,32 @@
+/* A journey email's page (email_journey_form.html): the fields for the chosen design only, and an uploaded email's
+   preview at phone or computer width. Both choices are plain radio buttons, so no script is needed (:has). */
+.journey-form:has(input[name="design"][value="html"]:checked) [data-design="text"],
+.journey-form:has(input[name="design"][value="text"]:checked) [data-design="html"] { display: none; }
+.journey-form [data-design] { display: grid; gap: 1rem; }
+.journey-form textarea.journey-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; line-height: 1.5; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.journey-form .ops-actions button { cursor: pointer; }
+
+.journey-layout { display: grid; gap: 1.2rem; }
+.journey-preview__subject { color: var(--c-1c3947); margin: 0 0 1rem; }
+.journey-preview__unsaved { background: var(--c-fff6e4); border: 1px solid var(--c-f0d9a8); border-radius: .7rem; color: var(--c-8a5a00); margin: 0 0 1rem; padding: .6rem .8rem; }
+.journey-checks { display: grid; gap: .5rem; list-style: none; margin: 0 0 1.1rem; padding: 0; }
+.journey-check { border: 1px solid var(--c-deeaef); border-radius: .7rem; color: var(--c-1c3947); font-size: .875rem; line-height: 1.5; padding: .55rem .8rem .55rem 2.1rem; position: relative; }
+.journey-check::before { font-weight: 750; left: .8rem; position: absolute; top: .55rem; }
+.journey-check--ok { background: var(--c-f7fbfc); }
+.journey-check--ok::before { color: var(--c-1a4457); content: "✓"; }
+.journey-check--warn { background: var(--c-fff6e4); border-color: var(--c-f0d9a8); color: var(--c-8a5a00); }
+.journey-check--warn::before { content: "!"; }
+.journey-check--error { background: var(--c-fcedeb); border-color: var(--c-fcedeb); color: var(--c-aa4d47); }
+.journey-check--error::before { content: "✕"; }
+.journey-check ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.journey-check li { overflow-wrap: anywhere; }
+
+.journey-width { border: 0; display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .8rem; padding: 0; }
+.journey-width legend { color: var(--c-34565f); float: left; font-size: .875rem; font-weight: 650; margin-right: .4rem; padding: .35rem 0 0; }
+.journey-width label { border: 1px solid var(--c-dde8ec); border-radius: 99rem; color: var(--c-1a4457); cursor: pointer; font-size: .85rem; font-weight: 650; padding: .3rem .85rem; position: relative; }
+.journey-width input { height: 1px; left: 0; opacity: 0; position: absolute; top: 0; width: 1px; }
+.journey-width label:has(input:checked) { background: var(--c-e7f4f9); border-color: var(--c-bfe5ef); }
+.journey-width label:has(input:focus-visible) { outline: 2px solid var(--c-225369); outline-offset: 2px; }
+.journey-frame { background: var(--c-edf3f5); border-radius: .9rem; padding: .8rem; }
+.journey-frame iframe { background: var(--c-ffffff); border: 1px solid var(--c-deeaef); border-radius: .6rem; display: block; height: min(80vh, 56rem); margin: 0 auto; max-width: 100%; width: 100%; }
+.journey-preview:has(input[name="preview-width"][value="phone"]:checked) .journey-frame iframe { width: 24.375rem; }

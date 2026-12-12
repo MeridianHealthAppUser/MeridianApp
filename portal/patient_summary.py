@@ -197,10 +197,12 @@ def treatment_course(authorization, today=None):
     # when paid: it moves by whole weeks, as it will on the first payment (care.prescriptions._move_course).
     starts_with_pens = first_shipping_day(today, current.company)
     shift = starts_with_pens - first_shipping_day(started, current.company)
-    if not_started and shift.days > 0:
-        segments = [{**segment, 'starts_on': segment['starts_on'] + shift, 'ends_on': segment['ends_on'] + shift}
-                    for segment in segments]
-        started, ends = started + shift, ends + shift
+    # Its end never moves (James, 12 Dec 2026): a dose that would then start after it isn't reached, and is left out.
+    # (When even the first would start after it, no pens can go out: it is shown as written.)
+    shifted = [{**segment, 'starts_on': segment['starts_on'] + shift, 'ends_on': min(ends, segment['ends_on'] + shift)}
+               for segment in segments if segment['starts_on'] + shift <= ends] if not_started and shift.days > 0 else []
+    if shifted:
+        segments, started = shifted, shifted[0]['starts_on']
     # The patient's weeks start with their pens: week 1 is the calendar week of the first parcel (on the first shipping
     # day whose order cut-off is on or after the first payment, or the day it was actually planned for), and each week
     # after has its parcel day, a week apart. What came before it (the prescription, the first payment) is week 0.
@@ -249,7 +251,7 @@ def treatment_overview(company, patient, authorization, today=None):
                               scheduled_for__gte=today).order_by('scheduled_for', 'pk').first()
     on_its_way = parcels.filter(status=Shipment.Status.DISPATCHED).order_by('-dispatched_at', '-pk').first()
     return {
-        'medicine': current.product.name, 'dose': current.max_dose, 'amount': f'{dose.amount_text} mg',
+        'medicine': current.product.name, 'dose': current.max_dose, 'amount': dose.amount_display,
         'how_often': HOW_OFTEN.get(dose.frequency, 'as your doctor directed'), 'supply': dose.dispatch_text,
         'week': course['week'], 'weeks': course['total'], 'progress': course['progress'],
         'first_week': course['first_week'], 'before_start': course['before_start'], 'ends_on': course['ends_on'],
@@ -267,7 +269,8 @@ def treatment_overview(company, patient, authorization, today=None):
 
 
 def _dose_of(prescription, with_medicine):
-    amount = f'{prescription.dose.amount_text} mg' if prescription.dose_id else prescription.max_dose
+    # '0.2 mg (30 clicks)' when the catalogue dose has a note in brackets (Dr Czech via James, 11 Dec 2026).
+    amount = prescription.dose.amount_display if prescription.dose_id else prescription.max_dose
     return f'{prescription.product.name} {amount}' if with_medicine else amount
 
 
@@ -630,8 +633,8 @@ GENERIC_EVENTS = ('Treatment authorised', 'Treatment authorisation renewed', 'Tr
 def _days_of_pens(prescriptions):
     """How many days of pens prescriptions give, from their parcels: a whole dispatch interval for each parcel but the
     last, and the days from the last to the end. The weeks the doctor wrote, even after the practice moved a parcel and
-    everything after it (care.prescriptions.move_with_later_parcels), which ends the prescription that much sooner or
-    later. None when one has no parcels."""
+    everything after it (care.prescriptions.move_with_later_parcels), which until 12 Dec 2026 ended the prescription
+    that much sooner or later: for those older courses only. None when one has no parcels."""
     from care.prescriptions import course_parcels
 
     days = 0
@@ -692,7 +695,9 @@ def prescription_changes(company, patient, authorization, today=None, staff=Fals
         # Counted from its pens: it is valid from the day it was written (or first paid), its weeks from its first parcel.
         pens = course['first_parcel'] if segment is segments[0] else first_shipping_day(segment['starts_on'], company)
         weeks = max(1, round((written_to - pens).days / 7))
-        if not not_started and not replaced:
+        # Since 12 Dec 2026 the end never moves, so that is the weeks from the first pens; a course whose end moved
+        # before then (ends_as_written) counts its parcels' pens instead.
+        if not not_started and not replaced and any(item.ends_as_written for item in mine):
             pens_days = _days_of_pens(mine)
             weeks = max(1, round(pens_days / 7)) if pens_days else weeks
         written = timezone.localdate(prescription.created_at)

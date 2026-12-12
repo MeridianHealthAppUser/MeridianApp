@@ -12,6 +12,7 @@ from .supplier_views import SuppliersView, SupplierCreateView, SupplierEditView,
 from .demo_views import DemoDataView, DemoDataActionView
 from .earlier_dispatch_views import EarlierDispatchesDownloadView, EarlierDispatchesUploadView, EarlierDispatchesView
 from .manual_payment_views import ManualPaymentConfirmView, ManualPaymentsConfirmedView, ManualPaymentsView
+from .past_end_views import PastEndView
 
 urlpatterns = [
     path('shipping/<int:pk>/waybill/', views.ShipmentWaybillView.as_view(), name='ops-shipment-waybill'),
@@ -54,6 +55,8 @@ urlpatterns = [
     path('shipping/manual-payments/', ManualPaymentsView.as_view(), name='ops-manual-payments'),
     path('shipping/manual-payments/confirmed/', ManualPaymentsConfirmedView.as_view(), name='ops-manual-payments-confirmed'),
     path('shipping/manual-payments/<int:pk>/confirm/', ManualPaymentConfirmView.as_view(), name='ops-manual-payment-confirm'),
+    # Parcels that couldn't go out by the end of their prescription (care.prescriptions.drop_past_end, 12 Dec 2026).
+    path('shipping/past-prescription-end/', PastEndView.as_view(), name='ops-past-end'),
     path('shipping/new/', views.ShipmentCreateView.as_view(), name='ops-shipping-create'),
     path('shipping/confirm/', views.ShippingConfirmView.as_view(), name='ops-shipping-confirm'),
     path('shipping/lock/', views.ShippingLockView.as_view(), name='ops-shipping-lock'),

@@ -139,7 +139,9 @@ class CutoffBillingTests(BillingFixture):
         self.auth.refresh_from_db()
         moved = self.first - first_shipping_day(written, self.company)
         self.assertIn(moved.days, (7, 14))
-        self.assertEqual((self.auth.starts_on, self.auth.expires_on), (self.today, self.first + timedelta(weeks=24)))
+        # Its end stays where it was written (James, 12 Dec 2026).
+        self.assertEqual((self.auth.starts_on, self.auth.expires_on),
+                         (self.today, first_shipping_day(written, self.company) + timedelta(weeks=24)))
         self.assertTrue(PatientEvent.objects.filter(title='Treatment start moved').exists())
 
     def test_a_changed_prescription_is_valid_today_and_its_weeks_run_from_its_pens(self):

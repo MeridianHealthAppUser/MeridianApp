@@ -92,7 +92,7 @@ class ProtectedClinicalRecordAdmin(CompanyScopedAdmin):
 
 @admin.register(models.PracticeSettings)
 class PracticeSettingsAdmin(CompanyScopedAdmin):
-    list_display = ('company', 'initial_consult_fee', 'review_interval_days')
+    list_display = ('company', 'initial_consult_fee')
 
 
 @admin.register(models.ConsentDocument)
@@ -336,11 +336,6 @@ class PayoutRunAdmin(CompanyScopedAdmin):
 class DoctorPayoutLineAdmin(CompanyScopedAdmin):
     list_display = ('doctor', 'payout_run', 'company', 'amount')
     autocomplete_fields = ('company', 'payout_run', 'doctor')
-
-
-@admin.register(models.ReviewRule)
-class ReviewRuleAdmin(CompanyScopedAdmin):
-    list_display = ('name', 'company', 'product_category', 'review_interval_days', 'is_active')
 
 
 @admin.register(models.EmailJourney)

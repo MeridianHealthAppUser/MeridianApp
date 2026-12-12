@@ -316,10 +316,9 @@ class ClinicalPortalTests(TestCase):
         record = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]))
         self.assertContains(record, 'You looked after Alice before, so you can read this record but not change it.')
         self.assertContains(self.client.get(reverse('portal:clinical-consultation-detail', args=[signed.pk])), signed.clinical_summary)
-        # The Consultations tab (doctors see it since 29 Nov 2026) lists them, but a past clinician can't start one.
-        consultations = self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]), {'tab': 'consultations'})
-        self.assertEqual(consultations.status_code, 200)
-        self.assertNotContains(consultations, reverse('portal:clinical-consultation-create', args=[self.patient.pk]))
+        # Doctors work from the Overview (no Consultations tab since 11 Dec 2026), where a past clinician can't add to the log.
+        self.assertRedirects(self.client.get(reverse('portal:patient-detail', args=[self.patient.pk]), {'tab': 'consultations'}),
+                             workspace_url(self.patient), fetch_redirect_response=False)
         self.assertNotContains(record, 'Create note')
         created = self.client.post(reverse('portal:patient-note-create', args=[self.patient.pk]),
                                    {'note_type': 'general', 'body': 'Not mine to add'}, follow=True)
@@ -336,11 +335,10 @@ class ClinicalPortalTests(TestCase):
         page = self.client.get(record)
         self.assertContains(page, f'You’re covering Alice’s appointment on {timezone.localtime(appointment.starts_at):%-d %b}')
         self.assertNotContains(page, 'Click an underlined value to edit')
-        # Notes are written from the Overview's log, the Consultations tab (doctors see it since 29 Nov 2026) or a
+        # Notes are written from the Overview's log (doctors don't see the Consultations tab, 11 Dec 2026) or a
         # consultation's own page.
         self.assertContains(page, 'Create Note')
-        self.assertContains(self.client.get(record, {'tab': 'consultations'}),
-                            reverse('portal:clinical-consultation-create', args=[self.patient.pk]))
+        self.assertRedirects(self.client.get(record, {'tab': 'consultations'}), workspace_url(self.patient), fetch_redirect_response=False)
         self.assertEqual(self.client.get(reverse('portal:clinical-consultation-create', args=[self.patient.pk])).status_code, 200)
         saved = self.client.post(reverse('portal:patient-note-create', args=[self.patient.pk]),
                                  {'return_to': 'overview', 'body': 'Covered the review call.'})

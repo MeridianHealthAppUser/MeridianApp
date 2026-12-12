@@ -13,7 +13,8 @@ Each email of a track (EmailJourney) goes delay_days after they joined it, once 
 while they are still in it. `manage.py send_journey_emails` sends what's due, once a day.
 
 The emails start switched off with placeholder wording (default_journeys): a Super Admin rewrites and turns each on
-under Settings > Email journeys. Every journey email carries an unsubscribe link (journey emails stop; emails about
+under Settings > Email journeys. An email is either simple text in the Meridian layout or one designed in Mailchimp
+and uploaded whole (care.journey_html). Every journey email carries an unsubscribe link (journey emails stop; emails about
 payments, appointments and messages still go). A step whose day passed more than CATCH_UP_DAYS ago isn't sent, so
 switching a track on doesn't send a backlog. Emails link into the app and never carry clinical detail.
 """
@@ -24,11 +25,13 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core import signing
+from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from practices.models import Patient
 
+from . import journey_html
 from .emails import build_email, site_link
 from .models import Appointment, EmailDelivery, EmailJourney, Lead, PatientCommunicationPreference, PatientSubscription, SubscriptionCycle
 
@@ -66,6 +69,7 @@ class Member:
     first_name: str
     patient: Patient = None
     lead: Lead = None
+    last_name: str = ''
 
 
 def _patient_member(track, patient, joined_on, entry_key):
@@ -76,7 +80,7 @@ def _patient_member(track, patient, joined_on, entry_key):
     user = patient.user if patient.user_id else None
     if user is None or not user.is_active or not user.email or not patient.is_active:
         return None
-    return Member(track, joined_on, entry_key, user.email, patient.first_name, patient=patient)
+    return Member(track, joined_on, entry_key, user.email, patient.first_name, patient=patient, last_name=patient.last_name)
 
 
 def members(company, today=None):
@@ -89,7 +93,8 @@ def members(company, today=None):
                                     screening_status=Lead.ScreeningStatus.CLEARED,
                                     created_at__date__gte=today - timedelta(days=SCREENED_FOR_DAYS)).exclude(
             stage__in=(Lead.Stage.CONVERTED, Lead.Stage.CLOSED)):
-        found.append(Member(Track.SCREENED, timezone.localdate(lead.created_at), f'lead-{lead.pk}', lead.email, lead.first_name, lead=lead))
+        found.append(Member(Track.SCREENED, timezone.localdate(lead.created_at), f'lead-{lead.pk}', lead.email, lead.first_name,
+                            lead=lead, last_name=lead.last_name))
     subscriptions = PatientSubscription.objects.filter(company=company, patient__is_active=True).select_related('patient__user')
     started = {plan.patient_id for plan in subscriptions.exclude(status=PatientSubscription.Status.CANCELLED)}
     # 2. Had a consultation: their first consultation done, and no subscription yet.
@@ -151,7 +156,10 @@ def unsubscribe_url(member):
 
 def render(journey, member):
     """The email for one person: the message with their first name in it, a button into the app, and (except for
-    payment emails) the unsubscribe link, also as a List-Unsubscribe header for one-click email apps."""
+    payment emails) the unsubscribe link, also as a List-Unsubscribe header for one-click email apps. An uploaded
+    design is sent whole, with its placeholders filled in (care.journey_html)."""
+    if journey.design == EmailJourney.Design.HTML:
+        return _render_html(journey, member)
     body = journey.body_template.replace('{first_name}', member.first_name or 'there')
     button = BUTTONS.get(journey.button)
     unsubscribe = None if journey.track in SERVICE_TRACKS else unsubscribe_url(member)
@@ -162,6 +170,30 @@ def render(journey, member):
                               'unsubscribe_url': unsubscribe})
     if unsubscribe:
         message.extra_headers.update({'List-Unsubscribe': f'<{unsubscribe}>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'})
+    return message
+
+
+def render_html(journey, member):
+    """An uploaded design for one person: (subject, HTML, plain text). Its own unsubscribe and "update your
+    preferences" links go to the app's unsubscribe page; a file without one gets the app's line at the foot, except
+    payment emails, which have no unsubscribe line (their links still work: journey emails stop, payment emails don't)."""
+    subject = ' '.join(journey.subject_template.replace('{first_name}', member.first_name or '').split())
+    service = journey.track in SERVICE_TRACKS
+    link = unsubscribe_url(member)
+    html = journey_html.render(journey.html_template, member, subject=subject, company_name=journey.company.name,
+                               unsubscribe=link, add_footer=not service)
+    return subject, html, journey_html.to_text(html, unsubscribe='' if service else link)
+
+
+def _render_html(journey, member):
+    subject, html, text = render_html(journey, member)
+    # Replies go to the support inbox, not the no-reply sender: a designed email may invite them.
+    message = EmailMultiAlternatives(subject=subject, body=text, from_email=settings.DEFAULT_FROM_EMAIL, to=[member.email],
+                                     reply_to=[settings.SUPPORT_EMAIL])
+    message.attach_alternative(html, 'text/html')
+    if journey.track not in SERVICE_TRACKS:
+        link = unsubscribe_url(member)
+        message.extra_headers.update({'List-Unsubscribe': f'<{link}>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'})
     return message
 
 

@@ -2,8 +2,6 @@ from django.test import override_settings
 from django.urls import reverse
 from django.test import TestCase
 
-from care.models import ReviewRule
-
 from . import test_treatment as treatment_fixtures
 
 
@@ -18,39 +16,22 @@ class ReviewRulePageTests(TestCase):
         for actor in (self.admin, self.doctor):
             self.login(actor)
             self.assertEqual(self.client.get(url).status_code, 403)
-            self.assertEqual(self.client.get(reverse('portal:treatment-review-rule-create')).status_code, 403)
-            self.assertEqual(self.client.post(reverse('portal:treatment-review-default')).status_code, 403)
         self.login(self.super_admin)
-        self.assertContains(self.client.get(url), 'Review Planning Rules')
-
-    def test_super_admin_create_edit_with_signed_context_and_practice_isolation(self):
-        self.login(self.super_admin)
-        url = reverse('portal:treatment-review-rule-create')
         page = self.client.get(url)
-        self.assertContains(page, 'New Review Planning Rule')
-        values = dict(name='Review planning', product_category='other', review_interval_days=90, is_active='on')
-        rejected = self.client.post(url, values)
-        self.assertEqual(rejected.status_code, 400)
-        self.assertFalse(ReviewRule.objects.exists())
-        values['review_context'] = page.context['review_context']
-        response = self.client.post(url, values)
-        self.assertEqual(response.status_code, 302)
-        rule = ReviewRule.objects.get()
-        detail = reverse('portal:treatment-review-rule-detail', args=[rule.pk])
-        self.assertEqual(self.client.get(detail).status_code, 200)
-        self.login(self.doctor)
-        self.assertEqual(self.client.get(detail).status_code, 403)
-        self.assertEqual(self.client.post(detail, values).status_code, 403)
-        from practices.models import CompanyMembership
-        CompanyMembership.objects.create(company=self.beta, user=self.super_admin, role='super_admin')
-        self.login(self.super_admin, self.beta)
-        self.assertEqual(self.client.get(detail).status_code, 404)
+        self.assertContains(page, '<title>Review Reminders | Meridian</title>', html=True)
+        self.assertContains(page, 'Run the Check Now')
+        self.assertContains(page, 'This check runs by itself every day at 05:00.')
+        self.assertContains(page, 'Reviews Due or Approaching')
 
-    def test_review_defaults_require_signed_context(self):
+    def test_the_unused_review_default_and_category_rules_are_gone(self):
+        # James, 11 Dec 2026: the practice review default (180 days) was never read when prescribing, and the category
+        # planning rules were only stored, so both went. The review check and the due list stay.
         self.login(self.super_admin)
-        url = reverse('portal:treatment-review-default')
-        self.assertEqual(self.client.get(url).status_code, 405)
-        page = self.client.get(reverse('portal:treatment-review-rules'))
-        self.assertEqual(self.client.post(url, {'review_interval_days': 90}).status_code, 400)
-        response = self.client.post(url, {'review_interval_days': 90, 'review_context': page.context['review_context']})
-        self.assertEqual(response.status_code, 302)
+        url = reverse('portal:treatment-review-rules')
+        page = self.client.get(url)
+        for text in ('Practice Review Default', 'Save Planning Default', 'Category Planning Rules', 'Create Planning Rule',
+                     'Planning, not prescribing', 'planning default'):
+            self.assertNotContains(page, text)
+        for gone in ('new/', 'default/', '1/'):
+            self.assertEqual(self.client.get(url + gone).status_code, 404)
+            self.assertEqual(self.client.post(url + gone, {'review_interval_days': 90}).status_code, 404)

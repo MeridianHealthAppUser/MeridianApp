@@ -16,7 +16,7 @@ from .clinical_forms import make_clinical_context, validate_clinical_context
 from .clinical_views import StaffClinicalView, _error, _listing
 from .compounding_forms import CompoundingCancelForm, CompoundingDraftForm, CompoundingReviewForm, CompoundingSubmissionForm, ReviewRunForm
 from .review_forms import validate_review_context
-from .review_views import ReviewRuleListView
+from .review_views import ReviewCheckView
 from .patient_action_context import patient_action_context, workspace_redirect
 
 
@@ -153,7 +153,7 @@ class CompoundingPrintView(CompoundingBase):
         return render(request, 'portal/compounding_print.html', self.context(record=record, patient=record.patient))
 
 
-class ReviewRunView(ReviewRuleListView):
+class ReviewRunView(ReviewCheckView):
     http_method_names = ('post', 'options')
 
     def post(self, request):
@@ -165,8 +165,9 @@ class ReviewRunView(ReviewRuleListView):
             if valid:
                 stats = refresh_review_tasks(company=self.company, actor=request.user,
                                              within_days=form.cleaned_data['within_days'], request=request)
-                messages.success(request, f"Local review check: {stats['created']} reminders created; {stats['existing']} already recorded; "
-                                 f"{stats['shipments_held']} undispatched shipments held; {stats['skipped_inactive_doctor']} need an active doctor. No emails sent.")
+                messages.success(request, f"Check done: {stats['created']} reminders created; {stats['existing']} already recorded; "
+                                 f"{stats['parcels_dropped']} parcels past a prescription’s end dropped; "
+                                 f"{stats['shipments_held']} parcels held; {stats['skipped_inactive_doctor']} need an active doctor. Nothing was sent.")
                 return redirect('portal:treatment-review-rules')
         except ValidationError as error:
             _error(form, error)

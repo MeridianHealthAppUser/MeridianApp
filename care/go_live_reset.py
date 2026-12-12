@@ -11,7 +11,7 @@ sessions and the admin log; and any practice other than this deployment's (SINGL
 
 Kept (James, 5 Dec 2026): Josh's account, his Super Admin membership and his own calendar (working hours, time off,
 special days); the practice and its setup (practice settings, screening questions and BMI rules, the Terms and
-Conditions and Privacy Policy, email journeys, review rules, record labels); and Insights' history (the figures from
+Conditions and Privacy Policy, email journeys, record labels); and Insights' history (the figures from
 before the app, and the notes on its charts).
 
 The change log is append-only (the signed proposal's Section 3.3; care migration 0072). Its entries are all about test
@@ -80,7 +80,7 @@ REMOVED = {
 # any other practice's go.
 SETUP = (
     'care.practicesettings', 'care.consentdocument', 'care.screeningformversion', 'care.screeningquestion',
-    'care.reviewrule', 'care.emailjourney', 'care.recordtag', 'care.insightfigure', 'care.insightnote',
+    'care.emailjourney', 'care.recordtag', 'care.insightfigure', 'care.insightnote',
     'care.earlierdispatchlist',
 )
 # A clinician's own calendar: Josh's in this practice is kept, everyone else's goes.

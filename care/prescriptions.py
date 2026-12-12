@@ -12,6 +12,11 @@ extends the last step; changing replaces the rest of the plan from today.
 
 Saving a prescription puts its parcels on the Weekly shipping list as drafts (care.parcels). A renewal adds the
 parcels its extra weeks need; a change cancels the old prescription's drafts and holds any already marked ready.
+
+A prescription ends on the day the doctor wrote, always (James, 12 Dec 2026). When parcels move later (a late payment,
+the practice moving a parcel and the ones after it, a course starting on its first payment), its weeks move with them
+but its end doesn't: a parcel that can no longer go out by then is dropped (drop_past_end), and only a doctor renewing
+or changing the prescription gives the patient more. Until 12 Dec the end moved with the parcels.
 """
 
 import re
@@ -491,6 +496,15 @@ MOVED_PARCEL = 'Treatment start moved. Planned again from the new start.'
 CONFIRM_TASK = 'Confirm prescription:'
 # A parcel that never went out, kept on record (cancelled) for the patient's timeline: "Missed: <why, in their words>".
 MISSED = 'Missed: '
+# A parcel that can't go out by its prescription's last day is dropped (cancelled) with a reason starting with this,
+# so it leaves Manual Payments and Weekly Shipping; and a starting plan's step it never reaches is cancelled with
+# NOT_REACHED as its change reason (James, 12 Dec 2026).
+PAST_END = 'After the prescription’s end'
+NOT_REACHED = 'Not reached before the prescription ended'
+ENDED_TASK = 'Prescription ended:'
+# The hold reason of a parcel the patient already paid for that can't go out by the prescription's end: it is held, not
+# dropped, for the practice to have it renewed or to refund the patient.
+PAID_PAST_END = 'Paid, but the prescription ends'
 
 
 def course_steps(authorization):
@@ -503,6 +517,122 @@ def course_steps(authorization):
     return list(TreatmentAuthorization.objects.filter(
         company_id=authorization.company_id, patient_id=authorization.patient_id, plan_key=authorization.plan_key,
     ).exclude(status=TreatmentAuthorization.Status.CANCELLED).order_by('plan_step', 'pk'))
+
+
+def course_end(authorization):
+    """The last day of the prescription a parcel is under: its own, or a starting plan's last step's. It never moves."""
+    steps = course_steps(authorization)
+    return max(step.expires_on for step in steps) if steps else None
+
+
+def _keep_end(steps, dates, end, now):
+    """Save a course's steps on their new dates ({pk: (starts_on, expires_on)}) without moving its end: the last step
+    still ends on end, a step that would run past it ends on it, and a step that would only start after it is
+    cancelled (NOT_REACHED). Returns the cancelled steps."""
+    last = max(steps, key=lambda step: (step.expires_on, step.plan_step or 0, step.pk))
+    cut = []
+    for step in steps:
+        starts, expires = dates.get(step.pk, (step.starts_on, step.expires_on))
+        if starts > end:
+            TreatmentAuthorization.objects.filter(pk=step.pk).update(
+                status=TreatmentAuthorization.Status.CANCELLED, updated_at=now,
+                change_reason=f'{NOT_REACHED} on {date_format(end, "j M Y")}.')
+            cut.append(step)
+            continue
+        expires = end if step.pk == last.pk else min(expires, end)
+        TreatmentAuthorization.objects.filter(pk=step.pk).update(starts_on=starts, expires_on=max(starts, expires), updated_at=now)
+    return cut
+
+
+def drop_past_end(parcels, why, *, actor=None, request=None):
+    """Drop each of parcels (prescription parcels not sent or locked) that can't go out by the last day of its
+    prescription (course_end): its day, or the first shipping day whose order cut-off is still to come when that is
+    later, is after it. It is cancelled with the reason (PAST_END, the end, then why), so it leaves Manual Payments and
+    Weekly Shipping and is kept on record; a payment period left paying for nothing is cancelled too
+    (care.billing.cancel_periods_without_parcels). A parcel already paid for is held instead (PAID_PAST_END), so the
+    practice sees it on Weekly Shipping: a doctor renews the prescription, or the patient is refunded. Returns the
+    dropped parcels."""
+    from .billing import parcel_payment
+    from .parcels import first_shipping_day
+
+    now = timezone.now()
+    earliest, ends, dropped = {}, {}, []
+    for parcel in parcels:
+        if parcel.status not in UNDISPATCHED or parcel.locked_at or not parcel.authorization_id:
+            continue
+        if parcel.authorization_id not in ends:
+            ends[parcel.authorization_id] = course_end(parcel.authorization)
+        end = ends[parcel.authorization_id]
+        if parcel.company_id not in earliest:
+            earliest[parcel.company_id] = first_shipping_day(now, parcel.company_id)
+        if end is None or max(parcel.scheduled_for, earliest[parcel.company_id]) <= end:
+            continue
+        if parcel_payment(parcel)[0] == 'paid':
+            held = (f'{PAID_PAST_END} on {date_format(end, "j M Y")}, before it can go out. A doctor must renew it, '
+                    'or refund the patient.')
+            if parcel.status != Shipment.Status.HELD or parcel.hold_reason != held:
+                Shipment.objects.filter(pk=parcel.pk).update(status=Shipment.Status.HELD, hold_reason=held, updated_at=now)
+                record_audit(company=parcel.company, actor=actor, patient=parcel.patient, action='shipment.paid_past_end',
+                             target=parcel, request=request, metadata={'scheduled_for': parcel.scheduled_for.isoformat(),
+                                                                       'prescription_ends_on': end.isoformat()})
+            continue
+        reason = f'{PAST_END} on {date_format(end, "j M Y")}: {why}'[:500]
+        Shipment.objects.filter(pk=parcel.pk).update(status=Shipment.Status.CANCELLED, hold_reason=reason, locked_at=None,
+                                                     updated_at=now)
+        record_audit(company=parcel.company, actor=actor, patient=parcel.patient, action='shipment.dropped_past_end',
+                     target=parcel, request=request, metadata={'scheduled_for': parcel.scheduled_for.isoformat(),
+                                                               'prescription_ends_on': end.isoformat()})
+        dropped.append(parcel)
+    if dropped:
+        from .billing import cancel_periods_without_parcels
+
+        for subscription_id in {parcel.subscription_id for parcel in dropped if parcel.subscription_id}:
+            cancel_periods_without_parcels(PatientSubscription.objects.get(pk=subscription_id))
+    return dropped
+
+
+def _dropped_text(dropped):
+    days = sorted(parcel.scheduled_for for parcel in dropped)
+    return ', '.join(date_format(day, 'j M') for day in days)
+
+
+def _ended_task(steps, patient, description):
+    """A task for the prescribing doctor when a payment came in but no pens can go out before the prescription ends."""
+    from .models import ClinicalTask
+
+    title = f'{ENDED_TASK} {patient.first_name} {patient.last_name}'.strip()[:255]
+    if ClinicalTask.objects.filter(company_id=patient.company_id, patient=patient, title=title,
+                                   status__in=(ClinicalTask.Status.OPEN, ClinicalTask.Status.IN_PROGRESS)).exists():
+        return None
+    task = ClinicalTask(company_id=patient.company_id, patient=patient, title=title, description=description,
+                        assigned_to_id=steps[0].prescribed_by_id, priority=ClinicalTask.Priority.HIGH)
+    task.full_clean()
+    task.save()
+    return task
+
+
+def _nothing_before_end(steps, day, end):
+    """Paid (or confirmed), but the first pens could only go out on day, after the prescription ends: nothing goes out.
+    Its parcels are dropped, the clinical log says so, and the doctor is asked to renew it (or the practice refunds)."""
+    patient = steps[0].patient
+    parcels = Shipment.objects.filter(authorization__in=steps, company_id=steps[0].company_id, patient_id=patient.pk)
+    dropped = drop_past_end(list(parcels.select_related('company', 'patient', 'authorization')),
+                            'its pens could only go out after it')
+    first = TreatmentAuthorization.objects.get(pk=steps[0].pk)
+    written = first.log_text or f'Prescription recorded: {prescription_label(first)}, valid to {end:%-d %b %Y}.'
+    TreatmentAuthorization.objects.filter(pk=first.pk).update(log_text=(
+        f'{written.rstrip()} The first pens could only go out on {date_format(day, "j M Y")}, after the prescription '
+        f'ends on {date_format(end, "j M Y")}: nothing went out.'))
+    _ended_task(steps, patient, (
+        f'{patient.first_name} paid, but their prescription ends on {date_format(end, "j M Y")}, before their pens could '
+        f'go out on {date_format(day, "j M Y")}. Renew or change it on their record so their pens go out, or ask the '
+        'practice to refund the payment.'))
+    record_audit(company=first.company, actor=None, patient=patient, action='prescription.ended_before_pens', target=first,
+                 metadata={'first_parcel': day.isoformat(), 'ends_on': end.isoformat(), 'dropped': len(dropped)})
+    _event(first, 'Your prescription has ended',
+           f'Your prescription ended on {date_format(end, "D, j M Y")}, before your pens could go out. Your doctor will '
+           'be in touch about renewing it.')
+    return 0
 
 
 def first_period_days(steps):
@@ -585,10 +715,12 @@ def _move_course(steps, subscription, day, why, because, *, valid_from=None):
     """Move the course so its weeks start on day (a shipping day: its first pens), as long as nothing has been locked
     for shipping or sent. A course's weeks run from the first shipping day whose order cut-off was on or after it
     started (weeks_from), so it moves by whole weeks, and not at all when day is that shipping day already (paid the
-    day it was written, or before the same cut-off). Each step keeps its length (so it ends that much later), the care
-    plan's review date moves with it, and the parcels are planned again from the new start. valid_from, when given
-    (the first payment), is when the first step takes effect. why ends the clinical log line; the end as written is
-    kept for the "Moved from" note and the patient is told. Returns the days moved (0 if none)."""
+    day it was written, or before the same cut-off). Each step moves by the same days and the parcels are planned
+    again from the new start. valid_from, when given
+    (the first payment), is when the first step takes effect. why ends the clinical log line and the patient is told.
+    The prescription still ends when the doctor wrote (James, 12 Dec 2026): the course is that much shorter, its last
+    dose cut short (and a step it no longer reaches cancelled). When even its first pens would go out after the end,
+    nothing goes out (_nothing_before_end). Returns the days moved (0 if none)."""
     started = min(step.starts_on for step in steps)
     gap = (day - weeks_from(steps[0].company_id, started)).days
     if gap <= 0:
@@ -598,17 +730,17 @@ def _move_course(steps, subscription, day, why, because, *, valid_from=None):
     if parcels.filter(status=Shipment.Status.READY, locked_at__isnull=False).exists() or _under_way(steps):
         return 0
     shift = timedelta(days=gap)
-    ends_before = max(step.expires_on for step in steps)
+    end = max(step.expires_on for step in steps)
+    if day > end:
+        return _nothing_before_end(steps, day, end)
+    dates = {}
     for step in steps:
         # Only the dates change, so nothing else about the prescription is checked again.
         starts = step.starts_on + shift
         if step.pk == steps[0].pk and valid_from is not None:
             starts = valid_from  # Valid from the payment (or the doctor's confirmation), before its first pens.
-        TreatmentAuthorization.objects.filter(pk=step.pk).update(
-            starts_on=starts, expires_on=step.expires_on + shift, updated_at=timezone.now())
-    if subscription is not None and subscription.review_due_on:
-        subscription.review_due_on += shift
-        subscription.save(update_fields=('review_due_on', 'updated_at'))
+        dates[step.pk] = (starts, step.expires_on + shift)
+    cut = _keep_end(steps, dates, end, timezone.now())
     # The parcels it had planned are planned again from the new start. One that lands on the same day for the same
     # step is kept as it was (a course paid for the day it was written already had its parcels from its first pens),
     # so a parcel marked ready stays ready.
@@ -625,19 +757,25 @@ def _move_course(steps, subscription, day, why, because, *, valid_from=None):
                     parcel.delete()
                     Shipment.objects.filter(pk=kept.pk).update(status=kept.status, hold_reason=kept.hold_reason,
                                                                updated_at=timezone.now())
-    ends = ends_before + shift
     first.refresh_from_db()
-    written = first.log_text or f'Prescription recorded: {prescription_label(first)}, valid to {ends_before:%-d %b %Y}.'
-    TreatmentAuthorization.objects.filter(pk=first.pk).update(
-        ends_as_written=first.ends_as_written or ends_before, moved_because=because, log_text=(
-            f'{written.rstrip()} Start moved from {date_format(started, "j M Y")} to {date_format(day, "j M Y")}, {why}: '
-            f'each step {gap} day{"s" if gap != 1 else ""} later, valid to {date_format(ends, "j M Y")}.'))
+    written = first.log_text or f'Prescription recorded: {prescription_label(first)}, valid to {end:%-d %b %Y}.'
+    not_reached = f' {_steps_text(cut)} not reached.' if cut else ''
+    TreatmentAuthorization.objects.filter(pk=first.pk).update(log_text=(
+        f'{written.rstrip()} Start moved from {date_format(started, "j M Y")} to {date_format(day, "j M Y")}, {why}: '
+        f'each step {gap} day{"s" if gap != 1 else ""} later, still valid to {date_format(end, "j M Y")}.{not_reached}'))
     record_audit(company=first.company, actor=None, patient=first.patient, action='prescription.start_moved', target=first,
-                 metadata={'from': started.isoformat(), 'to': day.isoformat(), 'days': gap, 'ends_on': ends.isoformat()})
+                 metadata={'from': started.isoformat(), 'to': day.isoformat(), 'days': gap, 'ends_on': end.isoformat(),
+                           'steps_not_reached': len(cut)})
     _event(first, 'Treatment start moved',
            f'Your treatment now starts with your first pens on {date_format(day, "D, j M")} and runs to '
-           f'{date_format(ends, "D, j M Y")}.')
+           f'{date_format(end, "D, j M Y")}.')
     return gap
+
+
+def _steps_text(steps):
+    """A starting plan's steps the course no longer reaches, as "The 1 mg step" or "The 1 mg and 1.7 mg steps"."""
+    doses = [step.max_dose for step in steps]
+    return f'The {doses[0]} step' if len(doses) == 1 else f'The {", ".join(doses[:-1])} and {doses[-1]} steps'
 
 
 def carry_on_from(subscription, day, *, missed, because):
@@ -645,8 +783,10 @@ def carry_on_from(subscription, day, *, missed, because):
     the doctor confirming the prescription first (22 Nov 2026). The first parcel that should have gone out (one whose
     order cut-off had passed by day) is kept on record as missed (missed: why, in the patient's words), a parcel with
     the same pens goes out on the first shipping day whose cut-off is on or after day (care.parcels.first_shipping_day),
-    and every later parcel moves by the same weeks, as do the prescription's later steps and its end, so each dose runs
-    its full weeks from when its pens arrive. Returns the days moved: 0 when nothing was waiting."""
+    and every later parcel moves by the same weeks, as do the prescription's later steps, so each dose still starts
+    with its pens. The prescription still ends when the doctor wrote (James, 12 Dec 2026): a parcel that would now go
+    out after it is dropped, and when even the missed pens can't go out by then, nothing goes out
+    (_nothing_before_end). Returns the days moved: 0 when nothing was waiting or nothing can go out."""
     from .parcels import first_shipping_day
 
     steps = course_steps(subscription.authorization)
@@ -663,7 +803,12 @@ def carry_on_from(subscription, day, *, missed, because):
     shift = new_day - first_missed.scheduled_for
     if shift.days <= 0:
         return 0
+    end = max(step.expires_on for step in steps)
     now = timezone.now()
+    if new_day > end:
+        Shipment.objects.filter(pk=first_missed.pk).update(status=Shipment.Status.CANCELLED, hold_reason=f'{MISSED}{missed}',
+                                                           locked_at=None, updated_at=now)
+        return _nothing_before_end(steps, new_day, end)
     # The pens that didn't go out go out now, in a parcel of their own; the missed one stays on record.
     replacement = Shipment.objects.create(
         company_id=first_missed.company_id, patient_id=first_missed.patient_id, subscription=subscription,
@@ -680,35 +825,36 @@ def carry_on_from(subscription, day, *, missed, because):
         Shipment.objects.filter(pk=parcel.pk).update(
             scheduled_for=parcel.scheduled_for + shift, locked_at=None, updated_at=now,
             **({'status': Shipment.Status.DRAFT, 'hold_reason': ''} if released or parcel.status == Shipment.Status.READY else {}))
-    ends_before = max(step.expires_on for step in steps)
+    dates = {}
     for step in steps:
         if step.starts_on > first_missed.scheduled_for:
-            TreatmentAuthorization.objects.filter(pk=step.pk).update(
-                starts_on=step.starts_on + shift, expires_on=step.expires_on + shift, updated_at=now)
+            dates[step.pk] = (step.starts_on + shift, step.expires_on + shift)
         elif step.expires_on >= first_missed.scheduled_for:
-            TreatmentAuthorization.objects.filter(pk=step.pk).update(expires_on=step.expires_on + shift, updated_at=now)
-    if subscription.review_due_on:
-        subscription.review_due_on += shift
-        subscription.save(update_fields=('review_due_on', 'updated_at'))
-    ends = ends_before + shift
+            dates[step.pk] = (step.starts_on, step.expires_on + shift)
+    cut = _keep_end(steps, dates, end, now)
+    dropped = drop_past_end(list(Shipment.objects.filter(pk__in=[parcel.pk for parcel in parcels[1:]]).select_related(
+        'company', 'patient', 'authorization')), f'its parcel moved {because}')
     first = TreatmentAuthorization.objects.get(pk=steps[0].pk)
     weeks = shift.days // 7
-    written = first.log_text or f'Prescription recorded: {prescription_label(first)}, valid to {ends_before:%-d %b %Y}.'
-    TreatmentAuthorization.objects.filter(pk=first.pk).update(
-        ends_as_written=first.ends_as_written or ends_before, moved_because=because, log_text=(
-            f'{written.rstrip()} Carried on {weeks} week{"s" if weeks != 1 else ""} later {because} '
-            f'({date_format(day, "j M Y")}): the parcel of {date_format(first_missed.scheduled_for, "j M")} goes out '
-            f'{date_format(new_day, "j M")}, valid to {date_format(ends, "j M Y")}.'))
+    written = first.log_text or f'Prescription recorded: {prescription_label(first)}, valid to {end:%-d %b %Y}.'
+    after = f' Dropped, as they would go out after it: {_dropped_text(dropped)}.' if dropped else ''
+    after += f' {_steps_text(cut)} not reached.' if cut else ''
+    TreatmentAuthorization.objects.filter(pk=first.pk).update(log_text=(
+        f'{written.rstrip()} Carried on {weeks} week{"s" if weeks != 1 else ""} later {because} '
+        f'({date_format(day, "j M Y")}): the parcel of {date_format(first_missed.scheduled_for, "j M")} goes out '
+        f'{date_format(new_day, "j M")}, still valid to {date_format(end, "j M Y")}.{after}'))
     record_audit(company=first.company, actor=None, patient=first.patient, action='prescription.course_moved', target=first,
                  metadata={'missed': first_missed.scheduled_for.isoformat(), 'sent': new_day.isoformat(),
-                           'days': shift.days, 'ends_on': ends.isoformat(), 'because': because})
-    _event(first, 'Your treatment carries on',
-           f'Your next pens go out on {date_format(new_day, "D, j M")}, and your prescription now runs to '
-           f'{date_format(ends, "D, j M Y")}.')
+                           'days': shift.days, 'ends_on': end.isoformat(), 'because': because, 'dropped': len(dropped)})
+    text = f'Your next pens go out on {date_format(new_day, "D, j M")}. Your prescription runs to {date_format(end, "D, j M Y")}'
+    text += (f', so your parcel{"s" if len(dropped) != 1 else ""} of {_dropped_text(dropped)} won’t go out. Your doctor '
+             'can renew it.') if dropped else '.'
+    _event(first, 'Your treatment carries on', text)
     return shift.days
 
 
-# The "Moved from" note (moved_note) when the practice moved a parcel and everything after it.
+# The "Moved from" note (moved_note) when the practice moved a parcel and everything after it: older records only, as
+# no end has moved since 12 Dec 2026.
 PARCEL_MOVED = 'when the practice moved a parcel'
 
 
@@ -731,12 +877,14 @@ def move_with_later_parcels(parcel, day, *, actor, request=None):
     """This parcel and everything after it (James, 25 Nov 2026): the practice moves a prescription parcel on its
     shipment page (care.operations.change_parcel moves the parcel itself) and the rest of the treatment moves with it
     by the same whole weeks: the patient's later parcels, the payment periods from it on and the next payment (still a
-    week before its parcel, and never before today), the end of the prescription it is under and of any later one or
-    plan step (so each dose still runs its full weeks from its pens), and the care plan's review date. Its new day
-    must come after the parcel before it and make an order cut-off still to come (care.parcels.first_shipping_day),
-    and no later parcel may be locked for shipping or sent. The clinical log notes it and the patient has a
-    Prescription changes card. Returns None when the day is the same, else {'weeks' (negative when earlier),
-    'parcels' (later parcels moved), 'next_payment', 'ends_on'}."""
+    week before its parcel, and never before today), and a starting plan's later steps or a renewal that starts later
+    (so each dose still starts with its pens). Its new day must come after the parcel before it, make an order cut-off
+    still to come (care.parcels.first_shipping_day) and be no later than the prescription's last day, and no later
+    parcel may be locked for shipping or sent. The prescription still ends when the doctor wrote (James, 12 Dec 2026):
+    a later parcel that would now go out after it is dropped (drop_past_end). The clinical log notes it and the patient
+    has a Prescription changes card. Returns None when the day is the same, else {'weeks' (negative when earlier),
+    'parcels' (later parcels moved), 'next_payment', 'ends_on' (the prescription's end, as it was), 'dropped' (the
+    days of the parcels dropped)}."""
     from .billing import _cycle_end, next_payment_on
     from .parcels import PAYMENT_LEAD, first_shipping_day, order_cutoff_text
 
@@ -748,6 +896,10 @@ def move_with_later_parcels(parcel, day, *, actor, request=None):
         return None
     if shift.days % 7:
         raise ValidationError(f'To move the parcels after it too, move this one by whole weeks: choose another {old:%A}.')
+    end = course_end(parcel.authorization)
+    if end is not None and day > end:
+        raise ValidationError(f'The prescription ends on {date_format(end, "D, j M Y")}, so this parcel can’t go out on '
+                              f'{date_format(day, "D, j M")}. A doctor must renew it first.')
     today = timezone.localdate()
     company_id, patient_id = parcel.company_id, parcel.patient_id
     parcels = course_parcels(Shipment.objects.select_for_update(of=('self',)).filter(
@@ -768,6 +920,12 @@ def move_with_later_parcels(parcel, day, *, actor, request=None):
         if other.locked_at:
             raise ValidationError(f'The parcel of {date_format(other.scheduled_for, "D, j M")} is locked for shipping. '
                                   'Hold it first to unlock it, or move only this parcel.')
+    plan = parcel.subscription if parcel.subscription_id else PatientSubscription.objects.filter(
+        company_id=company_id, patient_id=patient_id).exclude(status=PatientSubscription.Status.CANCELLED).order_by('-created_at', '-pk').first()
+    if plan is not None and end is not None and shift.days > 0 and plan.cycles.filter(
+            status=SubscriptionCycle.Status.PAID, starts_on__gte=old, starts_on__gt=end - shift).exists():
+        raise ValidationError(f'That would move pens the patient has paid for past the prescription’s end on '
+                              f'{date_format(end, "D, j M Y")}. Move only this parcel, or renew the prescription first.')
     now = timezone.now()
     # A later parcel marked ready goes back to draft, to be checked again, as this one does.
     for other in later:
@@ -776,75 +934,73 @@ def move_with_later_parcels(parcel, day, *, actor, request=None):
             **({'status': Shipment.Status.DRAFT} if other.status == Shipment.Status.READY else {}))
 
     # Every prescription still running the day before the parcel: one that starts on its day or later (a plan's later
-    # step, a renewal) moves whole; the one before it or that it falls in keeps its start (it is valid now) and ends
-    # that much sooner or later, so a plan's steps still meet.
+    # step, a renewal) moves its start; the one before it or that it falls in keeps its start (it is valid now). Each
+    # moves its end with it, so a plan's steps still meet, but no course runs past its own end (_keep_end).
     prescriptions = list(TreatmentAuthorization.objects.select_for_update().filter(
         company_id=company_id, patient_id=patient_id, expires_on__gte=old - timedelta(days=1),
     ).exclude(status__in=(TreatmentAuthorization.Status.CANCELLED, TreatmentAuthorization.Status.EXPIRED)).order_by('starts_on', 'pk'))
     courses = {}
     for prescription in prescriptions:
         steps = course_steps(prescription)
-        courses.setdefault(steps[0].pk, max(step.expires_on for step in steps))
-    ends = None
+        courses.setdefault(steps[0].pk, (steps, max(step.expires_on for step in steps)))
+    dates = {}
     for prescription in prescriptions:
         moves_whole = prescription.starts_on >= old and prescription.starts_on > today
         starts = prescription.starts_on + shift if moves_whole else prescription.starts_on
-        expires = max(starts, prescription.expires_on + shift)
-        TreatmentAuthorization.objects.filter(pk=prescription.pk).update(starts_on=starts, expires_on=expires, updated_at=now)
-        ends = max(ends, expires) if ends else expires
+        dates[prescription.pk] = (starts, max(starts, prescription.expires_on + shift))
+    cut = {pk: _keep_end(steps, dates, course_ends, now) for pk, (steps, course_ends) in courses.items()}
 
     # The payment periods from the parcel on move with it (the one before it ends with it), and the next payment stays
     # a week before its parcel.
-    plan = parcel.subscription if parcel.subscription_id else PatientSubscription.objects.filter(
-        company_id=company_id, patient_id=patient_id).exclude(status=PatientSubscription.Status.CANCELLED).order_by('-created_at', '-pk').first()
     next_payment = None
     if plan is not None:
         plan = PatientSubscription.objects.select_for_update().get(pk=plan.pk)
         for cycle in plan.cycles.select_for_update().exclude(status=SubscriptionCycle.Status.CANCELLED):
-            end = _cycle_end(cycle)
+            cycle_end = _cycle_end(cycle)
             if cycle.starts_on >= old:
-                cycle.starts_on, cycle.ends_on = cycle.starts_on + shift, end + shift
-            elif end >= old - timedelta(days=1):
-                cycle.ends_on = end + shift
+                cycle.starts_on, cycle.ends_on = cycle.starts_on + shift, cycle_end + shift
+            elif cycle_end >= old - timedelta(days=1):
+                cycle.ends_on = cycle_end + shift
             else:
                 continue
             cycle.save(update_fields=('starts_on', 'ends_on', 'updated_at'))
-        fields = []
         if plan.next_debit_on and plan.next_debit_on + PAYMENT_LEAD >= old:
             plan.next_debit_on = max(today, plan.next_debit_on + shift)
-            fields.append('next_debit_on')
-        if plan.review_due_on and plan.review_due_on >= old - timedelta(days=1):
-            plan.review_due_on += shift
-            fields.append('review_due_on')
-        if fields:
-            plan.save(update_fields=(*fields, 'updated_at'))
-        next_payment = next_payment_on(plan)
+            plan.save(update_fields=('next_debit_on', 'updated_at'))
 
     weeks = shift.days // 7
     way = f'{"a week" if abs(weeks) == 1 else weeks_text(abs(weeks))} {"earlier" if weeks < 0 else "later"}'
     name = getattr(actor, 'titled_name', '') or 'the practice'
-    for pk, ends_before in courses.items():
+    dropped = drop_past_end(list(Shipment.objects.filter(pk__in=[other.pk for other in later]).select_related(
+        'company', 'patient', 'authorization')), f'moved {way} with the parcel of {date_format(old, "j M")}',
+        actor=actor, request=request)
+    if plan is not None:
+        next_payment = next_payment_on(PatientSubscription.objects.get(pk=plan.pk))
+    for pk, (steps, course_ends) in courses.items():
         first = TreatmentAuthorization.objects.get(pk=pk)
-        course_ends = max(step.expires_on for step in course_steps(first))
-        written = first.log_text or f'Prescription recorded: {prescription_label(first)}, valid to {ends_before:%-d %b %Y}.'
-        TreatmentAuthorization.objects.filter(pk=pk).update(
-            ends_as_written=first.ends_as_written or ends_before, moved_because=PARCEL_MOVED, log_text=(
-                f'{written.rstrip()} Parcel of {date_format(old, "j M Y")} moved to {date_format(day, "j M Y")} by {name}, '
-                f'with the parcels after it: {way}, valid to {date_format(course_ends, "j M Y")}.'))
+        ids = {step.pk for step in steps}
+        theirs = [other for other in dropped if other.authorization_id in ids]
+        written = first.log_text or f'Prescription recorded: {prescription_label(first)}, valid to {course_ends:%-d %b %Y}.'
+        after = f' Dropped, as they would go out after it: {_dropped_text(theirs)}.' if theirs else ''
+        after += f' {_steps_text(cut[pk])} not reached.' if cut[pk] else ''
+        TreatmentAuthorization.objects.filter(pk=pk).update(log_text=(
+            f'{written.rstrip()} Parcel of {date_format(old, "j M Y")} moved to {date_format(day, "j M Y")} by {name}, '
+            f'with the parcels after it: {way}, still valid to {date_format(course_ends, "j M Y")}.{after}'))
     record_audit(company=parcel.company, actor=actor, patient=parcel.patient, action='shipment.moved_with_later',
                  target=parcel, request=request, metadata={
                      'from': old.isoformat(), 'to': day.isoformat(), 'days': shift.days, 'parcels': len(later),
                      'next_payment': next_payment.isoformat() if next_payment else None,
-                     'ends_on': ends.isoformat() if ends else None})
+                     'ends_on': end.isoformat() if end else None, 'dropped': len(dropped)})
     text = f'Your parcel of {date_format(old, "D, j M")} now goes out on {date_format(day, "D, j M")}'
     text += f', and your parcels after it {way} too.' if later else '.'
-    after = [f'your next payment is on {date_format(next_payment, "D, j M")}'] if next_payment else []
-    after += [f'your prescription now runs to {date_format(ends, "D, j M Y")}'] if ends else []
-    if after:
-        sentence = ', and '.join(after)
-        text += f' {sentence[0].upper()}{sentence[1:]}.'
+    if next_payment:
+        text += f' Your next payment is on {date_format(next_payment, "D, j M")}.'
+    if dropped:
+        text += (f' Your prescription runs to {date_format(end, "D, j M Y")}, so your parcel{"s" if len(dropped) != 1 else ""} '
+                 f'of {_dropped_text(dropped)} won’t go out. Your doctor can renew it.')
     _event(parcel.authorization, 'Parcels moved', text)
-    return {'weeks': weeks, 'parcels': len(later), 'next_payment': next_payment, 'ends_on': ends}
+    return {'weeks': weeks, 'parcels': len(later) - len(dropped), 'next_payment': next_payment, 'ends_on': end,
+            'dropped': sorted(other.scheduled_for for other in dropped)}
 
 
 def start_course_on(subscription, day):
@@ -917,12 +1073,16 @@ def confirm_prescription(*, company, patient, actor, authorization, request=None
     if not steps or steps[0].patient_id != patient.pk or not steps[0].needs_confirmation:
         raise ValidationError('This prescription doesn’t need confirming.')
     today = timezone.localdate()
+    from .parcels import first_shipping_day
+
+    end = max(step.expires_on for step in steps)
+    if first_shipping_day(today, company) > end:
+        raise ValidationError(f'This prescription ends on {date_format(end, "j M Y")}, before any pens could go out. '
+                              'Renew or change it instead.')
     subscription = PatientSubscription.objects.select_for_update().filter(
         company=company, patient=patient, authorization__in=steps).exclude(status=PatientSubscription.Status.CANCELLED).first()
     TreatmentAuthorization.objects.filter(pk=steps[0].pk).update(needs_confirmation=False)
     because = f'when {actor.titled_name} confirmed it'
-    from .parcels import first_shipping_day
-
     first_parcel = first_shipping_day(today, company)
     if subscription is not None and _under_way(steps):
         # Treatment under way (a late payment after a long gap): the period paid for, and the parcels, start today.

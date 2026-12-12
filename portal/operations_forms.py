@@ -77,8 +77,8 @@ class DoseForm(forms.ModelForm):
 
     class Meta:
         model = MedicationDose
-        fields = ('pen', 'amount_mg', 'frequency', 'pens_per_dispatch', 'dispatch_weeks', 'price', 'billing_weeks',
-                  'tier', 'is_active')
+        fields = ('pen', 'amount_mg', 'dose_note', 'frequency', 'pens_per_dispatch', 'dispatch_weeks', 'price',
+                  'billing_weeks', 'tier', 'is_active')
         labels = {
             'pen': 'Pen', 'amount_mg': 'Dose (mg)', 'frequency': 'How often a dose is taken',
             'pens_per_dispatch': 'Pens per parcel', 'dispatch_weeks': 'Sent every (weeks)', 'price': 'Price (R)',
@@ -86,6 +86,10 @@ class DoseForm(forms.ModelForm):
         }
         help_texts = {
             'pen': 'The catalogue product the dispensary sends for this dose. Several doses can share a pen.',
+            'amount_mg': 'A number, e.g. 0.25. Put pen clicks or other wording in the note in brackets below.',
+            'dose_note': 'Optional, e.g. 30 clicks: how the patient sets the pen for this dose. The weekly timeline and '
+                         'My Treatment show it in brackets after the mg, as 0.2 mg (30 clicks). It can be changed at any '
+                         'time, also once the dose is prescribed.',
             'dispatch_weeks': 'How long one parcel lasts. The dispensary can send the pens above once in each of these periods.',
             'price': 'What the patient pays each billing period. Leave blank until it is known: the dose can’t be prescribed without a price.',
             'tier': 'Step-up and only-if-necessary doses are marked when a doctor chooses a dose.',
@@ -106,8 +110,8 @@ class DoseForm(forms.ModelForm):
             del self.fields['price_from']  # A dose's first price applies straight away.
         else:
             self.initial.setdefault('price_from', timezone.localdate())
-            self.order_fields(['pen', 'amount_mg', 'frequency', 'pens_per_dispatch', 'dispatch_weeks', 'price',
-                               'price_from', 'billing_weeks', 'tier', 'is_active'])
+            self.order_fields(['pen', 'amount_mg', 'dose_note', 'frequency', 'pens_per_dispatch', 'dispatch_weeks',
+                               'price', 'price_from', 'billing_weeks', 'tier', 'is_active'])
         pens = MedicationProduct.objects.for_company(company).filter(requires_authorisation=True, is_active=True)
         if self.instance.pen_id:
             pens = pens | MedicationProduct.objects.filter(pk=self.instance.pen_id)
@@ -124,6 +128,13 @@ class DoseForm(forms.ModelForm):
         value = self.cleaned_data['amount_mg']
         if value is not None and value <= 0:
             raise ValidationError('Enter a dose above 0 mg.')
+        return value
+
+    def clean_dose_note(self):
+        # "(30 clicks)" typed with its brackets is kept as "30 clicks": the brackets are added where it is shown.
+        value = ' '.join(self.cleaned_data['dose_note'].split())
+        while value.startswith('(') and value.endswith(')'):
+            value = value[1:-1].strip()
         return value
 
     def clean_price(self):
@@ -270,8 +281,9 @@ class ShipmentChangeForm(forms.Form):
     move = forms.ChoiceField(
         label='Move', widget=forms.RadioSelect, initial=ONLY_THIS,
         choices=((ONLY_THIS, 'Only this parcel'), (WITH_LATER, 'This parcel and everything after it')),
-        help_text='Everything after it moves by the same whole weeks: the patient’s later parcels, their payments (a '
-                  'week before each parcel) and the prescription’s end. The patient sees it in Prescription changes.')
+        help_text='Everything after it moves by the same whole weeks: the patient’s later parcels and their payments (a '
+                  'week before each parcel). The prescription’s end stays, so a parcel that would then go after it is '
+                  'dropped. The patient sees it in Prescription changes.')
 
     def __init__(self, *args, items=(), prescription=False, **kwargs):
         super().__init__(*args, **kwargs)

@@ -31,14 +31,14 @@ class StartOnFirstPaymentTests(BillingFixture):
         old_parcels = set(Shipment.objects.values_list('pk', flat=True))
         self.debit_order()
         self.auth.refresh_from_db()
-        # Valid from the payment; its weeks now run from the first pens that payment can have, two weeks later than
-        # when it was written (25 Nov 2026).
+        # Valid from the payment, with its first pens two weeks later than when it was written (25 Nov 2026); its end
+        # never moves (James, 12 Dec 2026), so it has two weeks fewer.
         first_pens = first_shipping_day(self.today, self.company)
         moved = (first_pens - first_shipping_day(start, self.company)).days  # Three weeks on a Monday after the cut-off.
         self.assertIn(moved, (14, 21))
-        self.assertEqual((self.auth.starts_on, self.auth.expires_on), (self.today, start + timedelta(weeks=12, days=moved)))
+        self.assertEqual((self.auth.starts_on, self.auth.expires_on), (self.today, start + timedelta(weeks=12)))
         self.plan.refresh_from_db()
-        self.assertEqual(self.plan.review_due_on, review_due + timedelta(days=moved))
+        self.assertEqual(self.plan.review_due_on, review_due)
         # The old drafts are cancelled and the parcels planned again from the first pens.
         self.assertTrue(all(status == 'cancelled' and reason == MOVED_PARCEL for status, reason in
                             Shipment.objects.filter(pk__in=old_parcels).values_list('status', 'hold_reason')))
@@ -70,11 +70,12 @@ class StartOnFirstPaymentTests(BillingFixture):
         self.debit_order()
         self.auth.refresh_from_db()
         step_two.refresh_from_db()
-        # The first step is valid from the payment; each step moves by the whole weeks its first pens moved.
+        # The first step is valid from the payment; each step moves by the whole weeks its first pens moved, and the
+        # last still ends where it was written (James, 12 Dec 2026).
         moved = first_shipping_day(self.today, self.company) - first_shipping_day(start, self.company)
         self.assertEqual((self.auth.starts_on, self.auth.expires_on), (self.today, start + timedelta(weeks=4, days=-1) + moved))
         self.assertEqual((step_two.starts_on, step_two.expires_on),
-                         (start + timedelta(weeks=4) + moved, start + timedelta(weeks=12) + moved))
+                         (start + timedelta(weeks=4) + moved, start + timedelta(weeks=12)))
 
     def test_nothing_moves_once_a_parcel_has_gone_out_or_on_the_day_it_was_prescribed(self):
         start = self.prescribed(14)
@@ -280,9 +281,11 @@ class LatePaymentTests(BillingFixture):
         replacement = Shipment.objects.get(scheduled_for=new_day)
         self.assertEqual((replacement.status, replacement.items.get().quantity), ('draft', 1))
         self.assertEqual(later.scheduled_for, missed.scheduled_for + timedelta(weeks=4) + shift)
-        self.assertEqual(self.auth.expires_on, ends_before + shift)
-        self.assertEqual(moved_note(self.auth), {'from': ends_before, 'because': 'after a missed payment'})
+        # The prescription still ends where the doctor wrote it (James, 12 Dec 2026).
+        self.assertEqual(self.auth.expires_on, ends_before)
+        self.assertIsNone(moved_note(self.auth))
         self.assertIn('Carried on', self.auth.log_text)
+        self.assertIn(f'still valid to {ends_before:%-d %b %Y}', self.auth.log_text)
         self.assertFalse(self.auth.needs_confirmation)
         # The timeline keeps the missed parcel in its week and shows the pens going out.
         parcels = [(item['when'], item['missed']) for week in treatment_timeline(self.company, self.patient, self.auth)['weeks']
@@ -403,6 +406,47 @@ class PrescriptionEndTests(BillingFixture):
         self.assertEqual(self.plan.next_payment_on, first + timedelta(weeks=15))
         renewal.refresh_from_db()
         self.assertNotIn('Payments', renewal.log_text)  # The payment days didn't move.
+
+    def test_a_payment_too_late_for_any_pens_isnt_taken_and_its_parcels_are_dropped(self):
+        """James, 12 Dec 2026: nothing ships after the prescription's end, which never moves. A failed payment paid (or
+        retried) once no pens could go out before then is not taken, and the parcels it was for are dropped."""
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from .billing import collect_cycle
+        from .models import DebitMandate, Payment
+        from .prescriptions import PAST_END
+
+        self.prescribed(0)
+        first, end = self.first, self.auth.expires_on
+        parcels = []
+        for number, (week, status) in enumerate(((0, 'delivered'), (4, 'held'), (8, 'draft')), start=1):
+            parcel = Shipment.objects.create(company=self.company, patient=self.patient, subscription=self.plan,
+                                             authorization=self.auth, cycle_number=number, status=status,
+                                             scheduled_for=first + timedelta(weeks=week))
+            parcel.items.create(company=self.company, product=self.dose.pen, dose=self.auth.max_dose, quantity=1)
+            parcels.append(parcel)
+        DebitMandate.objects.update(provider_reference='sandbox-decline-too-late')
+        run_debits(self.company, today=first + timedelta(weeks=3))
+        cycle = SubscriptionCycle.objects.get(cycle_number=2)
+        self.assertNotIn(cycle.status, ('paid', 'cancelled'))
+        tried = Payment.objects.filter(subscription_cycle=cycle).count()
+        # The day after the prescription ended.
+        later = end + timedelta(days=1)
+        with mock.patch('django.utils.timezone.now', return_value=timezone.now() + (later - self.today)):
+            with self.assertRaisesMessage(ValidationError, 'before these pens could go out, so there’s nothing to pay'):
+                start_cycle_payment(cycle=cycle, actor=self.patient_user)
+            self.assertIsNone(collect_cycle(cycle, today=later))
+        cycle.refresh_from_db()
+        self.assertEqual(cycle.status, 'cancelled')
+        self.assertIn(f'the prescription ends on {end:%-d %b %Y}', cycle.failure_reason)
+        self.assertEqual(Payment.objects.filter(subscription_cycle=cycle).count(), tried)
+        for parcel in parcels:
+            parcel.refresh_from_db()
+        self.assertEqual([parcel.status for parcel in parcels], ['delivered', 'cancelled', 'cancelled'])
+        self.assertTrue(all(parcel.hold_reason.startswith(f'{PAST_END} on {end:%-d %b %Y}: not paid in time')
+                            for parcel in parcels[1:]))
 
     def test_renewing_after_it_ended_starts_payments_that_day_and_the_pens_go_out_next(self):
         from .prescriptions import renew_prescription

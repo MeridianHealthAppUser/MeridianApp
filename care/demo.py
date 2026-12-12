@@ -29,7 +29,6 @@ from .models import (
     PayoutRun,
     DeliveryAddress,
     PracticeSettings,
-    ReviewRule,
     ScreeningQuestionnaire,
     Shipment,
     ShipmentItem,
@@ -206,7 +205,6 @@ def seed_demo_care(*, meridian, orion, users, nadia):
             company=company,
             defaults={
                 'initial_consult_fee': Decimal('630.00'),
-                'review_interval_days': 180,
                 'support_email': 'support@meridianhealth.co.za',
             },
         )
@@ -235,16 +233,6 @@ def seed_demo_care(*, meridian, orion, users, nadia):
         # Dr Czech's catalogue: the pens the dispensary sends, the doses doctors prescribe and the standard starts.
         pens, doses = seed_demo_catalogue(company)
         product, dose = pens['Semaglutide', '1.0 mg'], doses['Semaglutide', Decimal('0.25')]
-        ReviewRule.objects.update_or_create(
-            company=company,
-            name='Six-month GLP-1 review',
-            defaults={
-                'product_category': MedicationProduct.Category.WEIGHT_MANAGEMENT,
-                'review_interval_days': 180,
-                'blood_tests_required': False,
-                'is_active': True,
-            },
-        )
 
         if company == meridian:
             patient = nadia

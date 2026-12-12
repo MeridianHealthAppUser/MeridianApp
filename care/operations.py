@@ -18,6 +18,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from practices.models import Company, CompanyMembership, Patient
 from practices.tenancy import require_enabled_company
@@ -266,8 +267,9 @@ def prepare_week(*, company, actor, week_start, shipment_ids=None, request=None)
 def change_parcel(*, shipment, actor, scheduled_for, quantities, with_later=False, request=None):
     """Change when a parcel that isn't locked goes out and how many pens each line has ({item pk: pens}). A ready
     parcel goes back to draft, to be checked again. with_later (a prescription parcel, moved by whole weeks) moves
-    everything after it too: the patient's later parcels, payments and prescription end
-    (care.prescriptions.move_with_later_parcels); the result is on the parcel as moved_with_later."""
+    everything after it too: the patient's later parcels and payments, dropping any that would then go after the
+    prescription's end, which never moves (care.prescriptions.move_with_later_parcels); the result is on the parcel as
+    moved_with_later. No prescription parcel moves past that end."""
     company, shipment = _locked_shipment(shipment, actor)
     if shipment.status not in UNDISPATCHED or shipment.locked_at:
         raise ValidationError('Only a parcel that isn’t locked or dispatched can be changed. Hold it first to unlock it.')
@@ -276,6 +278,13 @@ def change_parcel(*, shipment, actor, scheduled_for, quantities, with_later=Fals
     items = {item.pk: item for item in shipment.items.all()}
     if set(quantities) != set(items) or any(type(pens) is not int or not 1 <= pens <= 100 for pens in quantities.values()):
         raise ValidationError('Enter between 1 and 100 pens for each line.')
+    if shipment.authorization_id and scheduled_for != shipment.scheduled_for:
+        from .prescriptions import course_end
+
+        end = course_end(shipment.authorization)
+        if end is not None and scheduled_for > end:
+            raise ValidationError(f'The prescription ends on {date_format(end, "j M Y")}, so this parcel can’t go out on '
+                                  f'{date_format(scheduled_for, "j M Y")}. A doctor must renew it first.')
     before = {'scheduled_for': shipment.scheduled_for.isoformat(), 'pens': {str(pk): item.quantity for pk, item in items.items()}}
     moved = None
     if with_later:

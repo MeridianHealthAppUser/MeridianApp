@@ -108,8 +108,10 @@ def ship_days(shipment):
     """The shipping days Confirm Payment offers for a parcel: from the first whose order cut-off is still to come
     (care.parcels.first_shipping_day), and after the parcel before it, for SHIP_DAY_CHOICES weeks; and its own day
     when that is still possible, even further off. The first is where it goes by default when its own day has passed
-    its cut-off."""
+    its cut-off. None after the last day of its prescription, which never moves (James, 12 Dec 2026): when that leaves
+    none, the parcel can't go out any more, and the 05:00 check drops it (care.prescriptions.drop_past_end)."""
     from .parcels import first_shipping_day, shipping_day_from, shipping_weekday
+    from .prescriptions import course_end
 
     start = first_shipping_day(timezone.now(), shipment.company_id)
     before = _parcel_before(shipment)
@@ -119,12 +121,26 @@ def ship_days(shipment):
     planned = shipment.scheduled_for
     if planned >= start and planned not in days:
         days.append(planned)
-    return sorted(days)
+    end = course_end(shipment.authorization) if shipment.authorization_id else None
+    return sorted(day for day in days if end is None or day <= end)
 
 
 def default_ship_day(shipment, days=None):
-    days = days or ship_days(shipment)
+    days = ship_days(shipment) if days is None else days
+    if not days:
+        return None
     return shipment.scheduled_for if shipment.scheduled_for in days else days[0]
+
+
+def too_late_text(shipment):
+    """Why Confirm Payment offers no shipping day for a parcel (ship_days is empty)."""
+    from django.utils.formats import date_format
+
+    from .prescriptions import course_end
+
+    end = course_end(shipment.authorization) if shipment.authorization_id else None
+    when = f'ends on {date_format(end, "j M Y")}' if end else 'has ended'
+    return f'The prescription {when}, so this parcel can’t go out any more. A doctor must renew it first.'
 
 
 @transaction.atomic
@@ -132,7 +148,8 @@ def confirm_manual_payment(*, company, actor, shipment, amount, method=Payment.M
                            request=None):
     """The practice confirms a legacy patient's payment for one parcel (paid by method, one of METHODS): it is recorded
     against the parcel, and the parcel goes on
-    ship_on (one of ship_days; its own day by default), the parcels after it moving by the same weeks. Returns
+    ship_on (one of ship_days; its own day by default), the parcels after it moving by the same weeks (any that would
+    then go after the prescription's end are dropped). Returns
     (payment, moved): moved as care.prescriptions.move_with_later_parcels gives it, or None."""
     from .billing import record_manual_payment
     from .operations import _lock_company, change_parcel
@@ -145,6 +162,8 @@ def confirm_manual_payment(*, company, actor, shipment, amount, method=Payment.M
     if shipment is None or not awaiting_payment(Shipment.objects.filter(pk=shipment.pk)).exists():
         raise ValidationError(GONE)
     days = ship_days(shipment)
+    if not days:
+        raise ValidationError(too_late_text(shipment))
     ship_on = ship_on or default_ship_day(shipment, days)
     if ship_on not in days:
         raise ValidationError('Choose one of the shipping days offered.')

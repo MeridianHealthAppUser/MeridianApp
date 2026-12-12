@@ -134,6 +134,39 @@ class DoseCatalogueTests(DoseTestData, TestCase):
         self.tirz.refresh_from_db()
         self.assertEqual((self.tirz.dispatch_weeks, self.tirz.price), (1, Decimal('3100.00')))
 
+    def test_a_dose_has_an_optional_note_in_brackets_that_stays_editable_once_prescribed(self):
+        # Dr Czech via James, 11 Dec 2026: how the patient sets the pen, e.g. 30 clicks. The mg stays a number.
+        self.login(self.owner)
+        create = reverse('portal:ops-dose-create')
+        self.assertContains(self.client.get(create), 'name="dose_note"')
+        response = self.client.post(create, {'workflow_context': self.token(self.owner, 'catalogue-dose'),
+                                             **self.dose_data(dose_note='  (30   clicks) ')})
+        self.assertEqual(response.status_code, 302)
+        dose = MedicationDose.objects.get(pen=self.tirz_10, amount_mg=10)
+        # Typed with its brackets, it is kept without them: they are added where it is shown.
+        self.assertEqual((dose.dose_note, dose.amount_display, dose.label), ('30 clicks', '10 mg (30 clicks)', '10 mg weekly'))
+        self.assertEqual(self.sema.amount_display, '0.25 mg')
+        self.assertContains(self.client.get(reverse('portal:ops-catalogue')),
+                            '<td data-label="Dose"><div>10 mg weekly<small>(30 clicks)</small></div></td>', html=False)
+        # A prescribed dose keeps its amount and supply, but its note can still be added or changed.
+        prescription = self.prescribe(self.tirz)
+        detail = reverse('portal:ops-dose-detail', args=[self.tirz.pk])
+        current = {'pen': self.tirz_5.pk, 'amount_mg': '5', 'frequency': 'weekly', 'pens_per_dispatch': '1', 'dispatch_weeks': '1',
+                   'price': '2995.00', 'billing_weeks': '4', 'tier': 'standard', 'is_active': 'on'}
+        noted = self.client.post(detail, {'workflow_context': self.token(self.owner, 'catalogue-dose', self.tirz),
+                                          **current, 'dose_note': '60 clicks'})
+        self.assertEqual(noted.status_code, 302)
+        self.tirz.refresh_from_db()
+        self.assertEqual(self.tirz.dose_note, '60 clicks')
+        # The prescription's own dose text doesn't carry it.
+        prescription.refresh_from_db()
+        self.assertEqual(prescription.max_dose, '5 mg weekly')
+        too_long = self.client.post(detail, {'workflow_context': self.token(self.owner, 'catalogue-dose', self.tirz),
+                                             **current, 'dose_note': 'x' * 41})
+        self.assertEqual(too_long.status_code, 400)
+        self.login(self.admin)
+        self.assertContains(self.client.get(detail), '<dt>Note in brackets</dt><dd>60 clicks: shown as 5 mg (60 clicks)</dd>', html=False)
+
 
 def after_the_order_cutoff(test):
     """Runs a test at 16:00 today, after the Monday 15:00 order cut-off. Paid on a Monday morning, the first pens go
@@ -211,12 +244,13 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
         self.assertEqual(Shipment.objects.filter(patient=self.patient).order_by('scheduled_for').first().scheduled_for, first_pens)
         self.login(self.patient_user)
         page = self.client.get(reverse('portal:patient-treatment'))
-        # Nothing paid yet: treatment starts on the first payment, so the weeks are counted from its pens.
-        for text in ('Tirzepatide 2.5 mg weekly', 'Week 1 starts with your first pens, after your first payment', '24 weeks from then',
+        # Nothing paid yet: treatment starts on the first payment, its weeks counted from its pens, and it ends on the
+        # day the doctor wrote (James, 12 Dec 2026).
+        for text in ('Tirzepatide 2.5 mg weekly', 'Week 1 starts with your first pens, after your first payment', f'To {ends:%-d %b %Y}',
                      'Your dose is <strong>2.5 mg once a week</strong>',
                      'You receive <strong>1 × 5 mg pen every 2 weeks</strong>',
                      'From week 3 your dose changes to 5 mg weekly', f'After your first payment: {first_pens:%a %-d %b} if you pay today',
-                     '24 weeks from your first payment', 'R2995<span>every 2 weeks</span>', 'Your Treatment Timeline',
+                     f'Prescription runs to</dt><dd class="patient-kv__amber">{ends:%-d %b %Y}', 'R2995<span>every 2 weeks</span>', 'Your Treatment Timeline',
                      f'Your treatment starts with your first payment: paid today, your first pens go out on {first_pens:%A %-d %B}.',
                      f'Paid today, your first pens go out on {first_pens:%A %-d %B}.', 'Up next'):
             self.assertContains(page, text, html=False)
@@ -253,6 +287,24 @@ class DoseSupplyAndPriceTests(DoseTestData, TestCase):
         self.assertEqual([week['number'] for week in weeks if week['payments']], [0, 2, 6, 10, 14, 18, 22])
         self.assertEqual([len(week['parcels']) for week in weeks], [0, 1, 0] + [1] * 22)
         self.assertEqual(sum(len(week['events']) for week in weeks), 1)
+
+    @after_the_order_cutoff
+    def test_the_timeline_and_my_treatment_show_a_doses_note_in_brackets(self):
+        from .patient_summary import treatment_timeline
+
+        # Dr Czech via James, 11 Dec 2026: "0.2 mg (30 clicks)", read from the catalogue each time.
+        first = self.tirzepatide_plan()
+        MedicationDose.objects.filter(pk=self.tirz_start.pk).update(dose_note='30 clicks')
+        MedicationDose.objects.filter(pk=self.tirz.pk).update(dose_note='60 clicks')
+        weeks = self.weeks(treatment_timeline(self.company, self.patient, first))
+        self.assertEqual((weeks[1]['dose'], weeks[1]['change']), ('2.5 mg (30 clicks)', ''))
+        self.assertEqual((weeks[3]['dose'], weeks[3]['change']), ('5 mg (60 clicks)', 'up from 2.5 mg (30 clicks)'))
+        self.login(self.patient_user)
+        page = self.client.get(reverse('portal:patient-treatment'), {'timeline': 1})
+        self.assertContains(page, 'Your dose is <strong>2.5 mg (30 clicks) once a week</strong>', html=False)
+        self.assertContains(page, '<span class="patient-timeline__word">Dose </span>2.5 mg (30 clicks)</span>', html=False)
+        # The prescription's own dose text is as the doctor wrote it.
+        self.assertContains(page, 'Tirzepatide 2.5 mg weekly')
 
     @after_the_order_cutoff
     def test_the_timeline_shows_the_doctor_increasing_the_dose_from_a_week(self):

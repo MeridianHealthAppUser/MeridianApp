@@ -43,18 +43,18 @@ class MoveWithLaterPageTests(BillingPageFixture):
         self.assertRedirects(response, reverse('portal:ops-shipment-detail', args=[second.pk]), fetch_redirect_response=False)
         self.assertEqual([str(message) for message in get_messages(response.wsgi_request)], [
             f'Parcel moved a week earlier with the 4 parcels after it. Next payment {self.first + 2 * WEEK:%a, %-d %b}. '
-            f'Prescription now runs to {self.first + 23 * WEEK:%a, %-d %b %Y}. Confirm & lock it again when it is ready for shipping.'])
+            'Confirm & lock it again when it is ready for shipping.'])
         self.assertEqual(list(Shipment.objects.exclude(status=Shipment.Status.CANCELLED).order_by('scheduled_for')
                               .values_list('scheduled_for', flat=True)),
                          [self.first + weeks * WEEK for weeks in (0, 3, 7, 11, 15, 19)])
 
-        # The patient's Prescription changes: what moved, and the weeks the doctor prescribed, to the new end.
+        # The patient's Prescription changes: what moved, and the weeks the doctor prescribed, to the end as written.
         changes = prescription_changes(self.company, self.patient, TreatmentAuthorization.objects.get(pk=self.auth.pk))
         moved = [change for change in changes if change['kind'] == 'update']
         self.assertEqual([(change['title'], change['change']) for change in moved],
                          [('Parcels moved', PatientEvent.objects.get(title='Parcels moved').detail)])
         started = next(change for change in changes if change['kind'] != 'update')
-        self.assertIn(('Prescribed', f'24 weeks, to {self.first + 23 * WEEK:%a, %-d %b %Y}', None), started['facts'])
+        self.assertIn(('Prescribed', f'24 weeks, to {self.first + 24 * WEEK:%a, %-d %b %Y}', None), started['facts'])
         self.login(self.patient_user)
         self.assertContains(self.client.get(reverse('portal:patient-treatment'), {'changes': 1}), 'Parcels moved')
 
